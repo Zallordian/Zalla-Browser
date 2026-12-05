@@ -137,7 +137,8 @@ Function un.ZallaPaint
   SetCtlColors $0 0xF6F3F4 0x120E12
   GetDlgItem $1 $0 1004
   ${If} $1 <> 0
-    System::Call 'uxtheme::SetWindowTheme(i r1, w " ", w " ")'
+    SetAutoClose true
+    System::Call 'uxtheme::SetWindowTheme(p r1, w "", w "")'
     SendMessage $1 0x409 0 0x4F3BE3
     SendMessage $1 0x401 0 0x2A2428
   ${EndIf}
@@ -173,19 +174,19 @@ Function ZallaWelcomeCreate
   SetCtlColors $ZallaWelcomeDialog 0xF6F3F4 0x120E12
   Call ZallaBackdrop
 
-  ${NSD_CreateLabel} 28 40 210 20 "ZALLA"
+  ${NSD_CreateLabel} 28 36 230 22 "ZALLA"
   Pop $0
   SetCtlColors $0 0xFF5A6E 0x120E12
   CreateFont $1 "Segoe UI" 11 700
   SendMessage $0 ${WM_SETFONT} $1 0
 
-  ${NSD_CreateLabel} 28 64 220 56 "Welcome to Zalla"
+  ${NSD_CreateLabel} 28 60 240 30 "Welcome to Zalla"
   Pop $0
   SetCtlColors $0 0xFFFFFF 0x120E12
-  CreateFont $1 "Segoe UI" 20 700
+  CreateFont $1 "Segoe UI" 16 700
   SendMessage $0 ${WM_SETFONT} $1 0
 
-  ${NSD_CreateLabel} 28 128 210 80 "Private by default. Beautiful by design.$\r$\n$\r$\nThis installs Zalla just for you, with a Start menu shortcut and a desktop shortcut."
+  ${NSD_CreateLabel} 28 98 230 88 "Private by default. Beautiful by design.$\r$\n$\r$\nThis installs Zalla just for you, with a Start menu shortcut and a desktop shortcut."
   Pop $0
   SetCtlColors $0 0xF6F3F4 0x120E12
   CreateFont $1 "Segoe UI" 10 400
@@ -207,9 +208,10 @@ Function ZallaInstShow
   Call ZallaExpand
   SetCtlColors $0 0xF6F3F4 0x120E12
   GetDlgItem $ZallaProgress $0 1004
-  System::Call 'uxtheme::SetWindowTheme(i $ZallaProgress, w " ", w " ")'
+  System::Call 'uxtheme::SetWindowTheme(p $ZallaProgress, w "", w "")'
   SendMessage $ZallaProgress 0x409 0 0x4F3BE3
   SendMessage $ZallaProgress 0x401 0 0x2A2428
+  SendMessage $ZallaProgress 0x402 0 40
   System::Call 'user32::SetWindowPos(p $ZallaProgress, i 0, i 32, i 92, i 430, i 18, i 0x14)'
   GetDlgItem $ZallaStatus $0 1027
   SendMessage $ZallaStatus ${WM_SETTEXT} 0 "STR:Copying files"
@@ -295,32 +297,32 @@ FunctionEnd
     Pop $0
     Call un.ZallaExpand
     SetCtlColors $0 0xF6F3F4 0x120E12
-    ${NSD_CreateBitmap} 248 36 240 180 ""
+    ${NSD_CreateBitmap} 262 56 210 150 ""
     Pop $1
     ${NSD_SetImage} $1 "$PLUGINSDIR\hero.bmp" $2
 
-    ${NSD_CreateLabel} 22u 28u 50% 14u "ZALLA"
+    ${NSD_CreateLabel} 28 36 230 22 "ZALLA"
     Pop $1
     SetCtlColors $1 0xE33B4F 0x120E12
     CreateFont $2 "Segoe UI" 11 700
     SendMessage $1 ${WM_SETFONT} $2 0
 
-    ${NSD_CreateLabel} 22u 46u 50% 28u "Before you go"
+    ${NSD_CreateLabel} 28 60 240 30 "Before you go"
     Pop $1
     SetCtlColors $1 0xFFFFFF 0x120E12
-    CreateFont $2 "Segoe UI" 22 700
+    CreateFont $2 "Segoe UI" 16 700
     SendMessage $1 ${WM_SETFONT} $2 0
 
-    ${NSD_CreateLabel} 22u 84u 48% 36u "Zalla will be removed, including the Start menu and desktop shortcuts."
+    ${NSD_CreateLabel} 28 98 230 50 "Zalla will be removed, including the Start menu and desktop shortcuts."
     Pop $1
     SetCtlColors $1 0xF6F3F4 0x120E12
 
-    ${NSD_CreateBitmap} 22u 132u 18u 18u ""
+    ${NSD_CreateBitmap} 28 160 32 32 ""
     Pop $ZallaDeleteBox
     ${NSD_SetImage} $ZallaDeleteBox "$PLUGINSDIR\check-off.bmp" $ZallaDeleteImage
     ${NSD_OnClick} $ZallaDeleteBox un.ZallaToggleDelete
 
-    ${NSD_CreateLabel} 46u 134u 46% 28u "Also delete bookmarks, history, and other browsing data"
+    ${NSD_CreateLabel} 68 166 200 36 "Also delete bookmarks, history, and other browsing data"
     Pop $1
     SetCtlColors $1 0xF6F3F4 0x120E12
     ${NSD_OnClick} $1 un.ZallaToggleDelete

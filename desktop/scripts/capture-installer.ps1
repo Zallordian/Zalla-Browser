@@ -174,6 +174,7 @@ try {
   if ($bye -notmatch 'Before you go') { throw "Uninstall welcome was not showing. Saw: $bye" }
   Save-Window $remove (Join-Path $out 'uninstaller-welcome.png')
   Invoke-NamedButton $remove @('Uninstall', 'Next') | Out-Null
+  Start-Sleep -Milliseconds 350
 
   $progressSaved = $false
   $finishSaved = $false
@@ -182,7 +183,7 @@ try {
     $remove = Get-TopWindow 'Zalla Uninstall'
     if (-not $remove) { Start-Sleep -Milliseconds 150; continue }
     $words = Get-WindowWords $remove
-    if (-not $progressSaved -and $words -notmatch 'Before you go' -and $words -notmatch 'Zalla has left') {
+    if (-not $progressSaved -and $words -notmatch 'Zalla has left') {
       Save-Window $remove (Join-Path $out 'uninstaller-progress.png')
       $progressSaved = $true
     }
