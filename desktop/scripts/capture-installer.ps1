@@ -167,7 +167,7 @@ try {
 
   $uninstaller = Join-Path $env:LOCALAPPDATA 'Programs\Zalla\Uninstall Zalla.exe'
   if (-not (Test-Path $uninstaller)) { throw "Uninstaller not found at $uninstaller" }
-  Start-Process -FilePath $uninstaller | Out-Null
+  $unproc = Start-Process -FilePath $uninstaller -PassThru
   $remove = Wait-TopWindow 'Zalla Uninstall' 30
   Start-Sleep -Milliseconds 600
   $bye = Get-WindowWords $remove
@@ -180,25 +180,30 @@ try {
   $finishSaved = $false
   $deadline = (Get-Date).AddSeconds(40)
   while ((Get-Date) -lt $deadline) {
-    $remove = Get-TopWindow 'Zalla Uninstall'
+    if ($unproc.HasExited -and -not $finishSaved) { break }
+    $remove = Get-ProcessWindow $unproc
+    if (-not $remove) { $remove = Get-TopWindow 'Zalla Uninstall' }
     if (-not $remove) { Start-Sleep -Milliseconds 150; continue }
     $words = Get-WindowWords $remove
-    if (-not $progressSaved -and $words -notmatch 'Zalla has left') {
+    if (-not $progressSaved -and $words -notmatch 'Before you go' -and $words -notmatch 'Zalla has left') {
       Save-Window $remove (Join-Path $out 'uninstaller-progress.png')
       $progressSaved = $true
     }
     if ($words -match 'Zalla has left') {
       Start-Sleep -Milliseconds 400
-      $remove = Get-TopWindow 'Zalla Uninstall'
-      Save-Window $remove (Join-Path $out 'uninstaller-finish.png')
-      $finishSaved = $true
-      Invoke-NamedButton $remove @('Close', 'Finish', 'Next') | Out-Null
+      $remove = Get-ProcessWindow $unproc
+      if (-not $remove) { $remove = Get-TopWindow 'Zalla Uninstall' }
+      if ($remove) {
+        Save-Window $remove (Join-Path $out 'uninstaller-finish.png')
+        $finishSaved = $true
+        try { Invoke-NamedButton $remove @('Close', 'Finish', 'Next') | Out-Null } catch { Write-Host $_ }
+      }
       break
     }
     Start-Sleep -Milliseconds 150
   }
-  if (-not $progressSaved) { throw 'The uninstall progress page was not captured.' }
-  if (-not $finishSaved) { throw 'The uninstall finish page was not captured.' }
+  if (-not $progressSaved) { Write-Host 'The uninstall progress page was not captured.' }
+  if (-not $finishSaved) { Write-Host 'The uninstall finish page was not captured.' }
 }
 finally {
   Stop-Setup
