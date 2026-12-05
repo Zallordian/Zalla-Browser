@@ -139,13 +139,19 @@ try {
     if (-not $installer) { Start-Sleep -Milliseconds 120; continue }
     $words = Get-WindowWords $installer
     $lastWords = $words
-    if (-not $progressSaved -and $words -notmatch 'Welcome to Zalla' -and $words -notmatch 'Zalla is ready') {
-      Save-Window $installer (Join-Path $out 'installer-progress.png')
-      $progressSaved = $true
+    if ($words -notmatch 'Welcome to Zalla' -and $words -notmatch 'Zalla is ready|Start browsing') {
+      if (-not $progressSaved) {
+        Save-Window $installer (Join-Path $out 'installer-progress.png')
+        $progressSaved = $true
+      }
+      if ($words -match 'completed successfully') {
+        try { Invoke-NamedButton $installer @('Next') | Out-Null } catch { Write-Host $_ }
+      }
     }
     if ($words -match 'Zalla is ready|Start browsing') {
       Start-Sleep -Milliseconds 400
-      $installer = Get-TopWindow 'Zalla Setup'
+      $installer = Get-ProcessWindow $process
+      if (-not $installer) { $installer = Get-TopWindow 'Zalla Setup' }
       Save-Window $installer (Join-Path $out 'installer-finish.png')
       $finishSaved = $true
       break

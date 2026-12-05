@@ -93,7 +93,7 @@ FunctionEnd
 
 Function ZallaBackdrop
   Call ZallaEnsureArt
-  ${NSD_CreateBitmap} 248 36 240 180 ""
+  ${NSD_CreateBitmap} 262 56 210 150 ""
   Pop $1
   ${NSD_SetImage} $1 "$PLUGINSDIR\hero.bmp" $ZallaPageImage
 FunctionEnd
@@ -173,19 +173,19 @@ Function ZallaWelcomeCreate
   SetCtlColors $ZallaWelcomeDialog 0xF6F3F4 0x120E12
   Call ZallaBackdrop
 
-  ${NSD_CreateLabel} 22u 32u 48% 14u "ZALLA"
+  ${NSD_CreateLabel} 28 40 210 20 "ZALLA"
   Pop $0
   SetCtlColors $0 0xFF5A6E 0x120E12
   CreateFont $1 "Segoe UI" 11 700
   SendMessage $0 ${WM_SETFONT} $1 0
 
-  ${NSD_CreateLabel} 22u 50u 48% 32u "Welcome to Zalla"
+  ${NSD_CreateLabel} 28 64 220 56 "Welcome to Zalla"
   Pop $0
   SetCtlColors $0 0xFFFFFF 0x120E12
-  CreateFont $1 "Segoe UI" 22 700
+  CreateFont $1 "Segoe UI" 20 700
   SendMessage $0 ${WM_SETFONT} $1 0
 
-  ${NSD_CreateLabel} 22u 90u 46% 64u "Private by default. Beautiful by design.$\r$\n$\r$\nThis installs Zalla just for you, with a Start menu shortcut and a desktop shortcut."
+  ${NSD_CreateLabel} 28 128 210 80 "Private by default. Beautiful by design.$\r$\n$\r$\nThis installs Zalla just for you, with a Start menu shortcut and a desktop shortcut."
   Pop $0
   SetCtlColors $0 0xF6F3F4 0x120E12
   CreateFont $1 "Segoe UI" 10 400
@@ -202,6 +202,7 @@ Function ZallaWelcomeLeave
 FunctionEnd
 
 Function ZallaInstShow
+  SetAutoClose true
   FindWindow $0 "#32770" "" $HWNDPARENT
   Call ZallaExpand
   SetCtlColors $0 0xF6F3F4 0x120E12
@@ -231,28 +232,28 @@ Function ZallaFinishCreate
   SetCtlColors $0 0xF6F3F4 0x120E12
   Call ZallaBackdrop
 
-  ${NSD_CreateLabel} 22u 32u 50% 14u "ZALLA"
+  ${NSD_CreateLabel} 28 40 210 20 "ZALLA"
   Pop $0
   SetCtlColors $0 0xFF5A6E 0x120E12
   CreateFont $1 "Segoe UI" 11 700
   SendMessage $0 ${WM_SETFONT} $1 0
 
-  ${NSD_CreateLabel} 22u 50u 50% 32u "Zalla is ready"
+  ${NSD_CreateLabel} 28 64 220 56 "Zalla is ready"
   Pop $0
   SetCtlColors $0 0xFFFFFF 0x120E12
-  CreateFont $1 "Segoe UI" 22 700
+  CreateFont $1 "Segoe UI" 20 700
   SendMessage $0 ${WM_SETFONT} $1 0
 
-  ${NSD_CreateLabel} 22u 90u 48% 48u "Zalla is installed for your Windows account. You will find it in the Start menu and on the desktop."
+  ${NSD_CreateLabel} 28 128 220 56 "Zalla is installed for your Windows account. You will find it in the Start menu and on the desktop."
   Pop $0
   SetCtlColors $0 0xF6F3F4 0x120E12
 
-  ${NSD_CreateBitmap} 22u 148u 18u 18u ""
+  ${NSD_CreateBitmap} 28 196 32 32 ""
   Pop $ZallaRunBox
   ${NSD_SetImage} $ZallaRunBox "$PLUGINSDIR\check-on.bmp" $ZallaCheckImage
   ${NSD_OnClick} $ZallaRunBox ZallaToggleRun
 
-  ${NSD_CreateLabel} 46u 150u 40% 16u "Start browsing"
+  ${NSD_CreateLabel} 68 202 180 24 "Start browsing"
   Pop $0
   SetCtlColors $0 0xF6F3F4 0x120E12
   ${NSD_OnClick} $0 ZallaToggleRun

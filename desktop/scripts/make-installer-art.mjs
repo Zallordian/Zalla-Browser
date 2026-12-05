@@ -133,8 +133,8 @@ await paint(164, 314, 'sidebar.bmp')
 await paint(497, 312, 'welcome.bmp')
 await paint(150, 57, 'header.bmp', 0.72, 'right')
 async function heroArt(file) {
-  const width = 240
-  const height = 180
+  const width = 210
+  const height = 150
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect width="100%" height="100%" fill="#120e12"/>
     <g transform="translate(8 10) rotate(-8 100 70)">
