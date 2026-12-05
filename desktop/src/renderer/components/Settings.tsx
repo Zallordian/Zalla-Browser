@@ -3,6 +3,8 @@ import type { Settings } from '@shared/settings'
 import { searchEngines, privacyLabel, privacyRatedOn, customSearchNote, validCustomTemplate } from '@shared/search'
 import { themeGroups, themes } from '@shared/themes'
 import { blockingSupport, extensionSupport } from '@shared/support'
+import { newTabBackgrounds } from '@shared/settings'
+import { BringStuff } from './BringStuff'
 import type { ExtensionRecord } from '@shared/types'
 
 const sections = [
@@ -157,13 +159,31 @@ export function SettingsPanel({ version, onClose }: { version: string; onClose: 
                 Ask where to save each download
               </label>
               <p className="muted">When this is off, files go to your Downloads folder. Zalla adds a number if the name is already taken.</p>
+              <h3>Homepage</h3>
+              <div className="choice-row">
+                <button type="button" className={settings.homepage === 'newtab' ? 'choice active' : 'choice'} onClick={() => update({ homepage: 'newtab' })}>New tab page</button>
+                <button type="button" className={settings.homepage === 'custom' ? 'choice active' : 'choice'} onClick={() => update({ homepage: 'custom' })}>A web address</button>
+              </div>
+              {settings.homepage === 'custom' && (
+                <label className="field">
+                  Address
+                  <input value={settings.homepageUrl} placeholder="https://example.com" onChange={(event) => update({ homepageUrl: event.target.value })} />
+                </label>
+              )}
+              <h3>New tab page</h3>
+              <label className="check"><input type="checkbox" checked={settings.showSaying} onChange={(event) => update({ showSaying: event.target.checked })} /> Show the saying</label>
+              <label className="check"><input type="checkbox" checked={settings.showShortcuts} onChange={(event) => update({ showShortcuts: event.target.checked })} /> Show shortcuts</label>
+              <div className="choice-row">
+                {newTabBackgrounds.map((item) => (
+                  <button key={item.id} type="button" className={settings.newTabBackground === item.id ? 'choice active' : 'choice'} onClick={() => item.id === 'image' ? void window.zalla.command({ type: 'newtab:image' }).then(() => load()) : update({ newTabBackground: item.id })}>{item.name}</button>
+                ))}
+              </div>
             </>
           )}
           {section === 'tools' && (
             <>
               <h2>Tools</h2>
-              <p>Downloads land in your Downloads folder. History, bookmarks, and find in page are in the menu on the right of the address bar.</p>
-              <button type="button" onClick={() => void window.zalla.command({ type: 'bookmarks:import' }).then((note) => setMessage(String(note || '')))}>Import HTML bookmarks</button>
+              <BringStuff />
               <button type="button" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>
               {message && <p>{message}</p>}
               <p className="muted">Choosing a default browser happens in Windows Settings. That screen is part of Windows, so Zalla cannot restyle it.</p>

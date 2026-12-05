@@ -14,6 +14,10 @@ import { themeById } from './themes'
 import { extensionSupport } from './support'
 import { createSayingDeck, nextSaying, newTabSayings } from './sayings'
 import { parseBookmarkHtml } from './bookmark-html'
+import { contrastRatio } from './contrast'
+import { readChromeBookmarks } from './browser-import'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 
 describe('address bar', () => {
   it('searches with Brave by default', () => {
@@ -153,6 +157,24 @@ describe('new tab sayings and bookmark import', () => {
   it('reads bookmark HTML links', () => {
     const pages = parseBookmarkHtml('<DL><DT><A HREF="https://example.com/a">Example</A></DT><DT><A HREF="javascript:alert(1)">Skip</A></DT></DL>')
     expect(pages).toEqual([{ title: 'Example', url: 'https://example.com/a' }])
+  })
+})
+
+describe('contrast and chrome bookmarks', () => {
+  it('keeps dark-mode text readable on the dark background', () => {
+    expect(contrastRatio('#f7f2f4', '#141216')).toBeGreaterThan(4.5)
+    expect(contrastRatio('#f7f2f4', '#241c20')).toBeGreaterThan(4.5)
+    expect(contrastRatio('#f7f2f4', '#32282c')).toBeGreaterThan(4.5)
+    expect(contrastRatio('#1c1416', '#f4f0f2')).toBeGreaterThan(4.5)
+  })
+
+  it('reads a Chrome bookmarks file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zalla-bookmarks-'))
+    const file = join(dir, 'Bookmarks')
+    writeFileSync(file, JSON.stringify({
+      roots: { bookmark_bar: { children: [{ type: 'url', name: 'Example', url: 'https://example.com' }, { type: 'url', name: 'Bad', url: 'javascript:alert(1)' }] } }
+    }))
+    expect(readChromeBookmarks(file)).toEqual([{ title: 'Example', url: 'https://example.com' }])
   })
 })
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../src/renderer/styles.css" />
+    <style>
+      body { margin: 0; background: #141216; }
+      .frame { width: 1100px; min-height: 720px; }
+      .installer { width: 620px; height: 420px; background: #120e12; color: #f6f3f4; font-family: "Segoe UI", sans-serif; padding: 36px 40px; box-sizing: border-box; }
+      .installer .kicker { color: #ff5a6e; font-weight: 700; letter-spacing: 0.08em; }
+      .installer h1 { color: #fff; font-size: 32px; margin: 12px 0; }
+      .installer p { color: #f6f3f4; line-height: 1.45; max-width: 460px; }
+      .bar { height: 14px; border-radius: 8px; background: #2a2428; overflow: hidden; margin-top: 28px; }
+      .bar i { display: block; height: 100%; width: 64%; background: linear-gradient(90deg, #e33b4f, #d83b72); }
+      .shot { margin: 0 0 24px; }
+    </style>
+  </head>
+  <body>
+    <section class="shot" id="onboarding-welcome">
+      <div class="app dark frame">
+        <div class="onboarding">
+          <div class="card setup">
+            <img src="../src/renderer/assets/mark.png" alt="" class="mark" />
+            <h1>Welcome to Zalla</h1>
+            <p class="tag">Private by default. Beautiful by design.</p>
+            <p>Your bookmarks and history stay on this PC, and Zalla has no built-in analytics.</p>
+            <div class="card-actions"><button type="button" class="primary">Get started</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="shot" id="onboarding-bring">
+      <div class="app dark frame">
+        <div class="onboarding">
+          <div class="card setup">
+            <div class="setup-nav"><button type="button">Back</button><button type="button">Skip</button></div>
+            <h1>Bring your stuff</h1>
+            <p>Move your bookmarks over and keep using the passwords you already have. Both are optional.</p>
+            <div class="bring">
+              <h2>Passwords</h2>
+              <p>Zalla does not keep a password vault. Proton Pass is the one to start with.</p>
+              <article class="manager featured"><div><strong>Proton Pass · Recommended</strong><p>A free password manager. Zalla never sees your passwords.</p></div><button type="button" class="primary">Install Proton Pass</button></article>
+              <h2>Bookmarks and history</h2>
+              <button type="button">Import from Chrome</button>
+              <button type="button">Import HTML bookmarks</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="shot" id="newtab">
+      <div class="app dark frame">
+        <div class="newtab" data-bg="accent">
+          <div class="newtab-cluster">
+            <img src="../src/renderer/assets/mark.png" alt="" class="mark" />
+            <p class="saying">Built around you.</p>
+            <form>
+              <input placeholder="Search with Brave Search or type an address" value="example.com" />
+              <button type="button" class="primary">Go</button>
+            </form>
+            <div class="shortcut-grid">
+              <button type="button" class="shortcut add"><strong>+</strong><span>Add a shortcut</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="shot" id="installer-welcome"><div class="installer"><img src="../src/renderer/assets/mark.png" alt="" class="mark" /><p class="kicker">ZALLA</p><h1>Welcome to Zalla</h1><p>Private by default. Beautiful by design.<br />This installs Zalla just for you, with a Start menu shortcut and a desktop shortcut.</p></div></section>
+    <section class="shot" id="installer-progress"><div class="installer"><p class="kicker">ZALLA</p><h1>Copying files 64%</h1><p>Tip: Brave Search is ready when you are. You can switch engines later.</p><div class="bar"><i></i></div></div></section>
+    <section class="shot" id="installer-finish"><div class="installer"><img src="../src/renderer/assets/mark.png" alt="" class="mark" /><p class="kicker">ZALLA</p><h1>Zalla is ready</h1><p>Zalla is installed for your Windows account. You will find it in the Start menu and on the desktop.</p><p><label><input type="checkbox" checked /> Start browsing</label></p></div></section>
+  </body>
+</html>

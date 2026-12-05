@@ -18,6 +18,7 @@ import { runtime } from './runtime'
 import { attachPage, createPageView } from './page'
 import { hardenSession } from './permissions'
 import { chromeFile, ensureOnScreen, logStartup, preloadFile } from './startup'
+import { detectInstalledBrowsers, importInstalledBrowser } from './import-browsers'
 
 export interface Tab {
   id: string
@@ -105,7 +106,7 @@ export class ShellWindow {
     const icon = iconFile()
     if (icon) this.win.setIcon(icon)
 
-    const urls = options.urls.length ? options.urls : ['']
+    const urls = options.urls.length ? options.urls : [this.homepageUrl()]
     urls.forEach((url) => this.newTab(url, { activate: false, record: false }))
     const index = Math.min(this.tabs.length - 1, Math.max(0, options.active ?? this.tabs.length - 1))
     if (this.tabs[index]) this.activate(this.tabs[index].id)
@@ -158,6 +159,13 @@ export class ShellWindow {
 
   active(): Tab | undefined {
     return this.tabs.find((tab) => tab.id === this.activeId) ?? this.tabs[0]
+  }
+
+  homepageUrl(): string {
+    const settings = runtime.settings.data
+    if (settings.homepage !== 'custom') return ''
+    const resolved = resolveAddress(settings.homepageUrl, settings.searchEngine, settings.customSearchTemplate)
+    return resolved && isWebUrl(resolved) ? resolved : ''
   }
 
   newTab(url = '', options?: { activate?: boolean; record?: boolean }): Tab {
@@ -425,7 +433,13 @@ export class ShellWindow {
       onboardingComplete: settings.onboardingComplete || this.isPrivate,
       version: app.getVersion(),
       shortcuts: runtime.shortcuts.data,
-      saying: this.saying
+      saying: this.saying,
+      showSaying: settings.showSaying,
+      showShortcuts: settings.showShortcuts,
+      newTabBackground: settings.newTabBackground,
+      newTabImageUrl: settings.newTabBackground === 'image' ? 'zalla-asset://background' : null,
+      homepage: settings.homepage,
+      homepageUrl: settings.homepageUrl
     }
   }
 
@@ -453,7 +467,7 @@ export class ShellWindow {
   async handle(command: Command): Promise<unknown> {
     switch (command.type) {
       case 'tab:new':
-        this.newTab(command.url ?? '', { activate: true })
+        this.newTab(command.url || this.homepageUrl(), { activate: true })
         return null
       case 'tab:close':
         this.closeTab(command.id)
@@ -488,7 +502,9 @@ export class ShellWindow {
         return null
       case 'tab:home': {
         const tab = this.tab(command.id)
-        if (tab) this.showNewTab(tab)
+        const home = this.homepageUrl()
+        if (tab && home) this.load(tab, home)
+        else if (tab) this.showNewTab(tab)
         return null
       }
       case 'tab:zoom':
@@ -620,6 +636,14 @@ export class ShellWindow {
       case 'extensions:remove':
         runtime.extensions.remove(command.id)
         return runtime.extensions.list()
+      case 'extensions:install-store':
+        return runtime.extensions.installFromStore(command.id)
+      case 'browsers:detect':
+        return detectInstalledBrowsers()
+      case 'browsers:import':
+        return importInstalledBrowser(command.id)
+      case 'newtab:image':
+        return this.pickNewTabImage()
       case 'window:minimize':
         this.win.minimize()
         return null
@@ -646,6 +670,21 @@ export class ShellWindow {
       default:
         return null
     }
+  }
+
+  private async pickNewTabImage(): Promise<string> {
+    const picked = await dialog.showOpenDialog(this.win, {
+      title: 'New tab background',
+      properties: ['openFile'],
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+    })
+    if (picked.canceled || !picked.filePaths[0]) return ''
+    const dest = path.join(app.getPath('userData'), 'newtab-background')
+    fs.copyFileSync(picked.filePaths[0], dest)
+    runtime.settings.data = { ...runtime.settings.data, newTabBackground: 'image' }
+    runtime.settings.saveSoon()
+    runtime.publishAll()
+    return 'Saved your picture.'
   }
 
   private async importBookmarks(): Promise<string> {

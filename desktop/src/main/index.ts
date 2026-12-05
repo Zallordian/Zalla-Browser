@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, protocol, session } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,6 +17,10 @@ import { JsonStore } from './store'
 import { ShellWindow } from './window'
 import { logStartup, prepareDataFolders, showBrandedWindow } from './startup'
 import type { HomeShortcut } from '@shared/types'
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'zalla-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
+])
 
 if (process.platform === 'win32') app.setAppUserModelId('com.zalla.browser.desktop')
 
@@ -53,6 +57,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       prepareDataFolders()
       logStartup('ready')
+      registerBackgroundProtocol()
       startApp()
     } catch (error) {
       const message = error instanceof Error ? error.stack || error.message : String(error)
@@ -78,6 +83,16 @@ if (!app.requestSingleInstanceLock()) {
     runtime.history.save()
     runtime.zooms.save()
     runtime.shortcuts.save()
+  })
+}
+
+function registerBackgroundProtocol(): void {
+  protocol.handle('zalla-asset', () => {
+    const file = path.join(app.getPath('userData'), 'newtab-background')
+    if (!fs.existsSync(file)) return new Response('missing', { status: 404 })
+    const data = fs.readFileSync(file)
+    const type = data[0] === 0xff && data[1] === 0xd8 ? 'image/jpeg' : data[0] === 0x89 ? 'image/png' : 'image/webp'
+    return new Response(data, { headers: { 'content-type': type } })
   })
 }
 

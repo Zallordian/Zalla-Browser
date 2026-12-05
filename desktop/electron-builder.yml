@@ -35,6 +35,8 @@ nsis:
   shortcutName: Zalla
   uninstallDisplayName: Zalla
   menuCategory: false
+  installerSidebar: nsis/sidebar.bmp
+  uninstallerSidebar: nsis/sidebar.bmp
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
   installerHeaderIcon: resources/icon.ico

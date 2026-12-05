@@ -2,7 +2,7 @@
   "name": "zalla-desktop",
   "productName": "Zalla",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Zalla for Windows, a desktop browser.",
   "author": "Zalla",
   "license": "UNLICENSED",
@@ -17,7 +17,8 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
     "icons": "node scripts/make-icon.mjs",
-    "dist:win": "npm run icons && npm run build && electron-builder --win nsis --x64",
+    "artwork": "node scripts/make-installer-art.mjs",
+    "dist:win": "npm run icons && npm run artwork && npm run build && electron-builder --win nsis --x64",
     "pack": "npm run build && electron-builder --dir"
   },
   "dependencies": {

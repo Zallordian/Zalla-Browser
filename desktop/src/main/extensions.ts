@@ -95,6 +95,19 @@ export class ExtensionHost {
     return ''
   }
 
+  async installFromStore(id: string): Promise<string> {
+    const offered = storeExtensions.find((item) => item.id === id)
+    if (!offered) return 'That extension is not one Zalla offers to install.'
+    const url = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.6778.0&acceptformat=crx3&x=id%3D${id}%26uc`
+    try {
+      const response = await fetch(url)
+      if (!response.ok) return `Zalla could not download ${offered.name}.`
+      return await this.installCrxBytes(new Uint8Array(await response.arrayBuffer()), offered.name)
+    } catch (error) {
+      return error instanceof Error ? error.message : `Zalla could not download ${offered.name}.`
+    }
+  }
+
   async loadCrx(shell: ShellWindow): Promise<string> {
     const result = await dialog.showOpenDialog(shell.win, {
       title: 'Load a CRX file',
@@ -103,7 +116,14 @@ export class ExtensionHost {
     })
     if (result.canceled || !result.filePaths[0]) return ''
     try {
-      const bytes = new Uint8Array(fs.readFileSync(result.filePaths[0]))
+      return await this.installCrxBytes(new Uint8Array(fs.readFileSync(result.filePaths[0])))
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Zalla could not read that extension.'
+    }
+  }
+
+  private async installCrxBytes(bytes: Uint8Array, fallbackName = ''): Promise<string> {
+    try {
       const zip = isZip(bytes) ? bytes : bytes.subarray(crxZipOffset(bytes))
       const entries = unzipSync(zip)
       const names = Object.keys(entries).map((name) => safeZipPath(name)).filter((name): name is string => Boolean(name))
@@ -122,13 +142,13 @@ export class ExtensionHost {
       const loaded = await this.ses.extensions.loadExtension(destination, { allowFileAccess: false })
       this.remember({
         id: loaded.id,
-        name: loaded.name,
+        name: loaded.name || fallbackName,
         version: manifestVersion(loaded.path),
         description: manifestDescription(loaded.path),
         path: loaded.path,
         owned: true
       })
-      return ''
+      return fallbackName ? `${loaded.name || fallbackName} is on.` : ''
     } catch (error) {
       return error instanceof Error ? error.message : 'Zalla could not read that extension.'
     }
@@ -194,3 +214,24 @@ function manifestVersion(folder: string): string {
 function manifestDescription(folder: string): string {
   return readManifest(folder).description || ''
 }
+
+export const storeExtensions = [
+  {
+    id: 'ghmbeldphafepmbegfdlkpapadhbakde',
+    name: 'Proton Pass',
+    featured: true,
+    note: 'A free password manager from Proton. Zalla recommends this one.'
+  },
+  {
+    id: 'nngceckbapebfimnlniiiahkandclblb',
+    name: 'Bitwarden',
+    featured: false,
+    note: 'An open password manager with a free account.'
+  },
+  {
+    id: 'aeblfdkhhhdcdjpifhhbdiojplfjncoa',
+    name: '1Password',
+    featured: false,
+    note: 'A paid password manager. You need your own 1Password account.'
+  }
+]

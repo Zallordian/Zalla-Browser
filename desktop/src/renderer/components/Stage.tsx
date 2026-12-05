@@ -1,77 +1,117 @@
 import { useState } from 'react'
 import type { BookmarkBarItem, DownloadSnapshot, PageError } from '@shared/types'
+import type { Settings } from '@shared/settings'
 import mark from '../assets/mark.png'
 
 export function NewTabPage({
   engineName,
   saying,
+  showSaying,
+  showShortcuts,
+  background,
+  imageUrl,
   shortcuts,
   onSearch,
   onAdd,
-  onRemove
+  onRemove,
+  onUpdate,
+  onPickImage
 }: {
   engineName: string
   saying: string
+  showSaying: boolean
+  showShortcuts: boolean
+  background: string
+  imageUrl: string | null
   shortcuts: { id: string; title: string; url: string }[]
   onSearch: (value: string) => void
   onAdd: (title: string, url: string) => void
   onRemove: (id: string) => void
+  onUpdate: (patch: Partial<Settings>) => void
+  onPickImage: () => void
 }) {
   const [value, setValue] = useState('')
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
   const [adding, setAdding] = useState(false)
+  const [customizing, setCustomizing] = useState(false)
+  const style = background === 'image' && imageUrl ? { backgroundImage: `linear-gradient(rgba(12,8,10,.45), rgba(12,8,10,.55)), url(${imageUrl})` } : undefined
   return (
-    <div className="newtab">
-      <img src={mark} alt="" className="mark" />
-      <p className="tag saying">{saying}</p>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (value.trim()) onSearch(value)
-        }}
-      >
-        <input
-          autoFocus
-          aria-label="Search or enter an address"
-          placeholder={`Search with ${engineName} or type an address`}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-        />
-        <button type="submit" className="primary">Go</button>
-      </form>
-      <div className="shortcut-grid">
-        {shortcuts.map((shortcut) => (
-          <div key={shortcut.id} className="shortcut">
-            <button type="button" onClick={() => onSearch(shortcut.url)}>
-              <strong>{shortcut.title.slice(0, 1).toUpperCase()}</strong>
-              <span>{shortcut.title}</span>
-            </button>
-            <button type="button" className="quiet" aria-label={`Remove ${shortcut.title}`} onClick={() => onRemove(shortcut.id)}>Remove</button>
-          </div>
-        ))}
-        <button type="button" className="shortcut add" onClick={() => setAdding((open) => !open)}>
-          <strong>+</strong>
-          <span>{shortcuts.length ? 'Add' : 'Add a shortcut'}</span>
-        </button>
-      </div>
-      {adding && (
+    <div className="newtab" data-bg={background} style={style}>
+      <div className="newtab-cluster">
+        <img src={mark} alt="" className="mark" />
+        {showSaying && <p className="saying">{saying}</p>}
         <form
-          className="add-bookmark"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!url.trim()) return
-            onAdd(title.trim() || url.trim(), url.trim())
-            setTitle('')
-            setUrl('')
-            setAdding(false)
+            if (value.trim()) onSearch(value)
           }}
         >
-          <input placeholder="Name" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <input placeholder="example.com" value={url} onChange={(event) => setUrl(event.target.value)} />
-          <button type="submit">Save shortcut</button>
+          <input
+            autoFocus
+            aria-label="Search or enter an address"
+            placeholder={`Search with ${engineName} or type an address`}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+          />
+          <button type="submit" className="primary">Go</button>
         </form>
-      )}
+        {showShortcuts && (
+          <div className="shortcut-grid">
+            {shortcuts.map((shortcut) => (
+              <div key={shortcut.id} className="shortcut">
+                <button type="button" onClick={() => onSearch(shortcut.url)}>
+                  <strong>{shortcut.title.slice(0, 1).toUpperCase()}</strong>
+                  <span>{shortcut.title}</span>
+                </button>
+                <button type="button" className="quiet" aria-label={`Remove ${shortcut.title}`} onClick={() => onRemove(shortcut.id)}>Remove</button>
+              </div>
+            ))}
+            <button type="button" className="shortcut add" onClick={() => setAdding((open) => !open)}>
+              <strong>+</strong>
+              <span>{shortcuts.length ? 'Add' : 'Add a shortcut'}</span>
+            </button>
+          </div>
+        )}
+        {adding && showShortcuts && (
+          <form
+            className="add-bookmark"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!url.trim()) return
+              onAdd(title.trim() || url.trim(), url.trim())
+              setTitle('')
+              setUrl('')
+              setAdding(false)
+            }}
+          >
+            <input placeholder="Name" value={title} onChange={(event) => setTitle(event.target.value)} />
+            <input placeholder="example.com" value={url} onChange={(event) => setUrl(event.target.value)} />
+            <button type="submit" className="primary">Save shortcut</button>
+          </form>
+        )}
+        <button type="button" className="quiet" onClick={() => setCustomizing((open) => !open)}>Customize this page</button>
+        {customizing && (
+          <div className="customize">
+            <label className="check"><input type="checkbox" checked={showSaying} onChange={(event) => onUpdate({ showSaying: event.target.checked })} /> Show the saying</label>
+            <label className="check"><input type="checkbox" checked={showShortcuts} onChange={(event) => onUpdate({ showShortcuts: event.target.checked })} /> Show shortcuts</label>
+            <p>Background</p>
+            <div className="choice-row">
+              {([
+                ['accent', 'Accent'],
+                ['dusk', 'Dusk'],
+                ['ember', 'Ember'],
+                ['ocean', 'Ocean'],
+                ['forest', 'Forest'],
+                ['paper', 'Paper']
+              ] as const).map(([id, label]) => (
+                <button key={id} type="button" className={background === id ? 'choice active' : 'choice'} onClick={() => onUpdate({ newTabBackground: id })}>{label}</button>
+              ))}
+              <button type="button" className={background === 'image' ? 'choice active' : 'choice'} onClick={onPickImage}>Your picture</button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

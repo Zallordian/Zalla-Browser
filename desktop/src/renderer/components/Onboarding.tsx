@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { privacyLabel, privacyRatedOn, searchEngines, type SearchEngineId } from '@shared/search'
 import { themes } from '@shared/themes'
 import mark from '../assets/mark.png'
+import { BringStuff } from './BringStuff'
 
 const steps = ['Welcome', 'Look', 'Search', 'Bring', 'Unlock', 'Ready']
 
@@ -11,7 +12,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [appearance, setAppearance] = useState<'system' | 'light' | 'dark'>('system')
   const [themeId, setThemeId] = useState('zallaRed')
   const [bookmarkBar, setBookmarkBar] = useState(true)
-  const [importNote, setImportNote] = useState('')
 
   const finish = () => {
     void window.zalla
@@ -102,12 +102,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <section>
             <h1>Bring your stuff</h1>
             <p>Move your bookmarks over and keep using the passwords you already have. Both are optional.</p>
-            <h2>Passwords</h2>
-            <p>Zalla does not keep a password vault of its own. Windows and your password manager can still fill logins in pages.</p>
-            <h2>Bookmarks</h2>
-            <p>Import a bookmarks HTML file from Chrome, Firefox, Edge, or Safari. Open tabs and history do not come along. Only bookmarks from the file.</p>
-            <button type="button" onClick={() => void window.zalla.command({ type: 'bookmarks:import' }).then((note) => setImportNote(String(note || '')))}>Import HTML bookmarks</button>
-            {importNote && <p>{importNote}</p>}
+            <BringStuff />
             <h2>Default browser</h2>
             <p>Windows asks in its own Settings app. Zalla can open that page for you.</p>
             <button type="button" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>

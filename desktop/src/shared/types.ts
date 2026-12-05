@@ -85,6 +85,12 @@ export interface BrowserSnapshot {
   version: string
   shortcuts: HomeShortcut[]
   saying: string
+  showSaying: boolean
+  showShortcuts: boolean
+  newTabBackground: string
+  newTabImageUrl: string | null
+  homepage: string
+  homepageUrl: string
 }
 
 export interface AppInfo {
@@ -140,6 +146,10 @@ export type Command =
   | { type: 'extensions:load-unpacked' }
   | { type: 'extensions:load-crx' }
   | { type: 'extensions:remove'; id: string }
+  | { type: 'extensions:install-store'; id: string }
+  | { type: 'browsers:detect' }
+  | { type: 'browsers:import'; id: string }
+  | { type: 'newtab:image' }
   | { type: 'window:minimize' }
   | { type: 'window:maximize' }
   | { type: 'window:close' }

@@ -186,10 +186,16 @@ export function App() {
           <NewTabPage
             engineName={state.searchEngineName}
             saying={state.saying}
+            showSaying={state.showSaying}
+            showShortcuts={state.showShortcuts}
+            background={state.newTabBackground}
+            imageUrl={state.newTabImageUrl}
             shortcuts={state.shortcuts}
             onSearch={(value) => openUrl(value)}
             onAdd={(title, url) => void window.zalla.command({ type: 'shortcuts:add', title, url })}
             onRemove={(id) => void window.zalla.command({ type: 'shortcuts:remove', id })}
+            onUpdate={(patch) => void window.zalla.command({ type: 'settings:update', patch })}
+            onPickImage={() => void window.zalla.command({ type: 'newtab:image' })}
           />
         )}
         {!showOnboarding && !panel && tab.kind === 'error' && tab.error && (

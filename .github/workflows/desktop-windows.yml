@@ -36,6 +36,16 @@ jobs:
       - name: Lint, typecheck, and test
         run: npm run check
 
+      - name: Capture UI previews
+        run: npx electron scripts/capture-preview.mjs
+
+      - name: Upload UI previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zalla-Preview
+          path: desktop/preview-out/*.png
+          if-no-files-found: error
+
       - name: Build the installer
         run: npm run dist:win
 
