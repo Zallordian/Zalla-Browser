@@ -5,13 +5,24 @@ import { app, BrowserWindow } from 'electron'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'preview-out')
-const shots = ['onboarding-welcome', 'onboarding-bring', 'newtab', 'installer-welcome', 'installer-progress', 'installer-finish']
+const shots = [
+  'onboarding-welcome',
+  'onboarding-look',
+  'onboarding-search',
+  'onboarding-bring',
+  'onboarding-unlock',
+  'onboarding-ready',
+  'newtab',
+  'newtab-customize',
+  'settings-appearance',
+  'settings-tools'
+]
 
 app.whenReady().then(async () => {
   await mkdir(out, { recursive: true })
   const win = new BrowserWindow({
     width: 1200,
-    height: 900,
+    height: 2000,
     show: true,
     backgroundColor: '#141216',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
@@ -22,9 +33,11 @@ app.whenReady().then(async () => {
       document.querySelectorAll('.shot').forEach((node) => { node.style.display = 'none' })
       const node = document.getElementById(${JSON.stringify(id)})
       node.style.display = 'block'
+      const scroller = node.querySelector('.setup, .panel')
+      if (scroller) scroller.scrollTop = 0
       window.scrollTo(0, 0)
       const rect = node.getBoundingClientRect()
-      return { x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: Math.min(rect.width, 1180), height: Math.min(rect.height, 860), text: node.innerText.slice(0, 40) }
+      return { x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: Math.round(rect.width), height: Math.round(rect.height), text: (node.innerText || '').slice(0, 80) }
     })()`)
     if (!box.text) throw new Error(`Empty shot ${id}`)
     await new Promise((resolve) => setTimeout(resolve, 80))

@@ -90,28 +90,33 @@ export function NewTabPage({
             <button type="submit" className="primary">Save shortcut</button>
           </form>
         )}
-        <button type="button" className="quiet" onClick={() => setCustomizing((open) => !open)}>Customize this page</button>
-        {customizing && (
-          <div className="customize">
-            <label className="check"><input type="checkbox" checked={showSaying} onChange={(event) => onUpdate({ showSaying: event.target.checked })} /> Show the saying</label>
-            <label className="check"><input type="checkbox" checked={showShortcuts} onChange={(event) => onUpdate({ showShortcuts: event.target.checked })} /> Show shortcuts</label>
-            <p>Background</p>
-            <div className="choice-row">
-              {([
-                ['accent', 'Accent'],
-                ['dusk', 'Dusk'],
-                ['ember', 'Ember'],
-                ['ocean', 'Ocean'],
-                ['forest', 'Forest'],
-                ['paper', 'Paper']
-              ] as const).map(([id, label]) => (
-                <button key={id} type="button" className={background === id ? 'choice active' : 'choice'} onClick={() => onUpdate({ newTabBackground: id })}>{label}</button>
-              ))}
-              <button type="button" className={background === 'image' ? 'choice active' : 'choice'} onClick={onPickImage}>Your picture</button>
-            </div>
-          </div>
-        )}
       </div>
+      <button type="button" className="pencil" aria-label="Customize this page" onClick={() => setCustomizing((open) => !open)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 16.5V20h3.5L18.8 8.7l-3.5-3.5L4 16.5z" />
+          <path d="M13.8 6.7l3.5 3.5" />
+        </svg>
+      </button>
+      {customizing && (
+        <div className="customize">
+          <label className="check"><input type="checkbox" checked={showSaying} onChange={(event) => onUpdate({ showSaying: event.target.checked })} /> Show the saying</label>
+          <label className="check"><input type="checkbox" checked={showShortcuts} onChange={(event) => onUpdate({ showShortcuts: event.target.checked })} /> Show shortcuts</label>
+          <p>Background</p>
+          <div className="choice-row">
+            {([
+              ['accent', 'Accent'],
+              ['dusk', 'Dusk'],
+              ['ember', 'Ember'],
+              ['ocean', 'Ocean'],
+              ['forest', 'Forest'],
+              ['paper', 'Paper']
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className={background === id ? 'choice active' : 'choice'} onClick={() => onUpdate({ newTabBackground: id })}>{label}</button>
+            ))}
+            <button type="button" className={background === 'image' ? 'choice active' : 'choice'} onClick={onPickImage}>Your picture</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

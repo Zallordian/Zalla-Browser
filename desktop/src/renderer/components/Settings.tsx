@@ -184,7 +184,7 @@ export function SettingsPanel({ version, onClose }: { version: string; onClose: 
             <>
               <h2>Tools</h2>
               <BringStuff />
-              <button type="button" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>
+              <button type="button" className="secondary" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>
               {message && <p>{message}</p>}
               <p className="muted">Choosing a default browser happens in Windows Settings. That screen is part of Windows, so Zalla cannot restyle it.</p>
             </>
@@ -212,8 +212,8 @@ export function SettingsPanel({ version, onClose }: { version: string; onClose: 
               <h3>What is missing or limited</h3>
               <ul>{extensionSupport.missing.map((item) => <li key={item}>{item}</li>)}</ul>
               <div className="row">
-                <button type="button" onClick={() => void window.zalla.command({ type: 'extensions:load-unpacked' }).then((note) => { setMessage(String(note || '')); load() })}>Load unpacked</button>
-                <button type="button" onClick={() => void window.zalla.command({ type: 'extensions:load-crx' }).then((note) => { setMessage(String(note || '')); load() })}>Load CRX file</button>
+                <button type="button" className="secondary" onClick={() => void window.zalla.command({ type: 'extensions:load-unpacked' }).then((note) => { setMessage(String(note || '')); load() })}>Load unpacked</button>
+                <button type="button" className="secondary" onClick={() => void window.zalla.command({ type: 'extensions:load-crx' }).then((note) => { setMessage(String(note || '')); load() })}>Load CRX file</button>
               </div>
               {message && <p>{message}</p>}
               {extensions.length === 0 && <p className="muted">No extensions loaded.</p>}

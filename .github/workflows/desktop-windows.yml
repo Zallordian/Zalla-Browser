@@ -36,8 +36,14 @@ jobs:
       - name: Lint, typecheck, and test
         run: npm run check
 
-      - name: Capture UI previews
+      - name: Capture app previews
         run: npx electron scripts/capture-preview.mjs
+
+      - name: Build the installer
+        run: npm run dist:win
+
+      - name: Capture the installer windows
+        run: powershell -ExecutionPolicy Bypass -File scripts/capture-installer.ps1
 
       - name: Upload UI previews
         uses: actions/upload-artifact@v4
@@ -45,9 +51,6 @@ jobs:
           name: Zalla-Preview
           path: desktop/preview-out/*.png
           if-no-files-found: error
-
-      - name: Build the installer
-        run: npm run dist:win
 
       - name: Smoke test that a window appears
         run: powershell -ExecutionPolicy Bypass -File scripts/smoke-window.ps1

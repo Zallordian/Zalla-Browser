@@ -2,7 +2,7 @@
   "name": "zalla-desktop",
   "productName": "Zalla",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Zalla for Windows, a desktop browser.",
   "author": "Zalla",
   "license": "UNLICENSED",

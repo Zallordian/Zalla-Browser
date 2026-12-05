@@ -105,7 +105,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <BringStuff />
             <h2>Default browser</h2>
             <p>Windows asks in its own Settings app. Zalla can open that page for you.</p>
-            <button type="button" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>
+            <button type="button" className="secondary" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>
           </section>
         )}
         {step === 4 && (

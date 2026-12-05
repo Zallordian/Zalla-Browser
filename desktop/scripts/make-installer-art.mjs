@@ -74,7 +74,59 @@ function bmp24(rgb, width, height) {
   return Buffer.concat([header, pixels])
 }
 
+async function pageArt(file) {
+  const width = 960
+  const height = 560
+  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100%" height="100%" fill="#120e12"/>
+    <defs>
+      <radialGradient id="glow" cx="72%" cy="42%" r="48%">
+        <stop offset="0%" stop-color="#e33b4f" stop-opacity="0.85"/>
+        <stop offset="46%" stop-color="#6a2030" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#120e12" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#glow)"/>
+    <g transform="translate(500 78) rotate(-8 180 120)">
+      <rect width="360" height="250" rx="18" fill="#241820" stroke="#e33b4f" stroke-width="3"/>
+      <rect width="360" height="42" rx="18" fill="#1a1216"/>
+      <rect y="24" width="360" height="18" fill="#1a1216"/>
+      <circle cx="22" cy="21" r="5" fill="#e33b4f"/>
+      <circle cx="40" cy="21" r="5" fill="#cbbec3"/>
+      <circle cx="58" cy="21" r="5" fill="#cbbec3"/>
+      <rect x="78" y="12" width="180" height="18" rx="9" fill="#32282c"/>
+      <rect x="28" y="78" width="200" height="16" rx="8" fill="#f7f2f4"/>
+      <rect x="28" y="108" width="150" height="12" rx="6" fill="#e33b4f"/>
+      <rect x="28" y="140" width="250" height="8" rx="4" fill="#5c4e54"/>
+      <rect x="28" y="158" width="210" height="8" rx="4" fill="#5c4e54"/>
+      <rect x="28" y="186" width="92" height="28" rx="14" fill="#e33b4f"/>
+    </g>
+  </svg>`
+  const background = await sharp(Buffer.from(svg)).png().toBuffer()
+  const logo = await sharp(mark).resize(150, 150).png().toBuffer()
+  const png = await sharp(background)
+    .composite([{ input: logo, top: 168, left: 620 }])
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  writeFileSync(join(root, 'nsis', file), bmp24(png.data, png.info.width, png.info.height))
+}
+
+async function checkbox(on, file) {
+  const markPath = on
+    ? '<path d="M6 12.2 L10 16.2 L18 7.4" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+    : ''
+  const svg = `<svg width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2" width="28" height="28" rx="7" fill="${on ? '#e33b4f' : '#120e12'}" stroke="#e33b4f" stroke-width="2"/>
+    ${markPath}
+  </svg>`
+  const png = await sharp(Buffer.from(svg)).raw().toBuffer({ resolveWithObject: true })
+  writeFileSync(join(root, 'nsis', file), bmp24(png.data, png.info.width, png.info.height))
+}
+
 await paint(164, 314, 'sidebar.bmp')
 await paint(497, 312, 'welcome.bmp')
 await paint(150, 57, 'header.bmp', 0.72, 'right')
+await pageArt('page.bmp')
+await checkbox(true, 'check-on.bmp')
+await checkbox(false, 'check-off.bmp')
 console.log('Wrote installer artwork')
