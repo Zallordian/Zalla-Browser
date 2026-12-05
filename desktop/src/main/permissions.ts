@@ -1,5 +1,6 @@
-import { dialog, shell } from 'electron'
+import { shell } from 'electron'
 import { isWebUrl } from '@shared/search'
+import { showBrandedWindow } from './startup'
 
 const PROMPTS: Record<string, string> = {
   media: 'use your camera or microphone',
@@ -23,18 +24,14 @@ export function hardenSession(ses: Electron.Session): void {
       return
     }
     const host = safeHost(contents.getURL())
-    void dialog
-      .showMessageBox({
-        type: 'question',
-        buttons: ['Block', 'Allow'],
-        defaultId: 0,
-        cancelId: 0,
-        noLink: true,
-        title: 'Permission',
-        message: `${host} wants to ${label}.`,
-        detail: 'You can close the site later if you change your mind. Zalla will ask again next time.'
-      })
-      .then((result) => callback(result.response === 1))
+    void showBrandedWindow({
+      title: 'Permission',
+      message: `${host} wants to ${label}.`,
+      detail: 'You can close the site later if you change your mind. Zalla will ask again next time.',
+      confirm: 'Allow',
+      cancel: 'Block'
+    })
+      .then((allowed) => callback(allowed))
       .catch(() => callback(false))
   })
 

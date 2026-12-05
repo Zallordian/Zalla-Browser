@@ -10,6 +10,8 @@ const sections = [
   ['search', 'Search'],
   ['privacy', 'Privacy'],
   ['browsing', 'Browsing'],
+  ['tools', 'Tools'],
+  ['premium', 'Premium'],
   ['extensions', 'Extensions'],
   ['about', 'About']
 ] as const
@@ -157,6 +159,30 @@ export function SettingsPanel({ version, onClose }: { version: string; onClose: 
               <p className="muted">When this is off, files go to your Downloads folder. Zalla adds a number if the name is already taken.</p>
             </>
           )}
+          {section === 'tools' && (
+            <>
+              <h2>Tools</h2>
+              <p>Downloads land in your Downloads folder. History, bookmarks, and find in page are in the menu on the right of the address bar.</p>
+              <button type="button" onClick={() => void window.zalla.command({ type: 'bookmarks:import' }).then((note) => setMessage(String(note || '')))}>Import HTML bookmarks</button>
+              <button type="button" onClick={() => void window.zalla.command({ type: 'app:default-browser' })}>Open Windows default apps</button>
+              {message && <p>{message}</p>}
+              <p className="muted">Choosing a default browser happens in Windows Settings. That screen is part of Windows, so Zalla cannot restyle it.</p>
+            </>
+          )}
+          {section === 'premium' && (
+            <>
+              <h2>Zalla Unlock</h2>
+              <p>On iPhone, Zalla Unlock is a one-time purchase of about $2. Payments are not available on Windows yet. Nothing here will charge you.</p>
+              <p>In this preview the extra accent colors, new tab sayings, and shortcut tiles are already on, so you can try the look. Tracker blocking, HTTPS-Only, private windows, and clear browsing data stay free, the same as on iPhone.</p>
+              <h3>Still iPhone only</h3>
+              <ul>
+                <li>Face ID for private tabs</li>
+                <li>Scheduled auto-clear</li>
+                <li>Listen to page, PDF editing, and per-site CSS</li>
+                <li>The animated theme transitions</li>
+              </ul>
+            </>
+          )}
           {section === 'extensions' && (
             <>
               <h2>Extensions</h2>
@@ -190,7 +216,24 @@ export function SettingsPanel({ version, onClose }: { version: string; onClose: 
               <h2>About Zalla</h2>
               <p>Built around you.</p>
               <p className="muted">Version {version}. This is the Windows desktop app. It is separate from the iPhone app, and the two do not share tabs or bookmarks.</p>
-              <p className="muted">The installer is not code signed yet. Windows may say the publisher is unknown the first time you open it.</p>
+              <h3>What's new</h3>
+              <article className="change">
+                <strong>Window that actually opens</strong>
+                <p>Zalla shows its window even if the first paint is slow, and a second launch brings that window forward.</p>
+              </article>
+              <article className="change">
+                <strong>Closer to the iPhone app</strong>
+                <p>Setup follows the iPhone screens, the new tab page rotates sayings, and Settings uses the same groups.</p>
+              </article>
+              <article className="change">
+                <strong>Ad and tracker blocking</strong>
+                <p>Known ad and tracker requests are blocked. This is not a VPN.</p>
+              </article>
+              <article className="change">
+                <strong>HTTPS-Only Mode</strong>
+                <p>Public sites open over https. Zalla asks before continuing without encryption.</p>
+              </article>
+              <p className="muted">The installer is not code signed yet. Windows SmartScreen can still say the publisher is unknown. That notice is from Windows, and only a signature removes it.</p>
             </>
           )}
         </div>

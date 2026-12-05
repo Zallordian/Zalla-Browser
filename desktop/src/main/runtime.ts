@@ -4,6 +4,7 @@ import type { Blocker } from './blocker'
 import type { JsonStore } from './store'
 import type { ShellWindow } from './window'
 import type { Settings } from '@shared/settings'
+import type { HomeShortcut } from '@shared/types'
 import type { BookmarkLibrary } from '@shared/bookmarks'
 import type { HistoryEntry } from '@shared/history'
 import type { SavedSession } from '@shared/session'
@@ -19,6 +20,7 @@ export interface Runtime {
   bookmarks: JsonStore<BookmarkLibrary>
   history: JsonStore<HistoryEntry[]>
   zooms: JsonStore<Record<string, number>>
+  shortcuts: JsonStore<HomeShortcut[]>
   extensions: ExtensionHost
   downloads: DownloadManager
   blocker: Blocker

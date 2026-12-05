@@ -82,6 +82,9 @@ export function Toolbar({ state, tab, onCommand }: ToolbarProps) {
         >
           {tab.loading ? <path d="M5 5l6 6M11 5L5 11" /> : <path d="M12.5 8a4.5 4.5 0 1 1-1.2-3M12.5 2.5V5H10" />}
         </IconButton>
+        <IconButton label="Tabs" onClick={() => window.dispatchEvent(new CustomEvent('zalla-open', { detail: 'tabs' }))}>
+          <path d="M3 4.5h10v7H3zM5 3.2h8" />
+        </IconButton>
         <IconButton label="Home" onClick={() => onCommand({ type: 'tab:home', id: tab.id })}>
           <path d="M3.5 7.5L8 3.5l4.5 4V13H10V9.5H6V13H3.5z" />
         </IconButton>
@@ -240,6 +243,7 @@ function AppMenu({
   return (
     <div className="popover app-menu" role="menu">
       <button type="button" onClick={() => run({ type: 'tab:new' })}>New tab</button>
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('zalla-open', { detail: 'tabs' }))}>Tabs</button>
       <button type="button" onClick={() => run({ type: 'window:new', private: false })}>New window</button>
       <button type="button" onClick={() => run({ type: 'window:new', private: true })}>New private window</button>
       <hr />

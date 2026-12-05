@@ -114,7 +114,22 @@ button { cursor: pointer; }
 .newtab form { display: flex; gap: 8px; width: min(640px, 92vw); margin-top: 18px; }
 .newtab input { flex: 1; height: 48px; border-radius: 24px; padding: 0 18px; }
 .mark { width: 88px; height: 88px; filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--accent) 35%, transparent)); }
-.tag { color: var(--accent); font-weight: 650; letter-spacing: 0.01em; }
+.tag, .saying { color: var(--accent); font-weight: 650; letter-spacing: 0.01em; }
+.saying { font-size: 22px; max-width: 520px; }
+.shortcut-grid { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 28px; max-width: 720px; }
+.shortcut { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; }
+.shortcut > button:first-child, .shortcut.add { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.shortcut strong { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--bar)); color: var(--accent); font-size: 20px; }
+.tab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.tab-card { text-align: left; border: 1px solid var(--line); border-radius: 14px; background: var(--bar); padding: 14px; }
+.tab-card.active { border-color: var(--accent); }
+.tab-card strong, .tab-card small { display: block; }
+.change { border-top: 1px solid var(--line); padding: 10px 0; }
+.dots { display: flex; gap: 6px; justify-content: center; margin-top: 16px; }
+.dots i { width: 7px; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 22%, transparent); display: block; }
+.dots i.active { width: 20px; background: linear-gradient(90deg, var(--accent), var(--accent-end)); }
+.setup { max-height: min(86vh, 760px); overflow: auto; }
+.promise { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 10%, transparent); margin: 12px 0; }
 h1 { font-size: 32px; font-weight: 650; margin: 8px 0; }
 .panel { padding: 8px 22px 32px; max-width: 980px; }
 .panel-head, .row, .card-actions, .choice-row { display: flex; align-items: center; gap: 8px; }

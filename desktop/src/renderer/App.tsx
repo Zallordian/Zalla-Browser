@@ -166,8 +166,31 @@ export function App() {
             <Shortcuts />
           </div>
         )}
+        {!showOnboarding && panel === 'tabs' && (
+          <section className="panel">
+            <header className="panel-head">
+              <h1>Tabs</h1>
+              <button type="button" onClick={() => setPanel(null)}>Done</button>
+            </header>
+            <div className="tab-grid">
+              {state.tabs.map((item) => (
+                <button key={item.id} type="button" className={item.id === tab.id ? 'tab-card active' : 'tab-card'} onClick={() => { void window.zalla.command({ type: 'tab:activate', id: item.id }); setPanel(null) }}>
+                  <strong>{item.title || 'New tab'}</strong>
+                  <small>{item.displayUrl || 'New tab'}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {!showOnboarding && !panel && tab.kind === 'newtab' && (
-          <NewTabPage engineName={state.searchEngineName} onSearch={(value) => openUrl(value)} />
+          <NewTabPage
+            engineName={state.searchEngineName}
+            saying={state.saying}
+            shortcuts={state.shortcuts}
+            onSearch={(value) => openUrl(value)}
+            onAdd={(title, url) => void window.zalla.command({ type: 'shortcuts:add', title, url })}
+            onRemove={(id) => void window.zalla.command({ type: 'shortcuts:remove', id })}
+          />
         )}
         {!showOnboarding && !panel && tab.kind === 'error' && tab.error && (
           <ErrorPage

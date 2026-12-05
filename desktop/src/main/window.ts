@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, type WebContentsView } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, shell, type WebContentsView } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,10 +11,13 @@ import { sanitizeSettings, type Settings } from '@shared/settings'
 import { stepZoom } from '@shared/zoom'
 import { buildSuggestions, type Suggestion } from '@shared/suggestions'
 import { isWebUrl } from '@shared/search'
+import { createSayingDeck, nextSaying } from '@shared/sayings'
+import { parseBookmarkHtml } from '@shared/bookmark-html'
 import type { BookmarkBarItem, BrowserSnapshot, Command, PageError, UiMessage } from '@shared/types'
 import { runtime } from './runtime'
 import { attachPage, createPageView } from './page'
 import { hardenSession } from './permissions'
+import { chromeFile, ensureOnScreen, logStartup, preloadFile } from './startup'
 
 export interface Tab {
   id: string
@@ -47,17 +50,19 @@ export class ShellWindow {
   private readonly closed: { url: string; title: string }[] = []
   private layout: Layout = { top: 96, bottom: 0, hidePage: true }
   private publishTimer: NodeJS.Timeout | null = null
+  private readonly saying = nextSaying(createSayingDeck())
 
   constructor(options: { isPrivate: boolean; ses: Electron.Session; urls: string[]; active?: number }) {
     this.isPrivate = options.isPrivate
     this.ses = options.ses
     const dark = isDark(runtime.settings.data.appearance)
+    const preload = preloadFile()
     this.win = new BrowserWindow({
       width: 1280,
       height: 840,
       minWidth: 760,
       minHeight: 520,
-      show: false,
+      show: true,
       backgroundColor: dark ? '#16161a' : '#f3eef0',
       autoHideMenuBar: true,
       title: 'Zalla',
@@ -66,7 +71,7 @@ export class ShellWindow {
         ? { color: dark ? '#16161a' : '#f3eef0', symbolColor: dark ? '#f6f3f4' : '#1c1416', height: 40 }
         : undefined,
       webPreferences: {
-        preload: preloadFile(),
+        ...(preload ? { preload } : {}),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -84,7 +89,10 @@ export class ShellWindow {
       if (url.startsWith('file:') && url.includes('/renderer/index.html')) return
       event.preventDefault()
     })
-    this.win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    this.win.webContents.setWindowOpenHandler(({ url }) => {
+      if (isWebUrl(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
     this.win.webContents.on('before-input-event', (event, input) => {
       if (this.handleKey(input)) event.preventDefault()
     })
@@ -106,7 +114,39 @@ export class ShellWindow {
       runtime.blocker.hook(this.ses)
       runtime.downloads.hook(this.ses, (contents) => (contents && this.owns(contents) ? this.win.id : null))
     }
-    this.win.once('ready-to-show', () => this.win.show())
+    this.win.once('ready-to-show', () => this.reveal())
+    this.win.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return
+      logStartup(`Chrome failed to load (${code} ${description}) ${url}`)
+      this.reveal()
+    })
+    this.win.webContents.on('render-process-gone', (_event, details) => {
+      logStartup(`Chrome renderer stopped: ${details.reason}`)
+      this.reveal()
+    })
+    this.loadChrome()
+    setTimeout(() => this.reveal(), 1500)
+  }
+
+  /** Puts the window on a visible display. Safe to call more than once. */
+  reveal(): void {
+    if (this.win.isDestroyed()) return
+    ensureOnScreen(this.win)
+    if (this.win.isMinimized()) this.win.restore()
+    if (!this.win.isVisible()) this.win.show()
+    this.win.focus()
+    logStartup('window-visible')
+  }
+
+  private loadChrome(): void {
+    const devUrl = process.env.ELECTRON_RENDERER_URL
+    const loading = devUrl ? this.win.loadURL(devUrl) : this.win.loadFile(chromeFile())
+    void loading.catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      logStartup(`Could not open the Zalla window: ${message}`)
+      const html = `<!doctype html><html><body style="margin:0;background:#1c1216;color:#f6f3f4;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><main style="max-width:460px"><p style="color:#e33b4f;font-weight:700">ZALLA</p><h1>Zalla could not open its window.</h1><p>${message}</p><p>Details were saved to startup.log in Zalla's app data folder.</p></main></body></html>`
+      void this.win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).finally(() => this.reveal())
+    })
   }
 
   owns(contents: Electron.WebContents): boolean {
@@ -383,7 +423,9 @@ export class ShellWindow {
       downloads: runtime.downloads.list(this.win.id),
       blocker: settings.blockAdsAndTrackers ? runtime.blocker.status : 'off',
       onboardingComplete: settings.onboardingComplete || this.isPrivate,
-      version: app.getVersion()
+      version: app.getVersion(),
+      shortcuts: runtime.shortcuts.data,
+      saying: this.saying
     }
   }
 
@@ -522,6 +564,27 @@ export class ShellWindow {
         runtime.bookmarks.saveSoon()
         runtime.publishAll()
         return runtime.bookmarks.data
+      case 'bookmarks:import':
+        return this.importBookmarks()
+      case 'shortcuts:add': {
+        const resolved = resolveAddress(command.url, runtime.settings.data.searchEngine, runtime.settings.data.customSearchTemplate)
+        if (!resolved || !isWebUrl(resolved)) return runtime.shortcuts.data
+        runtime.shortcuts.data = [
+          { id: randomUUID(), title: command.title.trim() || new URL(resolved).hostname, url: resolved },
+          ...runtime.shortcuts.data.filter((item) => item.url !== resolved)
+        ].slice(0, 24)
+        runtime.shortcuts.saveSoon()
+        runtime.publishAll()
+        return runtime.shortcuts.data
+      }
+      case 'shortcuts:remove':
+        runtime.shortcuts.data = runtime.shortcuts.data.filter((item) => item.id !== command.id)
+        runtime.shortcuts.saveSoon()
+        runtime.publishAll()
+        return runtime.shortcuts.data
+      case 'app:default-browser':
+        await shell.openExternal('ms-settings:defaultapps')
+        return null
       case 'bookmarks:open': {
         const node = findBookmark(runtime.bookmarks.data, command.id)
         if (node?.url) {
@@ -583,6 +646,30 @@ export class ShellWindow {
       default:
         return null
     }
+  }
+
+  private async importBookmarks(): Promise<string> {
+    const picked = await dialog.showOpenDialog(this.win, {
+      title: 'Import bookmarks',
+      properties: ['openFile'],
+      filters: [{ name: 'Bookmark HTML', extensions: ['html', 'htm'] }]
+    })
+    if (picked.canceled || !picked.filePaths[0]) return ''
+    const html = fs.readFileSync(picked.filePaths[0], 'utf8')
+    const pages = parseBookmarkHtml(html)
+    let added = 0
+    for (const page of pages) {
+      if (findBookmarkByUrl(runtime.bookmarks.data, page.url)) continue
+      runtime.bookmarks.data = addBookmark(runtime.bookmarks.data, 'other', {
+        id: randomUUID(),
+        title: page.title,
+        url: page.url
+      })
+      added += 1
+    }
+    runtime.bookmarks.saveSoon()
+    runtime.publishAll()
+    return added === 0 ? 'No new bookmarks were found in that file.' : `Imported ${added} bookmark${added === 1 ? '' : 's'}.`
   }
 
   private async clearData(command: Extract<Command, { type: 'data:clear' }>): Promise<void> {
@@ -675,12 +762,6 @@ function flattenBookmarks(): { title: string; url: string }[] {
   walk(runtime.bookmarks.data.bar.children ?? [])
   walk(runtime.bookmarks.data.other.children ?? [])
   return items
-}
-
-function preloadFile(): string {
-  const mjs = fileURLToPath(new URL('../preload/index.mjs', import.meta.url))
-  const js = fileURLToPath(new URL('../preload/index.js', import.meta.url))
-  return fs.existsSync(mjs) ? mjs : js
 }
 
 function iconFile(): string | undefined {

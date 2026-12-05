@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, session } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
+import fs from 'node:fs'
 import path from 'node:path'
 import { emptyLibrary, sanitizeLibrary } from '@shared/bookmarks'
 import { normalizeSession, type SavedSession } from '@shared/session'
@@ -14,20 +15,73 @@ import { hardenSession } from './permissions'
 import { runtime, setRuntime, type Runtime } from './runtime'
 import { JsonStore } from './store'
 import { ShellWindow } from './window'
+import { logStartup, prepareDataFolders, showBrandedWindow } from './startup'
+import type { HomeShortcut } from '@shared/types'
 
 if (process.platform === 'win32') app.setAppUserModelId('com.zalla.browser.desktop')
+
+try {
+  const cache = path.join(app.getPath('userData'), 'Cache')
+  fs.mkdirSync(cache, { recursive: true })
+  app.commandLine.appendSwitch('disk-cache-dir', cache)
+} catch (error) {
+  console.error('Could not prepare the cache folder', error)
+}
+
+process.on('uncaughtException', (error) => {
+  logStartup(`uncaughtException: ${error.stack || error.message}`)
+  void showBrandedWindow({
+    title: 'Zalla hit a problem',
+    message: error.message || 'Something stopped Zalla while it was starting.',
+    detail: 'The details are in startup.log inside Zalla app data.',
+    confirm: 'Close'
+  })
+})
+
+let focusRequested = false
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    const shell = runtime?.windows.values().next().value
-    if (!shell) return
-    if (shell.win.isMinimized()) shell.win.restore()
-    shell.win.focus()
+    logStartup('second-instance')
+    focusRequested = true
+    revealExisting()
   })
 
   app.whenReady().then(() => {
+    try {
+      prepareDataFolders()
+      logStartup('ready')
+      startApp()
+    } catch (error) {
+      const message = error instanceof Error ? error.stack || error.message : String(error)
+      logStartup(`startup failed: ${message}`)
+      void showBrandedWindow({
+        title: 'Zalla could not start',
+        message: error instanceof Error ? error.message : 'Zalla could not finish starting.',
+        detail: 'The details are in startup.log inside Zalla app data.',
+        confirm: 'Close'
+      })
+    }
+  }).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error)
+    logStartup(`ready failed: ${message}`)
+  })
+
+  app.on('window-all-closed', () => app.quit())
+  app.on('before-quit', () => {
+    if (!runtime) return
+    runtime.saveSession()
+    runtime.settings.save()
+    runtime.bookmarks.save()
+    runtime.history.save()
+    runtime.zooms.save()
+    runtime.shortcuts.save()
+  })
+}
+
+function startApp(): void {
     app.userAgentFallback = app.userAgentFallback.replace(/\sElectron\/\S+/, '')
     const settings = new JsonStore('settings.json', defaultSettings, sanitizeSettings)
     const bookmarks = new JsonStore('bookmarks.json', emptyLibrary(), sanitizeLibrary)
@@ -39,12 +93,18 @@ if (!app.requestSingleInstanceLock()) {
     const zooms = new JsonStore('zoom.json', {} as Record<string, number>, (raw) =>
       raw && typeof raw === 'object' ? (raw as Record<string, number>) : {}
     )
+    const shortcuts = new JsonStore<HomeShortcut[]>('shortcuts.json', [], (raw) =>
+      Array.isArray(raw)
+        ? raw.filter((item) => item && typeof item.id === 'string' && typeof item.url === 'string' && typeof item.title === 'string')
+        : []
+    )
     const sessions = new JsonStore<SavedSession>('session.json', { windows: [] }, normalizeSession)
     settings.load()
     bookmarks.load()
     history.load()
     zooms.load()
     sessions.load()
+    shortcuts.load()
 
     const web = session.fromPartition(WEB_PARTITION)
     hardenSession(web)
@@ -66,6 +126,7 @@ if (!app.requestSingleInstanceLock()) {
       bookmarks,
       history,
       zooms,
+      shortcuts,
       extensions,
       downloads,
       blocker,
@@ -124,17 +185,22 @@ if (!app.requestSingleInstanceLock()) {
         shell.publish()
       }
     })
-  })
+    logStartup(`opened ${windows.size} window(s)`)
+    if (focusRequested) revealExisting()
+}
 
-  app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', () => {
-    if (!runtime) return
-    runtime.saveSession()
-    runtime.settings.save()
-    runtime.bookmarks.save()
-    runtime.history.save()
-    runtime.zooms.save()
-  })
+function revealExisting(): void {
+  if (!runtime) {
+    logStartup('second launch before the first window existed')
+    return
+  }
+  const shells = [...runtime.windows.values()].filter((shell) => !shell.win.isDestroyed())
+  if (!shells.length) {
+    logStartup('second launch found no window, opening one')
+    runtime.openWindow({ urls: [''] })
+    return
+  }
+  shells[0].reveal()
 }
 
 function ownerId(contents: Electron.WebContents | null): number | null {

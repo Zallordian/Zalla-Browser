@@ -42,7 +42,13 @@ export interface BookmarkBarItem {
   children?: { id: string; title: string; url: string }[]
 }
 
-export type UiPanel = 'settings' | 'history' | 'bookmarks' | 'shortcuts'
+export interface HomeShortcut {
+  id: string
+  title: string
+  url: string
+}
+
+export type UiPanel = 'settings' | 'history' | 'bookmarks' | 'shortcuts' | 'tabs'
 
 export type UiMessage =
   | { type: 'focus-address' }
@@ -77,6 +83,8 @@ export interface BrowserSnapshot {
   blocker: 'off' | 'loading' | 'on' | 'failed'
   onboardingComplete: boolean
   version: string
+  shortcuts: HomeShortcut[]
+  saying: string
 }
 
 export interface AppInfo {
@@ -119,6 +127,10 @@ export type Command =
   | { type: 'bookmarks:remove'; id: string }
   | { type: 'bookmarks:move'; id: string; direction: 'up' | 'down' }
   | { type: 'bookmarks:open'; id: string; newTab?: boolean }
+  | { type: 'bookmarks:import' }
+  | { type: 'shortcuts:add'; title: string; url: string }
+  | { type: 'shortcuts:remove'; id: string }
+  | { type: 'app:default-browser' }
   | { type: 'downloads:open'; id: string }
   | { type: 'downloads:show'; id: string }
   | { type: 'downloads:cancel'; id: string }

@@ -39,6 +39,9 @@ jobs:
       - name: Build the installer
         run: npm run dist:win
 
+      - name: Smoke test that a window appears
+        run: powershell -ExecutionPolicy Bypass -File scripts/smoke-window.ps1
+
       - name: Upload the installer
         uses: actions/upload-artifact@v4
         with:

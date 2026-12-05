@@ -12,6 +12,12 @@ export default defineConfig({
   preload: {
     resolve: { alias },
     build: {
+      rollupOptions: {
+        output: {
+          format: 'cjs',
+          entryFileNames: 'index.js'
+        }
+      },
       externalizeDeps: {
         exclude: ['electron-chrome-extensions']
       }

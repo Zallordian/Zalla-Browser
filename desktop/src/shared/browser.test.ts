@@ -12,6 +12,8 @@ import { normalizeSession } from './session'
 import { crxZipOffset, manifestRoot, safeZipPath } from './crx'
 import { themeById } from './themes'
 import { extensionSupport } from './support'
+import { createSayingDeck, nextSaying, newTabSayings } from './sayings'
+import { parseBookmarkHtml } from './bookmark-html'
 
 describe('address bar', () => {
   it('searches with Brave by default', () => {
@@ -136,6 +138,21 @@ describe('extensions package and theme', () => {
   it('says which extension pieces are missing', () => {
     expect(extensionSupport.missing.join(' ')).toMatch(/Private windows/)
     expect(extensionSupport.missing.join(' ')).toMatch(/webRequest|Network watching/)
+  })
+})
+
+describe('new tab sayings and bookmark import', () => {
+  it('does not repeat a saying until the deck is used up', () => {
+    const deck = createSayingDeck(['one', 'two', 'three'])
+    const seen = [nextSaying(deck, () => 0), nextSaying(deck, () => 0), nextSaying(deck, () => 0)]
+    expect(new Set(seen).size).toBe(3)
+    expect(newTabSayings).toContain('Built around you.')
+    expect(newTabSayings.join(' ')).not.toContain('phone')
+  })
+
+  it('reads bookmark HTML links', () => {
+    const pages = parseBookmarkHtml('<DL><DT><A HREF="https://example.com/a">Example</A></DT><DT><A HREF="javascript:alert(1)">Skip</A></DT></DL>')
+    expect(pages).toEqual([{ title: 'Example', url: 'https://example.com/a' }])
   })
 })
 

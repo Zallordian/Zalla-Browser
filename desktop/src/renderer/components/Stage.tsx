@@ -2,13 +2,29 @@ import { useState } from 'react'
 import type { BookmarkBarItem, DownloadSnapshot, PageError } from '@shared/types'
 import mark from '../assets/mark.png'
 
-export function NewTabPage({ engineName, onSearch }: { engineName: string; onSearch: (value: string) => void }) {
+export function NewTabPage({
+  engineName,
+  saying,
+  shortcuts,
+  onSearch,
+  onAdd,
+  onRemove
+}: {
+  engineName: string
+  saying: string
+  shortcuts: { id: string; title: string; url: string }[]
+  onSearch: (value: string) => void
+  onAdd: (title: string, url: string) => void
+  onRemove: (id: string) => void
+}) {
   const [value, setValue] = useState('')
+  const [title, setTitle] = useState('')
+  const [url, setUrl] = useState('')
+  const [adding, setAdding] = useState(false)
   return (
     <div className="newtab">
       <img src={mark} alt="" className="mark" />
-      <h1>Zalla</h1>
-      <p className="tag">Built around you.</p>
+      <p className="tag saying">{saying}</p>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -24,6 +40,38 @@ export function NewTabPage({ engineName, onSearch }: { engineName: string; onSea
         />
         <button type="submit" className="primary">Go</button>
       </form>
+      <div className="shortcut-grid">
+        {shortcuts.map((shortcut) => (
+          <div key={shortcut.id} className="shortcut">
+            <button type="button" onClick={() => onSearch(shortcut.url)}>
+              <strong>{shortcut.title.slice(0, 1).toUpperCase()}</strong>
+              <span>{shortcut.title}</span>
+            </button>
+            <button type="button" className="quiet" aria-label={`Remove ${shortcut.title}`} onClick={() => onRemove(shortcut.id)}>Remove</button>
+          </div>
+        ))}
+        <button type="button" className="shortcut add" onClick={() => setAdding((open) => !open)}>
+          <strong>+</strong>
+          <span>{shortcuts.length ? 'Add' : 'Add a shortcut'}</span>
+        </button>
+      </div>
+      {adding && (
+        <form
+          className="add-bookmark"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!url.trim()) return
+            onAdd(title.trim() || url.trim(), url.trim())
+            setTitle('')
+            setUrl('')
+            setAdding(false)
+          }}
+        >
+          <input placeholder="Name" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <input placeholder="example.com" value={url} onChange={(event) => setUrl(event.target.value)} />
+          <button type="submit">Save shortcut</button>
+        </form>
+      )}
     </div>
   )
 }
