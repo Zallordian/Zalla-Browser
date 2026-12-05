@@ -26,7 +26,6 @@
 
 !macro customPageAfterChangeDir
   !define MUI_PAGE_CUSTOMFUNCTION_SHOW ZallaInstShow
-  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE ZallaInstLeave
 !macroend
 
 !macro customFinishPage
@@ -86,6 +85,7 @@ Function ZallaEnsureArt
   ${EndIf}
   InitPluginsDir
   File "/oname=$PLUGINSDIR\page.bmp" "${PROJECT_DIR}\nsis\page.bmp"
+  File "/oname=$PLUGINSDIR\hero.bmp" "${PROJECT_DIR}\nsis\hero.bmp"
   File "/oname=$PLUGINSDIR\check-on.bmp" "${PROJECT_DIR}\nsis\check-on.bmp"
   File "/oname=$PLUGINSDIR\check-off.bmp" "${PROJECT_DIR}\nsis\check-off.bmp"
   StrCpy $ZallaArtReady 1
@@ -93,10 +93,9 @@ FunctionEnd
 
 Function ZallaBackdrop
   Call ZallaEnsureArt
-  ${NSD_CreateBitmap} 0 0 100% 100% ""
+  ${NSD_CreateBitmap} 248 36 240 180 ""
   Pop $1
-  ${NSD_SetStretchedImage} $1 "$PLUGINSDIR\page.bmp" $ZallaPageImage
-  System::Call 'user32::SetWindowPos(p r1, p 1, i 0, i 0, i 0, i 0, i 0x13)'
+  ${NSD_SetImage} $1 "$PLUGINSDIR\hero.bmp" $ZallaPageImage
 FunctionEnd
 
 Function ZallaGuiInit
@@ -212,64 +211,16 @@ Function ZallaInstShow
   SendMessage $ZallaProgress 0x401 0 0x2A2428
   System::Call 'user32::SetWindowPos(p $ZallaProgress, i 0, i 32, i 92, i 430, i 18, i 0x14)'
   GetDlgItem $ZallaStatus $0 1027
-  SendMessage $ZallaStatus ${WM_SETTEXT} 0 "STR:Copying files 0%"
+  SendMessage $ZallaStatus ${WM_SETTEXT} 0 "STR:Copying files"
   SetCtlColors $ZallaStatus 0xFFFFFF 0x120E12
   CreateFont $1 "Segoe UI" 16 700
   SendMessage $ZallaStatus ${WM_SETFONT} $1 0
-  System::Call 'user32::SetWindowPos(p $ZallaStatus, i 0, i 32, i 40, i 430, i 36, i 0x14)'
+  System::Call 'user32::SetWindowPos(p $ZallaStatus, i 0, i 32, i 36, i 430, i 32, i 0x14)'
   GetDlgItem $R3 $0 1006
   ShowWindow $R3 ${SW_HIDE}
-  ${If} $ZallaTip == 0
-    System::Call 'user32::CreateWindowEx(i 0, w "STATIC", w "Tip: Brave Search is ready when you are. You can switch engines later.", i 0x50000080, i 32, i 140, i 460, i 64, p r0, i 0, i 0, i 0) p.R4'
-    StrCpy $ZallaTip $R4
-    SetCtlColors $ZallaTip 0xF6F3F4 0x120E12
-    CreateFont $1 "Segoe UI" 11 400
-    SendMessage $ZallaTip ${WM_SETFONT} $1 0
-  ${EndIf}
-  StrCpy $ZallaTipIndex 0
-  ${NSD_CreateTimer} ZallaInstTick 400
-  Sleep 900
-FunctionEnd
-
-Function ZallaInstLeave
-  ${NSD_KillTimer} ZallaInstTick
-FunctionEnd
-
-Function ZallaInstTick
-  ${If} $ZallaProgress = 0
-    Return
-  ${EndIf}
-  SendMessage $ZallaProgress 0x408 0 0 $0
-  SendMessage $ZallaProgress 0x407 0 0 $1
-  ${If} $1 <= 0
-    StrCpy $2 0
-  ${Else}
-    IntOp $3 $1 / 100
-    ${If} $3 < 1
-      StrCpy $3 1
-    ${EndIf}
-    IntOp $2 $0 / $3
-    ${If} $2 > 100
-      StrCpy $2 100
-    ${EndIf}
-  ${EndIf}
-  SendMessage $ZallaStatus ${WM_SETTEXT} 0 "STR:Copying files $2%"
-  IntOp $ZallaTipIndex $ZallaTipIndex + 1
-  IntOp $3 $ZallaTipIndex % 10
-  ${If} $3 != 0
-    Return
-  ${EndIf}
-  IntOp $3 $ZallaTipIndex / 10
-  IntOp $3 $3 % 4
-  ${If} $3 == 0
-    SendMessage $ZallaTip ${WM_SETTEXT} 0 "STR:Tip: Brave Search is ready when you are. You can switch engines later."
-  ${ElseIf} $3 == 1
-    SendMessage $ZallaTip ${WM_SETTEXT} 0 "STR:Tip: Ads and trackers are blocked while you browse."
-  ${ElseIf} $3 == 2
-    SendMessage $ZallaTip ${WM_SETTEXT} 0 "STR:Tip: Bookmarks and history stay on this PC."
-  ${Else}
-    SendMessage $ZallaTip ${WM_SETTEXT} 0 "STR:Tip: A password manager keeps your logins safer than the browser can."
-  ${EndIf}
+  System::Call 'user32::CreateWindowEx(i 0, w "STATIC", w "Brave Search is ready when you are. You can switch engines later.", i 0x50000080, i 32, i 140, i 430, i 48, p r0, i 0, i 0, i 0) p.R4'
+  SetCtlColors $R4 0xF6F3F4 0x120E12
+  Sleep 700
 FunctionEnd
 
 Function ZallaFinishCreate
@@ -331,6 +282,7 @@ FunctionEnd
   Function un.ZallaEnsureArt
     InitPluginsDir
     File "/oname=$PLUGINSDIR\page.bmp" "${PROJECT_DIR}\nsis\page.bmp"
+    File "/oname=$PLUGINSDIR\hero.bmp" "${PROJECT_DIR}\nsis\hero.bmp"
     File "/oname=$PLUGINSDIR\check-on.bmp" "${PROJECT_DIR}\nsis\check-on.bmp"
     File "/oname=$PLUGINSDIR\check-off.bmp" "${PROJECT_DIR}\nsis\check-off.bmp"
   FunctionEnd
@@ -342,10 +294,9 @@ FunctionEnd
     Pop $0
     Call un.ZallaExpand
     SetCtlColors $0 0xF6F3F4 0x120E12
-    ${NSD_CreateBitmap} 0 0 100% 100% ""
+    ${NSD_CreateBitmap} 248 36 240 180 ""
     Pop $1
-    ${NSD_SetStretchedImage} $1 "$PLUGINSDIR\page.bmp" $2
-    System::Call 'user32::SetWindowPos(p r1, p 1, i 0, i 0, i 0, i 0, i 0x13)'
+    ${NSD_SetImage} $1 "$PLUGINSDIR\hero.bmp" $2
 
     ${NSD_CreateLabel} 22u 28u 50% 14u "ZALLA"
     Pop $1

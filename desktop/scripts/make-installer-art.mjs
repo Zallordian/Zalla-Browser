@@ -132,7 +132,38 @@ async function checkbox(on, file) {
 await paint(164, 314, 'sidebar.bmp')
 await paint(497, 312, 'welcome.bmp')
 await paint(150, 57, 'header.bmp', 0.72, 'right')
+async function heroArt(file) {
+  const width = 240
+  const height = 180
+  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100%" height="100%" fill="#120e12"/>
+    <g transform="translate(8 10) rotate(-8 100 70)">
+      <rect width="210" height="140" rx="14" fill="#241820" stroke="#e33b4f" stroke-width="3"/>
+      <rect width="210" height="28" rx="14" fill="#1a1216"/>
+      <rect y="16" width="210" height="12" fill="#1a1216"/>
+      <circle cx="16" cy="14" r="4" fill="#e33b4f"/>
+      <circle cx="30" cy="14" r="4" fill="#cbbec3"/>
+      <circle cx="44" cy="14" r="4" fill="#cbbec3"/>
+      <rect x="18" y="48" width="110" height="10" rx="5" fill="#f7f2f4"/>
+      <rect x="18" y="68" width="78" height="8" rx="4" fill="#e33b4f"/>
+      <rect x="18" y="86" width="140" height="6" rx="3" fill="#5c4e54"/>
+      <rect x="18" y="100" width="120" height="6" rx="3" fill="#5c4e54"/>
+    </g>
+  </svg>`
+  const background = await sharp(Buffer.from(svg)).png().toBuffer()
+  const logo = await sharp(mark).resize(72, 72).png().toBuffer()
+  const png = await sharp(background)
+    .composite([{ input: logo, top: 54, left: 132 }])
+    .flatten({ background: '#120e12' })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  if (png.info.channels !== 3) throw new Error(`Expected 3 channels, got ${png.info.channels}`)
+  writeFileSync(join(root, 'nsis', file), bmp24(png.data, png.info.width, png.info.height))
+}
+
 await pageArt('page.bmp')
+await heroArt('hero.bmp')
 await checkbox(true, 'check-on.bmp')
 await checkbox(false, 'check-off.bmp')
 console.log('Wrote installer artwork')

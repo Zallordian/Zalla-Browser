@@ -143,7 +143,7 @@ try {
       Save-Window $installer (Join-Path $out 'installer-progress.png')
       $progressSaved = $true
     }
-    if ($words -match 'Zalla is ready') {
+    if ($words -match 'Zalla is ready|Start browsing') {
       Start-Sleep -Milliseconds 400
       $installer = Get-TopWindow 'Zalla Setup'
       Save-Window $installer (Join-Path $out 'installer-finish.png')
