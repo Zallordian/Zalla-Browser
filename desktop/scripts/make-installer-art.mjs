@@ -6,7 +6,7 @@ import sharp from 'sharp'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const mark = join(root, 'src/renderer/assets/mark.png')
 
-async function paint(width, height, file) {
+async function paint(width, height, file, logoFraction = 0.42, align = 'center') {
   const background = await sharp({
     create: { width, height, channels: 3, background: '#120e12' }
   })
@@ -35,12 +35,14 @@ async function paint(width, height, file) {
     ])
     .png()
     .toBuffer()
-  const logoSize = Math.round(Math.min(width, height) * 0.42)
+  const logoSize = Math.round(Math.min(width, height) * logoFraction)
   const logo = await sharp(mark).resize(logoSize, logoSize).png().toBuffer()
+  const logoTop = align === 'right' ? Math.round((height - logoSize) / 2) : Math.round(height * 0.28)
+  const logoLeft = align === 'right' ? width - logoSize - 10 : Math.round((width - logoSize) / 2)
   const png = await sharp(background)
     .composite([
       { input: glow, top: 0, left: 0 },
-      { input: logo, top: Math.round(height * 0.28), left: Math.round((width - logoSize) / 2) }
+      { input: logo, top: logoTop, left: logoLeft }
     ])
     .raw()
     .toBuffer({ resolveWithObject: true })
@@ -74,4 +76,5 @@ function bmp24(rgb, width, height) {
 
 await paint(164, 314, 'sidebar.bmp')
 await paint(497, 312, 'welcome.bmp')
+await paint(150, 57, 'header.bmp', 0.72, 'right')
 console.log('Wrote installer artwork')

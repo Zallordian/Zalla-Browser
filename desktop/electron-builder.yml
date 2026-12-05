@@ -37,6 +37,7 @@ nsis:
   menuCategory: false
   installerSidebar: nsis/sidebar.bmp
   uninstallerSidebar: nsis/sidebar.bmp
+  installerHeader: nsis/header.bmp
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
   installerHeaderIcon: resources/icon.ico
