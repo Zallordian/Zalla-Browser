@@ -25,7 +25,7 @@ win:
   icon: resources/icon.ico
   artifactName: Zalla-Setup-${version}.${ext}
 nsis:
-  include: build/installer.nsh
+  include: nsis/installer.nsh
   oneClick: false
   perMachine: false
   allowElevation: false
