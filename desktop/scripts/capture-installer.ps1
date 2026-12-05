@@ -22,6 +22,17 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $setup = Get-ChildItem (Join-Path $root 'release') -Filter 'Zalla-Setup-*.exe' | Select-Object -First 1
 if (-not $setup) { throw 'Zalla-Setup executable was not found.' }
 
+function Get-ProcessWindow($proc) {
+  if (-not $proc) { return $null }
+  $proc.Refresh()
+  if ($proc.HasExited) { return $null }
+  $handle = $proc.MainWindowHandle
+  if ($handle -and $handle -ne 0) {
+    return [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$handle)
+  }
+  return $null
+}
+
 function Get-TopWindow([string]$title) {
   $condition = New-Object System.Windows.Automation.PropertyCondition(
     [System.Windows.Automation.AutomationElement]::NameProperty, $title)
@@ -115,13 +126,16 @@ try {
   $clicked = Invoke-NamedButton $installer @('Next')
   Write-Host "Clicked $clicked"
   Start-Sleep -Milliseconds 700
+  $process.Refresh()
+  Write-Host "After Next: title='$($process.MainWindowTitle)' handle=$($process.MainWindowHandle) exited=$($process.HasExited)"
   $progressSaved = $false
   $finishSaved = $false
   $lastWords = ''
   $deadline = (Get-Date).AddSeconds(45)
   while ((Get-Date) -lt $deadline) {
     if ($process.HasExited) { throw "The installer closed. Exit code $($process.ExitCode). Last text: $lastWords" }
-    $installer = Get-TopWindow 'Zalla Setup'
+    $installer = Get-ProcessWindow $process
+    if (-not $installer) { $installer = Get-TopWindow 'Zalla Setup' }
     if (-not $installer) { Start-Sleep -Milliseconds 120; continue }
     $words = Get-WindowWords $installer
     $lastWords = $words

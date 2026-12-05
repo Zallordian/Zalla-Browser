@@ -96,6 +96,7 @@ Function ZallaBackdrop
   ${NSD_CreateBitmap} 0 0 100% 100% ""
   Pop $1
   ${NSD_SetStretchedImage} $1 "$PLUGINSDIR\page.bmp" $ZallaPageImage
+  System::Call 'user32::SetWindowPos(p r1, p 1, i 0, i 0, i 0, i 0, i 0x13)'
 FunctionEnd
 
 Function ZallaGuiInit
@@ -344,6 +345,7 @@ FunctionEnd
     ${NSD_CreateBitmap} 0 0 100% 100% ""
     Pop $1
     ${NSD_SetStretchedImage} $1 "$PLUGINSDIR\page.bmp" $2
+    System::Call 'user32::SetWindowPos(p r1, p 1, i 0, i 0, i 0, i 0, i 0x13)'
 
     ${NSD_CreateLabel} 22u 28u 50% 14u "ZALLA"
     Pop $1
