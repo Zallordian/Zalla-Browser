@@ -44,8 +44,11 @@ async function paint(width, height, file, logoFraction = 0.42, align = 'center')
       { input: glow, top: 0, left: 0 },
       { input: logo, top: logoTop, left: logoLeft }
     ])
+    .flatten({ background: '#120e12' })
+    .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true })
+  if (png.info.channels !== 3) throw new Error(`Expected 3 channels, got ${png.info.channels}`)
   writeFileSync(join(root, 'nsis', file), bmp24(png.data, png.info.width, png.info.height))
 }
 
@@ -106,8 +109,11 @@ async function pageArt(file) {
   const logo = await sharp(mark).resize(150, 150).png().toBuffer()
   const png = await sharp(background)
     .composite([{ input: logo, top: 168, left: 620 }])
+    .flatten({ background: '#120e12' })
+    .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true })
+  if (png.info.channels !== 3) throw new Error(`Expected 3 channels, got ${png.info.channels}`)
   writeFileSync(join(root, 'nsis', file), bmp24(png.data, png.info.width, png.info.height))
 }
 

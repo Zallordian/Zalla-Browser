@@ -77,17 +77,7 @@ Function ZallaHideChrome
 FunctionEnd
 
 Function ZallaExpand
-  Push $1
-  Push $2
-  System::Alloc 16
-  Pop $1
-  System::Call 'user32::GetClientRect(p $HWNDPARENT, p r1)'
-  System::Call '*$1(i.r2, i.r3, i.r8, i.r9)'
-  System::Free $1
-  IntOp $R9 $R9 - 52
-  System::Call 'user32::SetWindowPos(p r0, p 0, i 0, i 0, i r8, i r9, i 0x10)'
-  Pop $2
-  Pop $1
+  System::Call 'user32::SetWindowPos(p r0, p 0, i 0, i 0, i 503, i 336, i 0x14)'
 FunctionEnd
 
 Function ZallaEnsureArt
@@ -172,17 +162,7 @@ Function un.ZallaPaint
 FunctionEnd
 
 Function un.ZallaExpand
-  Push $1
-  Push $2
-  System::Alloc 16
-  Pop $1
-  System::Call 'user32::GetClientRect(p $HWNDPARENT, p r1)'
-  System::Call '*$1(i.r2, i.r3, i.r8, i.r9)'
-  System::Free $1
-  IntOp $R9 $R9 - 52
-  System::Call 'user32::SetWindowPos(p r0, p 0, i 0, i 0, i r8, i r9, i 0x10)'
-  Pop $2
-  Pop $1
+  System::Call 'user32::SetWindowPos(p r0, p 0, i 0, i 0, i 503, i 336, i 0x14)'
 FunctionEnd
 
 Function ZallaWelcomeCreate
@@ -229,14 +209,13 @@ Function ZallaInstShow
   System::Call 'uxtheme::SetWindowTheme(i $ZallaProgress, w " ", w " ")'
   SendMessage $ZallaProgress 0x409 0 0x4F3BE3
   SendMessage $ZallaProgress 0x401 0 0x2A2428
-  IntOp $R7 $R8 - 64
-  System::Call 'user32::SetWindowPos(p $ZallaProgress, i 0, i 32, i 92, i r7, i 18, i 0x14)'
+  System::Call 'user32::SetWindowPos(p $ZallaProgress, i 0, i 32, i 92, i 430, i 18, i 0x14)'
   GetDlgItem $ZallaStatus $0 1027
   SendMessage $ZallaStatus ${WM_SETTEXT} 0 "STR:Copying files 0%"
   SetCtlColors $ZallaStatus 0xFFFFFF 0x120E12
   CreateFont $1 "Segoe UI" 16 700
   SendMessage $ZallaStatus ${WM_SETFONT} $1 0
-  System::Call 'user32::SetWindowPos(p $ZallaStatus, i 0, i 32, i 40, i r7, i 36, i 0x14)'
+  System::Call 'user32::SetWindowPos(p $ZallaStatus, i 0, i 32, i 40, i 430, i 36, i 0x14)'
   GetDlgItem $R3 $0 1006
   ShowWindow $R3 ${SW_HIDE}
   ${If} $ZallaTip == 0

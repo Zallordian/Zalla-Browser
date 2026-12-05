@@ -114,11 +114,13 @@ try {
 
   $clicked = Invoke-NamedButton $installer @('Next')
   Write-Host "Clicked $clicked"
+  Start-Sleep -Milliseconds 700
   $progressSaved = $false
   $finishSaved = $false
   $lastWords = ''
   $deadline = (Get-Date).AddSeconds(45)
   while ((Get-Date) -lt $deadline) {
+    if ($process.HasExited) { throw "The installer closed. Exit code $($process.ExitCode). Last text: $lastWords" }
     $installer = Get-TopWindow 'Zalla Setup'
     if (-not $installer) { Start-Sleep -Milliseconds 120; continue }
     $words = Get-WindowWords $installer
