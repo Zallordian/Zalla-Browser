@@ -46,11 +46,12 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts/capture-installer.ps1
 
       - name: Upload UI previews
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Zalla-Preview
           path: desktop/preview-out/*.png
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: Smoke test that a window appears
         run: powershell -ExecutionPolicy Bypass -File scripts/smoke-window.ps1

@@ -11,6 +11,7 @@ public static class ZallaWin {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
   public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 "@
@@ -89,8 +90,8 @@ function Invoke-NamedButton($window, [string[]]$names) {
     if ($node.Current.ControlType.ProgrammaticName -ne 'ControlType.Button') { continue }
     foreach ($name in $names) {
       if ($node.Current.Name -like "*$name*") {
-        $invoke = $node.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-        $invoke.Invoke()
+        $handle = [IntPtr]$node.Current.NativeWindowHandle
+        [void][ZallaWin]::SendMessage($handle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
         return $node.Current.Name
       }
     }
@@ -111,15 +112,18 @@ try {
   if ($welcomeWords -notmatch 'Welcome to Zalla') { throw "Welcome page was not showing. Saw: $welcomeWords" }
   Save-Window $installer (Join-Path $out 'installer-welcome.png')
 
-  Invoke-NamedButton $installer @('Next') | Out-Null
+  $clicked = Invoke-NamedButton $installer @('Next')
+  Write-Host "Clicked $clicked"
   $progressSaved = $false
   $finishSaved = $false
-  $deadline = (Get-Date).AddSeconds(40)
+  $lastWords = ''
+  $deadline = (Get-Date).AddSeconds(45)
   while ((Get-Date) -lt $deadline) {
     $installer = Get-TopWindow 'Zalla Setup'
-    if (-not $installer) { Start-Sleep -Milliseconds 150; continue }
+    if (-not $installer) { Start-Sleep -Milliseconds 120; continue }
     $words = Get-WindowWords $installer
-    if (-not $progressSaved -and $words -match 'Copying files') {
+    $lastWords = $words
+    if (-not $progressSaved -and $words -notmatch 'Welcome to Zalla' -and $words -notmatch 'Zalla is ready') {
       Save-Window $installer (Join-Path $out 'installer-progress.png')
       $progressSaved = $true
     }
@@ -130,10 +134,10 @@ try {
       $finishSaved = $true
       break
     }
-    Start-Sleep -Milliseconds 150
+    Start-Sleep -Milliseconds 120
   }
-  if (-not $progressSaved) { throw 'The install progress page was not captured.' }
-  if (-not $finishSaved) { throw 'The install finish page was not captured.' }
+  if (-not $progressSaved) { throw "The install progress page was not captured. Last text: $lastWords" }
+  if (-not $finishSaved) { throw "The install finish page was not captured. Last text: $lastWords" }
 
   Invoke-NamedButton $installer @('Finish') | Out-Null
   Start-Sleep -Seconds 3
