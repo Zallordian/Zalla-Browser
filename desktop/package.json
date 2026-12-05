@@ -1,0 +1,47 @@
+{
+  "name": "zalla-desktop",
+  "productName": "Zalla",
+  "private": true,
+  "version": "0.1.1",
+  "description": "Zalla for Windows, a desktop browser.",
+  "author": "Zalla",
+  "license": "UNLICENSED",
+  "main": "./out/main/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "icons": "node scripts/make-icon.mjs",
+    "dist:win": "npm run icons && npm run build && electron-builder --win nsis --x64",
+    "pack": "npm run build && electron-builder --dir"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "2.20.3",
+    "electron-chrome-extensions": "4.10.0",
+    "fflate": "0.8.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "png-to-ico": "^2.1.8",
+    "sharp": "^0.34.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.46.4",
+    "vite": "^7.2.0",
+    "vitest": "^3.2.4"
+  }
+}

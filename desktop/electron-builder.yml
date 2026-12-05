@@ -1,0 +1,45 @@
+appId: com.zalla.browser.desktop
+productName: Zalla
+executableName: Zalla
+copyright: Copyright © 2026 Zalla
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+asar: true
+asarUnpack:
+  - "**/*.{node,wasm}"
+  - "out/preload/**"
+  - "**/node_modules/@ghostery/**"
+  - "**/node_modules/electron-chrome-extensions/**"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+  artifactName: Zalla-Setup-${version}.${ext}
+nsis:
+  include: nsis/installer.nsh
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Zalla
+  uninstallDisplayName: Zalla
+  menuCategory: false
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  displayLanguageSelector: false
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  warningsAsErrors: false
+publish: null
