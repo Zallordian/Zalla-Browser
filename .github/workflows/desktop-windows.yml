@@ -1,0 +1,65 @@
+name: Desktop Windows
+
+on:
+  push:
+    branches:
+      - cursor/zalla-windows-electron-d268
+    paths:
+      - desktop/**
+      - .github/workflows/desktop-windows.yml
+  pull_request:
+    paths:
+      - desktop/**
+      - .github/workflows/desktop-windows.yml
+
+jobs:
+  installer:
+    name: Build the Windows installer
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint, typecheck, and test
+        run: npm run check
+
+      - name: Capture app previews
+        run: npx electron scripts/capture-preview.mjs
+
+      - name: Build the installer
+        run: npm run dist:win
+
+      - name: Capture the installer windows
+        run: powershell -ExecutionPolicy Bypass -File scripts/capture-installer.ps1
+
+      - name: Upload UI previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zalla-Preview
+          path: desktop/preview-out/*.png
+          if-no-files-found: warn
+
+      - name: Smoke test that a window appears
+        run: powershell -ExecutionPolicy Bypass -File scripts/smoke-window.ps1
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zalla-Setup
+          path: desktop/release/Zalla-Setup-*.exe
+          if-no-files-found: error
+          compression-level: 0
