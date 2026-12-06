@@ -193,7 +193,15 @@ button { cursor: pointer; }
 .dots { display: flex; gap: 6px; justify-content: center; margin-top: 16px; }
 .dots i { width: 7px; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 22%, transparent); display: block; }
 .dots i.active { width: 20px; background: linear-gradient(90deg, var(--accent), var(--accent-end)); }
-.setup { max-height: min(86vh, 760px); overflow-x: clip; overflow-y: auto; color: var(--text); }
+.card.setup {
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16px 22px 12px;
+}
+.setup-scroll { min-height: 0; overflow: auto; }
+.setup { color: var(--text); }
 .setup h1, .setup h2, .setup p, .setup li, .bring, .bring p, .bring h2 { color: var(--text); }
 .setup h2, .bring h2, .panel h2, .panel h3 { margin: 14px 0 2px; }
 .setup p, .bring p, .panel p { margin: 0 0 8px; }
@@ -203,7 +211,7 @@ button { cursor: pointer; }
 .manager p { margin: 4px 0 0; color: var(--muted); }
 .manager-alt { display: flex; flex-direction: column; gap: 8px; }
 .bring { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 0; }
-.bring > button { width: 100%; }
+.bring > button { align-self: flex-start; }
 .bring h2 + p { margin-top: 2px; }
 .customize { width: min(440px, calc(100% - 32px)); text-align: left; border: 0; border-radius: 16px; padding: 14px; background: color-mix(in srgb, var(--bar) 94%, transparent); box-shadow: var(--shadow); }
 .pencil {
@@ -222,7 +230,14 @@ button { cursor: pointer; }
   box-shadow: var(--shadow);
 }
 .pencil svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.newtab .customize { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); }
+.newtab .customize {
+  position: absolute;
+  left: 50%;
+  bottom: 80px;
+  transform: translateX(-50%);
+  max-height: calc(100% - 108px);
+  overflow: auto;
+}
 .promise { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 10%, transparent); margin: 12px 0; }
 h1 { font-size: 32px; font-weight: 650; margin: 8px 0; }
 .panel { flex: 1; min-height: 0; overflow: auto; padding: 8px 22px 32px; max-width: 980px; }
@@ -251,6 +266,8 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; min-wid
 .meter { font-style: normal; font-size: 12px; }
 .meter.little { color: #1e7a4a; }
 .meter.some { color: #a87410; }
+.app.dark .meter.little { color: #8ee4b0; }
+.app.dark .meter.some { color: #ffd27a; }
 .meter.lot { color: var(--accent-deep); }
 .app.dark .settings nav button.active,
 .app.dark .meter.lot,

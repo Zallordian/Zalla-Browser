@@ -34,9 +34,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <div className="onboarding">
       <div className="card setup">
         <div className="setup-nav">
-          {step > 0 ? <button type="button" className="quiet" onClick={() => setStep((value) => value - 1)}>Back</button> : <span />}
-          {step > 0 && step < 5 ? <button type="button" className="quiet" onClick={() => setStep(5)}>Skip</button> : <span />}
+          {step > 0 ? <button type="button" className="secondary" onClick={() => setStep((value) => value - 1)}>Back</button> : <span />}
+          {step > 0 && step < 5 ? <button type="button" className="secondary" onClick={() => setStep(5)}>Skip</button> : <span />}
         </div>
+        <div className="setup-scroll">
         {step === 0 && (
           <section>
             <img src={mark} alt="" className="mark" />
@@ -140,6 +141,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </p>
           </section>
         )}
+        </div>
         <div className="card-actions">
           {step < 5 ? (
             <button type="button" className="primary" onClick={() => setStep((value) => value + 1)}>{step === 0 ? 'Get started' : 'Continue'}</button>
