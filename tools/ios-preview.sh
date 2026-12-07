@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Builds Zalla for the simulator, runs unit tests and UI tests, and saves screenshots.
+# No Apple team, no provisioning profile, no App Store Connect.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+export HOMEBREW_NO_AUTO_UPDATE=1
+export NSUnbufferedIO=YES
+
+SHOTS="$PWD/artifacts/ios-screenshots"
+mkdir -p "$SHOTS" artifacts
+INFO="$SHOTS/run-info.txt"
+
+pick_xcode() {
+  python3 - <<'PY'
+import glob, os, re
+best = None
+for path in glob.glob("/Applications/Xcode*.app"):
+    nums = [int(n) for n in re.findall(r"\d+", os.path.basename(path))]
+    if not nums or nums[0] < 26:
+        continue
+    ver = tuple(nums)
+    if best is None or ver > best[0]:
+        best = (ver, path)
+print(best[1] if best else "/Applications/Xcode.app")
+PY
+}
+
+XCODE_APP="$(pick_xcode)"
+export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
+sudo xcode-select -s "$DEVELOPER_DIR"
+{
+  echo "xcode=$XCODE_APP"
+  xcodebuild -version
+  xcrun simctl list runtimes
+} | tee "$INFO"
+
+if ! command -v xcodegen >/dev/null 2>&1; then
+  brew install xcodegen
+fi
+if ! command -v magick >/dev/null 2>&1; then
+  brew install imagemagick
+fi
+xcodegen generate
+
+if [ ! -f tools/ios-preview-fixtures/huge.jpg ]; then
+  magick -size 4096x4096 "xc:#C0392B" tools/ios-preview-fixtures/huge.jpg
+fi
+
+python3 tools/ios-preview-server.py 8765 >"$SHOTS/preview-server.log" 2>&1 &
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" >/dev/null 2>&1 || true' EXIT
+SERVER_OK=0
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if curl -fsS "http://127.0.0.1:8765/fixed-dark.html" >/dev/null; then
+    SERVER_OK=1
+    break
+  fi
+  sleep 0.3
+done
+if [ "$SERVER_OK" -ne 1 ]; then
+  echo "The local preview server did not start." | tee -a "$INFO"
+  cat "$SHOTS/preview-server.log" || true
+  exit 1
+fi
+echo "http://127.0.0.1:8765" > artifacts/ios-preview-base.txt
+export ZALLA_SCREENSHOT_DIR="$SHOTS"
+
+DEVICE_LINE="$(python3 - <<'PY'
+import json, subprocess
+raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True)
+data = json.loads(raw)
+best = None
+for runtime, devices in data.get("devices", {}).items():
+    if "iOS" not in runtime:
+        continue
+    tail = runtime.split("iOS-")[-1]
+    parts = tuple(int(p) for p in tail.split("-") if p.isdigit())
+    if not parts or parts[0] < 26:
+        continue
+    for device in devices:
+        if not device.get("isAvailable", True):
+            continue
+        name = device["name"]
+        if not name.startswith("iPhone"):
+            continue
+        rank = 3 if name == "iPhone 17" else 2 if name.startswith("iPhone 17") else 1
+        key = (parts, rank)
+        if best is None or key > best[0]:
+            best = (key, device["udid"], name, ".".join(str(p) for p in parts))
+if not best:
+    raise SystemExit("No iPhone simulator on iOS 26 or newer")
+print("|".join([best[1], best[2], best[3]]))
+PY
+)"
+UDID="${DEVICE_LINE%%|*}"
+REST="${DEVICE_LINE#*|}"
+DEVICE_NAME="${REST%%|*}"
+DEVICE_OS="${REST##*|}"
+echo "simulator=$DEVICE_NAME iOS $DEVICE_OS $UDID" | tee -a "$INFO"
+DEST="platform=iOS Simulator,id=$UDID"
+
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+killall Simulator >/dev/null 2>&1 || true
+xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
+xcrun simctl erase "$UDID"
+xcrun simctl boot "$UDID" || true
+xcrun simctl bootstatus "$UDID" -b
+xcrun simctl ui "$UDID" appearance dark || true
+xcrun simctl privacy "$UDID" grant photos com.zalla.browser || true
+xcrun simctl privacy "$UDID" grant camera com.zalla.browser || true
+xcrun simctl privacy "$UDID" grant microphone com.zalla.browser || true
+xcrun simctl biometry "$UDID" enroll || true
+
+SIGN_NONE=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+SIGN_ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="")
+SIGN=("${SIGN_NONE[@]}")
+
+run_xcode() {
+  local config="$1"
+  local action="$2"
+  shift 2
+  xcodebuild "$action" \
+    -project Zalla.xcodeproj \
+    -scheme Zalla \
+    -configuration "$config" \
+    -destination "$DEST" \
+    -derivedDataPath DerivedData \
+    COMPILER_INDEX_STORE_ENABLE=NO \
+    "$@"
+}
+
+set +e
+run_xcode Release build "${SIGN_NONE[@]}" >"$SHOTS/release-build.log" 2>&1
+RELEASE_STATUS=$?
+set -e
+if [ "$RELEASE_STATUS" -ne 0 ]; then
+  if grep -E -q "requires a development team|CodeSign error|No profiles|No signing certificate|errSec|Provisioning profile" "$SHOTS/release-build.log"; then
+    echo "Release build needs an ad hoc simulator signature. Retrying without a team." | tee -a "$INFO"
+    SIGN=("${SIGN_ADHOC[@]}")
+    run_xcode Release build "${SIGN_ADHOC[@]}" >"$SHOTS/release-build.log" 2>&1
+  else
+    echo "Release build failed. See artifacts/ios-screenshots/release-build.log" | tee -a "$INFO"
+    tail -n 80 "$SHOTS/release-build.log"
+    exit "$RELEASE_STATUS"
+  fi
+fi
+
+BIN="$(find DerivedData/Build/Products/Release-iphonesimulator -type f -name Zalla -path '*.app/Zalla' -print -quit)"
+if [ -z "$BIN" ]; then
+  echo "The Release app binary was not produced." | tee -a "$INFO"
+  exit 1
+fi
+if strings "$BIN" | grep -q "zallaSkipOnboarding"; then
+  echo "The Release app still contains the debug launch flag." | tee -a "$INFO"
+  exit 1
+fi
+echo "release binary has no debug launch flag" | tee -a "$INFO"
+
+set +e
+run_xcode Debug test \
+  -parallel-testing-enabled NO \
+  -maximum-concurrent-test-simulator-destinations 1 \
+  "${SIGN[@]}" \
+  2>&1 | tee "$SHOTS/xcodebuild.log"
+TEST_STATUS=${PIPESTATUS[0]}
+set -e
+echo "xcodebuild test exit $TEST_STATUS" | tee -a "$INFO"
+
+montage_area() {
+  local dir="$1"
+  local name
+  name="$(basename "$dir")"
+  local geom="220x480+4+4"
+  if [ "$name" = "browsing" ] || [ "$name" = "audits" ]; then
+    geom="300x650+6+6"
+  fi
+  local files=()
+  while IFS= read -r file; do
+    files+=("$file")
+  done < <(find "$dir" -maxdepth 1 -name '*.png' | sort)
+  if [ "${#files[@]}" -eq 0 ]; then
+    return
+  fi
+  magick montage "${files[@]}" -tile 4x -geometry "$geom" -background '#111111' -fill white \
+    -pointsize 14 -label '%t' "$SHOTS/contact-sheets/${name}.png" || true
+}
+
+mkdir -p "$SHOTS/contact-sheets"
+shopt -s nullglob
+for dir in "$SHOTS"/*/; do
+  [ "$(basename "$dir")" = "contact-sheets" ] && continue
+  montage_area "$dir"
+done
+shopt -u nullglob
+if compgen -G "$SHOTS/contact-sheets/*.png" >/dev/null; then
+  magick montage "$SHOTS/contact-sheets"/*.png -tile 2x -geometry 900x+10+10 \
+    -background '#111111' "$SHOTS/contact-sheets/index.png" || true
+fi
+
+exit "$TEST_STATUS"

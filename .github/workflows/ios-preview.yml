@@ -1,0 +1,63 @@
+name: iOS Simulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to check out. Leave empty to use the branch you picked in the Actions tab.
+        required: false
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - "Zalla/**"
+      - "ZallaTests/**"
+      - "ZallaUITests/**"
+      - "Shared/**"
+      - "project.yml"
+      - "tools/ios-preview.sh"
+      - "tools/ios-preview-server.py"
+      - "tools/ios-preview-fixtures/**"
+      - ".github/workflows/ios-preview.yml"
+
+# One run per branch. A newer push cancels the older run so two Mac jobs do not stack.
+concurrency:
+  group: ios-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Build, test, and screenshot
+    # The version bump branch only changes the marketing version, which is already on this stack.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'cursor/bump-1.0.1' }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.ref || github.sha }}
+
+      - name: Restore the build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ios-derived-${{ runner.os }}-${{ hashFiles('project.yml', 'Zalla/**/*.swift', 'ZallaTests/**/*.swift', 'ZallaUITests/**/*.swift', 'Shared/**/*.swift', 'ZallaWidgets/**/*.swift') }}
+          restore-keys: |
+            ios-derived-${{ runner.os }}-
+
+      - name: Generate, build, test, and capture
+        run: bash tools/ios-preview.sh
+
+      - name: Upload UI previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zalla-iOS-Preview
+          path: artifacts/ios-screenshots
+          if-no-files-found: warn

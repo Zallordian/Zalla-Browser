@@ -76,6 +76,9 @@ final class BrowserStore: ObservableObject {
     private var libraryReadFailed = false
 
     init() {
+        #if DEBUG
+        DebugLaunch.apply()
+        #endif
         // Build 26 moved Tabs into the default Compact bar; carry over anyone who never changed that bar.
         ToolbarLayout.migrateLegacyDefaults()
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -398,6 +401,9 @@ final class BrowserStore: ObservableObject {
 
     /// Restores normal tabs from the last run. Only the selected tab loads now; the rest load when opened.
     private func restoreSession() -> Bool {
+        #if DEBUG
+        if DebugLaunch.skipsSessionRestore { return false }
+        #endif
         guard let snapshot = TabSession.load(), !snapshot.isEmpty else { return false }
         var restored: [BrowserTab] = []
         for entry in snapshot.tabs {

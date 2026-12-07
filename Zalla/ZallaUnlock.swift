@@ -173,6 +173,10 @@ final class ZallaUnlock: ObservableObject {
         setUnlocked(ZallaUnlockProduct.resolvedEntitlement(
             verifiedOwned: owned, sawUnverifiedUnlock: sawUnverifiedUnlock, cached: ZallaUnlockCache.load()
         ))
+        #if DEBUG
+        // The QA run asks for Unlock without a purchase. StoreKit would clear the cache, so put it back.
+        if DebugLaunch.forcesUnlock { setUnlocked(true) }
+        #endif
     }
 
     /// Transaction.updates for the unlock product: purchases approved later, refunds, and revocations.
