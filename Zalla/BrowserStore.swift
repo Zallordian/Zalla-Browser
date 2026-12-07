@@ -1094,12 +1094,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         // Swiping down on the page drags the keyboard away, like Safari.
         webView.scrollView.keyboardDismissMode = .interactive
         setPullToRefresh(PullToRefresh.isEnabled)
-        // Avoid black flash behind page chrome and during empty/transient loads. The web view stays opaque so
-        // pages that never set a background keep their normal white or dark canvas. The live blur behind the bars
-        // is handled by chromeScrim in BrowserView, which no longer masks or fades its material.
-        webView.backgroundColor = .systemBackground
-        webView.isOpaque = true
-        webView.underPageBackgroundColor = .systemBackground
+        // No page color yet, so the gutters use the system canvas (white in Light, black in Dark) instead of a
+        // fixed black layer. The web view stays opaque. Once the page reports a color, BrowserView paints that
+        // into the same places and the system scroll-edge bands stay hidden.
+        PageBackdrop.apply(sample: nil, to: webView)
         observations = [
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in self?.refresh() },
             webView.observe(\.isLoading, options: [.new]) { [weak self] _, _ in self?.refresh() },

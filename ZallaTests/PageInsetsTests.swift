@@ -95,4 +95,55 @@ final class PageInsetsTests: XCTestCase {
         let tab = BrowserTab(isPrivate: true)
         XCTAssertTrue(tab.webView is ZallaWebView)
     }
+
+    /// The gutters under the status bar and the bottom bar take the page color, not black, and applying the
+    /// Build 54 insets does not put the system bands back.
+    @MainActor
+    func testBackdropUsesThePageColorAndHidesSystemEdgeBands() {
+        let tab = BrowserTab(isPrivate: true)
+        // Brave Search's dark theme color: dark gray, not black, and not the system canvas.
+        let page = PageRGB(red: 36.0 / 255, green: 39.0 / 255, blue: 49.0 / 255)
+        PageBackdrop.apply(sample: page, to: tab.webView)
+        let chrome = UIEdgeInsets(top: 0, left: 0, bottom: 60, right: 0)
+        PageInsets.apply(chrome: chrome, to: tab.webView)
+
+        assertMatches(page, tab.webView.underPageBackgroundColor)
+        assertMatches(page, tab.webView.backgroundColor)
+        assertMatches(page, tab.webView.scrollView.backgroundColor)
+        XCTAssertTrue(tab.webView.isOpaque)
+        XCTAssertEqual((tab.webView as? ZallaWebView)?.backdropSample, page)
+        let safe = ObscuredInsets.isSupported ? tab.webView.safeAreaInsets : .zero
+        XCTAssertEqual(tab.webView.scrollView.contentInset, PageInsets.resolve(chrome: chrome, safeArea: safe))
+
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            XCTAssertTrue(tab.webView.scrollView.topEdgeEffect.isHidden)
+            XCTAssertTrue(tab.webView.scrollView.bottomEdgeEffect.isHidden)
+            XCTAssertTrue(tab.webView.scrollView.leftEdgeEffect.isHidden)
+            XCTAssertTrue(tab.webView.scrollView.rightEdgeEffect.isHidden)
+        }
+        #endif
+    }
+
+    private func assertMatches(_ page: PageRGB, _ color: UIColor?) {
+        let resolved = color?.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        XCTAssertTrue(resolved?.getRed(&red, green: &green, blue: &blue, alpha: &alpha) ?? false)
+        XCTAssertEqual(Double(red), page.red, accuracy: 0.02)
+        XCTAssertEqual(Double(green), page.green, accuracy: 0.02)
+        XCTAssertEqual(Double(blue), page.blue, accuracy: 0.02)
+    }
+
+    /// With no page color yet, the filler follows the system (white in Light) instead of a hardcoded black.
+    @MainActor
+    func testBackdropWithoutAPageColorFollowsTheSystemCanvas() {
+        let tab = BrowserTab(isPrivate: true)
+        PageBackdrop.apply(sample: nil, to: tab.webView)
+        let light = tab.webView.underPageBackgroundColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        XCTAssertTrue(light.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+        XCTAssertGreaterThan(red, 0.9)
+        XCTAssertGreaterThan(green, 0.9)
+        XCTAssertGreaterThan(blue, 0.9)
+    }
 }

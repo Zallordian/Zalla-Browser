@@ -157,6 +157,15 @@ final class PageColorTests: XCTestCase {
         )
     }
 
+    func testBackdropPrefersThePageThenAnOpaqueThemeThenNothing() {
+        let page = PageRGB(red: 0.2, green: 0.3, blue: 0.4)
+        let theme = PageRGB(red: 1, green: 0, blue: 0)
+        XCTAssertEqual(PageColor.backdrop(sample: page, theme: theme), page)
+        XCTAssertEqual(PageColor.backdrop(sample: nil, theme: theme), PageRGB(red: 1, green: 0, blue: 0))
+        XCTAssertNil(PageColor.backdrop(sample: nil, theme: PageRGB(red: 1, green: 0, blue: 0, alpha: 0.4)))
+        XCTAssertNil(PageColor.backdrop(sample: nil, theme: nil))
+    }
+
     func testSamplePrefersTheTopEdgeThenThemeThenBodyThenHtmlThenCanvas() {
         let all = info(edge: "rgb(0, 0, 0)", theme: "#111111", body: "#222222", html: "#333333")
         XCTAssertEqual(PageColor.sample(from: all), PageRGB.black)

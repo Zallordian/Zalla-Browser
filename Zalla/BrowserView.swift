@@ -474,6 +474,7 @@ private struct TabContent: View {
         .task(id: statusBarScheme) { await applyStatusBarScheme() }
         .onAppear { syncUnderPageColor() }
         .onChange(of: statusBarPlan.fill) { _, _ in syncUnderPageColor() }
+        .onChange(of: tab.pageColor) { _, _ in syncUnderPageColor() }
         .background {
             // Reads the device bottom inset (home indicator) for the immersive layout.
             GeometryReader { geo in
@@ -989,16 +990,17 @@ private struct TabContent: View {
         appliedStatusBarScheme = target
     }
 
-    /// Past the edge of the page (rubber banding) the web view shows its under-page color. While the strip is
-    /// painted that is the strip color, so the overscroll never shows a gap between the strip and the page.
+    /// Past the edge of the page (rubber banding), and in the gutters under the status bar and the bottom bar, the
+    /// web view shows this color. While a strip is painted it matches the strip, so rubber banding does not open a
+    /// gap. Otherwise it is the page's own color, so those areas are never a fixed black.
     private func syncUnderPageColor() {
-        if let color = statusBarPlan.fill.pageColor {
-            tab.webView.underPageBackgroundColor = UIColor(
-                red: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue), alpha: 1
-            )
+        let sample: PageRGB?
+        if statusBarPlan.startsBelowStatusBar {
+            sample = statusBarPlan.fill.pageColor
         } else {
-            tab.webView.underPageBackgroundColor = .systemBackground
+            sample = tab.pageColor ?? statusBarPlan.fill.pageColor
         }
+        PageBackdrop.apply(sample: sample, to: tab.webView)
     }
 
     /// Light gradient over the status bar area only. It follows light and dark so the clock and battery
