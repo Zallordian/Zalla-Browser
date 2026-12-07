@@ -106,7 +106,9 @@ xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 xcrun simctl erase "$UDID"
 xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
-xcrun simctl ui "$UDID" appearance dark || true
+# Leave the simulator on Light. Tests that need a dark Zalla pass -zallaAppearance Dark.
+# Audit 7 keeps Appearance on System, so it follows this Light setting.
+xcrun simctl ui "$UDID" appearance light || true
 xcrun simctl privacy "$UDID" grant photos com.zalla.browser || true
 xcrun simctl privacy "$UDID" grant camera com.zalla.browser || true
 xcrun simctl privacy "$UDID" grant microphone com.zalla.browser || true

@@ -171,13 +171,7 @@ final class AuditTests: ZallaUITestCase {
     }
 
     private func faceIDAudio() {
-        session.notes.line("AUDIT 4 face id audio")
-        let enroll = Process()
-        enroll.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        enroll.arguments = ["simctl", "biometry", "booted", "enroll"]
-        try? enroll.run()
-        enroll.waitUntilExit()
-        session.notes.line("AUDIT 4 biometry enroll exit \(enroll.terminationStatus)")
+        session.notes.line("AUDIT 4 face id audio. Biometry is enrolled by the workflow before the tests.")
         session.launch(appearance: "dark", url: Shots.fixtureBase + "/video.html", privateTab: true, unlock: true)
         _ = session.waitForWeb(timeout: 12)
         session.pause(2)
@@ -242,9 +236,8 @@ final class AuditTests: ZallaUITestCase {
     }
 
     private func toolbarColorFlip() {
-        session.notes.line("AUDIT 7 toolbar color follows the page while Appearance is System")
-        session.setSystemAppearance("light")
-        session.launch(appearance: "light", url: Shots.fixtureBase + "/fixed-dark.html")
+        session.notes.line("AUDIT 7 toolbar color follows the page while Appearance is System. The simulator is left on Light by the workflow.")
+        session.launch(appearance: "light", url: Shots.fixtureBase + "/fixed-dark.html", interfaceStyle: "System")
         _ = session.waitForWeb(timeout: 12)
         session.pause(3)
         session.shot("audits", "7-system-light-on-dark-page")
@@ -253,7 +246,7 @@ final class AuditTests: ZallaUITestCase {
             session.pause(3)
             session.shot("audits", "7-system-light-on-light-page")
         }
-        session.launch(appearance: "light", url: "https://discord.com/login")
+        session.launch(appearance: "light", url: "https://discord.com/login", interfaceStyle: "System")
         if session.waitForWeb(timeout: 16) {
             session.pause(5)
             session.shot("audits", "7-discord-system-light")

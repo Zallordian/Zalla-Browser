@@ -12,6 +12,7 @@ enum DebugLaunch {
     static let showAllThemes = "-zallaShowAllThemes"
     static let openURLFlag = "-zallaOpenURL"
     static let openPrivateURLFlag = "-zallaOpenPrivateURL"
+    static let appearanceFlag = "-zallaAppearance"
 
     /// Skip restoring the last session, so a test opens the address it asked for.
     private(set) static var skipsSessionRestore = false
@@ -48,6 +49,10 @@ enum DebugLaunch {
         showsAllThemes = args.contains(showAllThemes)
         if forcesUnlock {
             defaults.set(true, forKey: "zallaUnlockEntitled")
+        }
+        if let style = value(after: appearanceFlag, in: args),
+           style == "Dark" || style == "Light" || style == "System" {
+            defaults.set(style, forKey: "appearance")
         }
         if let raw = value(after: openPrivateURLFlag, in: args), let url = URL(string: raw) {
             pendingURL = url

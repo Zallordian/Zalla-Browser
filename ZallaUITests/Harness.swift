@@ -117,10 +117,10 @@ final class ZallaSession {
         unlock: Bool = false,
         allThemes: Bool = false,
         reset: Bool = true,
-        dynamicType: Bool = false
+        dynamicType: Bool = false,
+        interfaceStyle: String? = nil
     ) {
         self.appearance = appearance
-        setSystemAppearance(appearance)
         if app.state == .runningForeground || app.state == .runningBackground {
             app.terminate()
         }
@@ -144,19 +144,13 @@ final class ZallaSession {
         if dynamicType {
             args.append(contentsOf: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         }
+        let style = interfaceStyle ?? (appearance == "dark" ? "Dark" : "Light")
+        args.append(contentsOf: ["-zallaAppearance", style])
         app.launchArguments = args
         app.launch()
         _ = app.wait(for: .runningForeground, timeout: 20)
         pause(unlock ? 2.2 : 1.2)
         dismissSystemAlerts()
-    }
-
-    func setSystemAppearance(_ name: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        process.arguments = ["simctl", "ui", "booted", "appearance", name]
-        try? process.run()
-        process.waitUntilExit()
     }
 
     func shot(_ area: String, _ name: String) {
@@ -175,7 +169,7 @@ final class ZallaSession {
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = "\(area)-\(safe)"
         attachment.lifetime = .keepAlways
-        XCTContext.runActivity(named: attachment.name) { activity in
+        XCTContext.runActivity(named: attachment.name ?? safe) { activity in
             activity.add(attachment)
         }
         if let topL = Pixels.average(data, x0: 0.04, x1: 0.22, y0: 0.012, y1: 0.045),
