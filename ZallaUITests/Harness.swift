@@ -183,6 +183,9 @@ final class ZallaSession {
 
     @discardableResult
     func tap(_ label: String, timeout: TimeInterval = 3) -> Bool {
+        if wait(label, timeout: min(timeout, 1.2)) == nil, app.sheets.firstMatch.exists || app.navigationBars["Menu"].exists {
+            _ = reveal(label)
+        }
         guard let element = wait(label, timeout: timeout) else {
             notes.line("miss tap \(label)")
             return false
@@ -247,16 +250,35 @@ final class ZallaSession {
     }
 
     func openMenu() -> Bool {
+        if app.navigationBars["Menu"].exists { return true }
         if tap("Browser menu", timeout: 4) {
             pause(0.7)
-            return true
+            return app.navigationBars["Menu"].waitForExistence(timeout: 3)
+        }
+        return false
+    }
+
+    /// Rows near the bottom of a sheet are not in the tree until the list moves.
+    func reveal(_ label: String, swipes: Int = 8) -> Bool {
+        if element(label) != nil { return true }
+        let sheet = app.sheets.firstMatch
+        let base: XCUIElement = sheet.exists ? sheet : app
+        for _ in 0..<swipes {
+            let start = base.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            let end = base.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            pause(0.35)
+            if element(label) != nil { return true }
         }
         return false
     }
 
     func openSettings() -> Bool {
         guard openMenu() else { return false }
-        guard tap("All Settings", timeout: 4) else { return false }
+        guard reveal("All Settings"), tap("All Settings", timeout: 2) else {
+            notes.line("miss All Settings")
+            return false
+        }
         pause(0.8)
         return app.navigationBars["Settings"].waitForExistence(timeout: 5)
     }
@@ -312,10 +334,10 @@ final class ZallaSession {
     /// Taps the address pill, replaces the text, and submits.
     @discardableResult
     func openAddress(_ text: String) -> Bool {
-        if !tap("Search or website address", timeout: 1) {
-            if !tap("Search or enter a website", timeout: 2) {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
-            }
+        if !tap("Search or website address", timeout: 1) && !tap("Search or enter a website", timeout: 1) {
+            // A loaded page shows its title in the pill, not the placeholder.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.92)).tap()
+            pause(0.4)
         }
         let field = app.textFields["Search or website address"]
         guard field.waitForExistence(timeout: 4) else {
