@@ -222,17 +222,16 @@ final class ZallaSession {
     }
 
     func element(_ label: String) -> XCUIElement? {
-        let queries: [XCUIElement] = [
-            app.buttons[label],
-            app.staticTexts[label],
-            app.textFields[label],
-            app.switches[label],
-            app.cells[label],
-            app.links[label],
-            app.otherElements[label],
-            app.images[label]
+        // A subscript query throws when several controls share a label. firstMatch does not.
+        let predicate = NSPredicate(format: "label == %@", label)
+        let queries: [XCUIElementQuery] = [
+            app.buttons, app.staticTexts, app.textFields, app.switches,
+            app.cells, app.links, app.otherElements, app.images
         ]
-        for item in queries where item.exists { return item }
+        for query in queries {
+            let match = query.matching(predicate).firstMatch
+            if match.exists { return match }
+        }
         return nil
     }
 
@@ -259,7 +258,7 @@ final class ZallaSession {
     }
 
     /// Rows near the bottom of a sheet are not in the tree until the list moves.
-    func reveal(_ label: String, swipes: Int = 8) -> Bool {
+    func reveal(_ label: String, swipes: Int = 4) -> Bool {
         if element(label) != nil { return true }
         let sheet = app.sheets.firstMatch
         let base: XCUIElement = sheet.exists ? sheet : app
@@ -290,24 +289,19 @@ final class ZallaSession {
             pause(0.4)
             return
         }
-        if app.buttons["Back"].exists { app.buttons["Back"].tap(); pause(0.4) }
+        let back = app.buttons.matching(NSPredicate(format: "label == %@", "Back")).firstMatch
+        if back.exists { back.tap(); pause(0.4) }
     }
 
     func dismissSheet() {
         dismissAlerts()
-        if app.buttons["Done"].exists {
-            app.buttons["Done"].firstMatch.tap()
-            pause(0.4)
-            return
-        }
-        if app.buttons["Cancel"].exists {
-            app.buttons["Cancel"].firstMatch.tap()
-            pause(0.4)
-            return
-        }
-        if app.buttons["Close"].exists {
-            app.buttons["Close"].firstMatch.tap()
-            pause(0.4)
+        for title in ["Done", "Cancel", "Close"] {
+            let button = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+            if button.exists {
+                button.tap()
+                pause(0.4)
+                return
+            }
         }
     }
 
@@ -315,7 +309,7 @@ final class ZallaSession {
         let alert = app.alerts.firstMatch
         if alert.exists {
             for title in ["Keep current icon", "Cancel", "OK", "Not Now", "Close", "Later"] {
-                let button = alert.buttons[title]
+                let button = alert.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
                 if button.exists { button.tap(); pause(0.3); return }
             }
             if alert.buttons.firstMatch.exists { alert.buttons.firstMatch.tap() }

@@ -501,7 +501,7 @@ final class FlowTests: ZallaUITestCase {
             session.app.swipeDown()
             session.pause(0.15)
         }
-        for _ in 0..<8 {
+        for _ in 0..<4 {
             let match = session.app.buttons.matching(predicate).allElementsBoundByIndex.first { $0.isHittable }
             if let match {
                 match.tap()
