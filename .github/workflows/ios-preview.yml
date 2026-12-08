@@ -34,7 +34,7 @@ jobs:
     # The version bump branch only changes the marketing version, which is already on this stack.
     if: ${{ github.event_name != 'pull_request' || github.head_ref != 'cursor/bump-1.0.1' }}
     runs-on: macos-latest
-    timeout-minutes: 100
+    timeout-minutes: 130
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
