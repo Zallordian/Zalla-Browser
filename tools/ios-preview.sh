@@ -208,18 +208,22 @@ before = os.path.join(shots, "before")
 after = os.path.join(shots, "fixes")
 out = os.path.join(shots, "contact-sheets", "fixes.png")
 pairs = []
+seen = set()
 if os.path.isdir(before):
     for name in sorted(os.listdir(before)):
         if not name.endswith(".png"):
             continue
+        seen.add(name)
         left = os.path.join(before, name)
         right = os.path.join(after, name)
         if os.path.isfile(right):
             pairs.extend([left, right])
         else:
             pairs.append(left)
-if not pairs and os.path.isdir(after):
-    pairs = [os.path.join(after, name) for name in sorted(os.listdir(after)) if name.endswith(".png")]
+if os.path.isdir(after):
+    for name in sorted(os.listdir(after)):
+        if name.endswith(".png") and name not in seen:
+            pairs.append(os.path.join(after, name))
 if pairs:
     subprocess.run(["magick", "montage", *pairs, "-tile", "2x", "-geometry", "280x600+8+8",
                     "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", out],

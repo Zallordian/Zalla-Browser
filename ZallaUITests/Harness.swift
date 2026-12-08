@@ -118,7 +118,8 @@ final class ZallaSession {
         allThemes: Bool = false,
         reset: Bool = true,
         dynamicType: Bool = false,
-        interfaceStyle: String? = nil
+        interfaceStyle: String? = nil,
+        forcePrivateLock: Bool = false
     ) {
         self.appearance = appearance
         if app.state == .runningForeground || app.state == .runningBackground {
@@ -135,7 +136,8 @@ final class ZallaSession {
         } else {
             args.append("-zallaSkipOnboarding")
         }
-        if unlock { args.append("-zallaDebugUnlock") }
+        if unlock || forcePrivateLock { args.append("-zallaDebugUnlock") }
+        if forcePrivateLock { args.append("-zallaForcePrivateLock") }
         if allThemes { args.append("-zallaShowAllThemes") }
         if let url {
             args.append(privateTab ? "-zallaOpenPrivateURL" : "-zallaOpenURL")

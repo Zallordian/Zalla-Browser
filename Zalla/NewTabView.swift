@@ -25,6 +25,7 @@ struct NewTabView: View {
     @ObservedObject private var unlock = ZallaUnlock.shared
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showBackgroundPicker = false
     @State private var homePage = 0
@@ -207,7 +208,7 @@ struct NewTabView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 184)
+                .frame(height: heroHeight)
                 HomePageDots(count: pages.count, selection: homePage, tint: theme.primary)
             }
             .onChange(of: pages.count) { _, newCount in
@@ -274,6 +275,8 @@ struct NewTabView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(wallpaperInk ?? Color.primary)
                 .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .minimumScaleFactor(0.7)
                 .padding(.horizontal, 8)
         }
     }
@@ -293,8 +296,9 @@ struct NewTabView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, hideAddHint ? 0 : 10)
@@ -326,6 +330,20 @@ struct NewTabView: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityLabel("Add a shortcut")
+    }
+
+    /// The welcome card grows with the text size so the saying and the shortcut stay fully on screen.
+    private var heroHeight: CGFloat {
+        switch dynamicTypeSize {
+        case .accessibility3, .accessibility4, .accessibility5:
+            return 360
+        case .accessibility1, .accessibility2:
+            return 280
+        case .xxLarge, .xxxLarge:
+            return 230
+        default:
+            return 200
+        }
     }
 
     /// A quiet plus at the end of the grid, so adding another shortcut never needs the menu.

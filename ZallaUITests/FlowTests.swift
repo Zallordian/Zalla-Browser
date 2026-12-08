@@ -165,7 +165,10 @@ final class FlowTests: ZallaUITestCase {
                 if session.tap("Quick actions", timeout: 3) {
                     session.pause(0.7)
                     session.shot("toolbar", "\(appearance)-quick-action-fan")
-                    if appearance == "dark" { session.shot("fixes", "9-fan") }
+                    if appearance == "dark" {
+                        session.shot("fixes", "9-fan")
+                        session.shot("fixes", "12-fan")
+                    }
                     _ = session.tap("Close quick actions", timeout: 2)
                 }
             }
@@ -316,7 +319,11 @@ final class FlowTests: ZallaUITestCase {
                     session.shot("blocker", "\(appearance)-page-blocking")
                     _ = session.tap("Blocking on this Site", timeout: 2)
                     session.shot("blocker", "\(appearance)-per-site-toggled")
-                    if appearance == "dark" { session.shot("fixes", "5-menu-bottom") }
+                    if appearance == "dark" {
+                        session.shot("fixes", "5-menu-bottom")
+                        _ = session.reveal("Site CSS", swipes: 3)
+                        session.shot("fixes", "13-menu")
+                    }
                     session.dismissSheet()
                 } else {
                     session.dismissSheet()
@@ -478,6 +485,7 @@ final class FlowTests: ZallaUITestCase {
         session.pause(0.8)
         session.shot("accessibility", "xxx-large-new-tab")
         session.shot("fixes", "8-dynamic-type")
+        session.shot("fixes", "11-shortcut")
         session.audit("new-tab-xxx")
         if session.openMenu() {
             session.shot("accessibility", "xxx-large-menu")
@@ -559,11 +567,113 @@ final class FlowTests: ZallaUITestCase {
             _ = session.scrollTo("Face ID", swipes: 5)
             if session.tapContains("Face ID", timeout: 4) {
                 session.pause(0.5)
-                session.shot("fixes", "6-face-id")
+                session.shot("privacy", "face-id-row")
             } else {
                 session.notes.line("miss Face ID row")
             }
             session.dismissSheet()
+        }
+    }
+
+    func test11_missedScreens() {
+        executionTimeAllowance = 900
+        session.notes.line("missed screens")
+        session.launch(appearance: "dark")
+        if session.tap("Search or enter a website", timeout: 5) {
+            session.app.typeText("zalla")
+            session.pause(3)
+            session.shot("tools", "search-suggestions")
+            session.shot("fixes", "suggestions")
+        } else {
+            session.notes.line("miss search field")
+        }
+
+        session.launch(appearance: "dark")
+        if session.openSettings() {
+            _ = session.scrollTo("Privacy and Security", swipes: 6)
+            if session.tap("Privacy and Security", timeout: 6) {
+                _ = session.scrollTo("Content Blocking", swipes: 5)
+                if session.tap("Content Blocking", timeout: 5) {
+                    session.pause(0.6)
+                    session.shot("blocker", "content-blocking-settings")
+                    session.shot("fixes", "content-blocking")
+                    session.back()
+                } else {
+                    session.notes.line("miss Content Blocking")
+                }
+                _ = session.scrollTo("Clear Browsing Data", swipes: 6)
+                if session.tap("Clear Browsing Data", timeout: 5) {
+                    session.pause(0.5)
+                    session.shot("settings", "clear-browsing-confirm")
+                    session.shot("fixes", "clear-confirm")
+                    _ = session.tap("Cancel", timeout: 2)
+                } else {
+                    session.notes.line("miss Clear Browsing Data")
+                }
+                session.back()
+            } else {
+                session.notes.line("miss Privacy and Security")
+            }
+            _ = session.scrollTo("Downloads and Tools", swipes: 6)
+            if session.tap("Downloads and Tools", timeout: 5) {
+                if session.tap("More options", timeout: 4) {
+                    session.pause(0.4)
+                    _ = session.scrollTo("Network Speed", swipes: 4)
+                    if session.tap("Network Speed", timeout: 4) {
+                        session.pause(0.5)
+                        session.shot("tools", "speed-ready")
+                        if session.tap("Start", timeout: 3) {
+                            session.pause(3)
+                            session.shot("tools", "speed-running")
+                            session.shot("fixes", "speed")
+                            _ = session.tap("Cancel", timeout: 2)
+                        } else {
+                            session.notes.line("miss speed Start")
+                        }
+                    } else {
+                        session.notes.line("miss Network Speed")
+                    }
+                } else {
+                    session.notes.line("miss More options")
+                }
+            } else {
+                session.notes.line("miss Downloads and Tools")
+            }
+            session.dismissSheet()
+        } else {
+            session.notes.line("miss settings for extra screens")
+        }
+        if session.openSettings(), session.tap("Appearance", timeout: 5), session.tap("Theme and Accent", timeout: 5) {
+            session.pause(0.6)
+            _ = session.reveal("Jungle", swipes: 4)
+            session.shot("themes", "unlock-tag")
+            session.shot("fixes", "unlock-tag")
+        } else {
+            session.notes.line("miss theme list")
+        }
+        session.dismissSheet()
+
+        let media = Shots.fixtureBase + "/media.html"
+        session.launch(appearance: "dark", url: media, privateTab: true, forcePrivateLock: true)
+        _ = session.waitForWeb(timeout: 12)
+        if session.tap("Play", timeout: 6) {
+            let playing = session.app.staticTexts["Playing"]
+            _ = playing.waitForExistence(timeout: 4)
+            session.pause(0.4)
+            session.shot("fixes", "6-video-playing")
+        } else {
+            session.notes.line("miss Play")
+        }
+        if session.tap("Lock private tabs", timeout: 4) {
+            let proof = session.app.staticTexts["Video paused"]
+            let locked = session.app.staticTexts["Private tab locked"]
+            _ = locked.waitForExistence(timeout: 4)
+            _ = proof.waitForExistence(timeout: 5)
+            session.pause(0.4)
+            session.shot("fixes", "6-face-id")
+            if !proof.exists { session.notes.line("media pause proof missing") }
+        } else {
+            session.notes.line("miss Lock private tabs")
         }
     }
 

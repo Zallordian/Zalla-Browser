@@ -36,6 +36,7 @@ struct QuickActionFan: View {
     let onDismiss: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var spread = false
     @State private var heldEntryID: String?
 
@@ -43,9 +44,34 @@ struct QuickActionFan: View {
 
     var body: some View {
         GeometryReader { geo in
-            let frame = geo.frame(in: .global)
-            let center = fanCenter(in: frame)
-            ZStack {
+            fanStack(in: geo)
+        }
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, dismiss)
+        .onAppear {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withMotion(.fade, reduceMotion: reduceMotion) { spread = true }
+        }
+    }
+
+    private func fanStack(in geo: GeometryProxy) -> some View {
+        let frame = geo.frame(in: .global)
+        let center = fanCenter(in: frame)
+        let outward: CGFloat = placement == .bottom ? -1 : 1
+        let buttons = (0..<entries.count).map {
+            QuickActionLayout.offset(index: $0, count: entries.count, placement: placement)
+        }
+        let sizes = entries.map { captionSize(for: $0.title) }
+        let centers = QuickActionLayout.labelCenters(
+            buttons: buttons,
+            sizes: sizes,
+            outward: outward,
+            originX: center.x,
+            width: geo.size.width
+        )
+        return ZStack {
                 Color.black
                     .opacity(spread ? 0.32 : 0)
                     .contentShape(Rectangle())
@@ -53,8 +79,12 @@ struct QuickActionFan: View {
                     .accessibilityHidden(true)
 
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    let offset = QuickActionLayout.offset(index: index, count: entries.count, placement: placement)
-                    fanButton(entry, away: offset)
+                    let offset = buttons[index]
+                    let shift = CGSize(
+                        width: centers[index].width - offset.width,
+                        height: centers[index].height - offset.height
+                    )
+                    fanButton(entry, shift: shift)
                         .scaleEffect(spread ? 1 : 0.35)
                         .opacity(spread ? 1 : 0)
                         .position(
@@ -69,15 +99,6 @@ struct QuickActionFan: View {
 
                 closeButton
                     .position(center)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, dismiss)
-        .onAppear {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withMotion(.fade, reduceMotion: reduceMotion) { spread = true }
         }
     }
 
@@ -97,9 +118,27 @@ struct QuickActionFan: View {
         }
     }
 
-    private func fanButton(_ entry: QuickActionEntry, away: CGSize) -> some View {
-        let length = max(hypot(away.width, away.height), 1)
-        let push = Self.buttonSize / 2 + 18
+    private func captionSize(for title: String) -> CGSize {
+        let scale: CGFloat
+        switch dynamicTypeSize {
+        case .xSmall: scale = 0.82
+        case .small: scale = 0.9
+        case .medium: scale = 1
+        case .large: scale = 1.08
+        case .xLarge: scale = 1.2
+        case .xxLarge: scale = 1.35
+        case .xxxLarge: scale = 1.5
+        case .accessibility1: scale = 1.8
+        case .accessibility2: scale = 2.1
+        case .accessibility3: scale = 2.4
+        case .accessibility4: scale = 2.7
+        case .accessibility5: scale = 3
+        default: scale = 1.15
+        }
+        return QuickActionLayout.captionBox(title: title, scale: scale)
+    }
+
+    private func fanButton(_ entry: QuickActionEntry, shift: CGSize) -> some View {
         return Button {
             guard entry.enabled else { return }
             // A completed press-and-hold already handled this touch.
@@ -128,7 +167,7 @@ struct QuickActionFan: View {
                     .padding(.vertical, 4)
                     .background(.regularMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
-                    .offset(x: away.width / length * push, y: away.height / length * push)
+                    .offset(x: shift.width, y: shift.height)
                 if let badge = entry.badge {
                     Text(badge)
                         .font(.caption2.weight(.bold))

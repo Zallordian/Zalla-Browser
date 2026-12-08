@@ -35,6 +35,8 @@ class Handler(BaseHTTPRequestHandler):
             kind = "image/jpeg"
         elif full.endswith(".html"):
             kind = "text/html; charset=utf-8"
+        elif full.endswith(".wav"):
+            kind = "audio/wav"
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))

@@ -39,6 +39,8 @@ final class BrowserStore: ObservableObject {
     @Published private(set) var groups: [TabGroup] = TabGroupStore.load()
     /// True while private tabs are hidden behind Face ID. Starts locked when the lock is on.
     @Published private(set) var privateLocked = false
+    /// Set after a locked private tab's media reports that it actually paused. Debug previews read this.
+    @Published var mediaPausedProof = false
     /// Reads the current page aloud (Zalla Unlock).
     let speaker = PageSpeaker()
     private var autoClearRanThisLaunch = false
@@ -119,6 +121,10 @@ final class BrowserStore: ObservableObject {
         ShieldRuntime.applyEncryptedDNS()
         refreshProxy()
         privateLocked = PrivateTabLock.isRequired(unlocked: ZallaUnlock.shared.isUnlocked)
+        #if DEBUG
+        // The preview plays a clip first, then locks. Starting locked would cover the play button.
+        if DebugLaunch.forcesPrivateLock { privateLocked = false }
+        #endif
         // Zalla was closed in the middle of Burn It All: finish the wipe and restore nothing.
         if UserDefaults.standard.bool(forKey: BurnEffectPlan.pendingKey) {
             finishInterruptedBurn()
@@ -188,7 +194,18 @@ final class BrowserStore: ObservableObject {
         if PrivateTabLock.isRequired(unlocked: ZallaUnlock.shared.isUnlocked) {
             privateLocked = true
             if let id = speaker.tabID, tabs.first(where: { $0.id == id })?.isPrivate == true { speaker.stop() }
-            tabs.filter(\.isPrivate).forEach { $0.webView.pauseAllMediaPlayback {} }
+            for tab in tabs where tab.isPrivate {
+                let webView = tab.webView
+                webView.pauseAllMediaPlayback { [weak self, weak webView] in
+                    Task { @MainActor in
+                        webView?.evaluateJavaScript("window.zallaMediaState") { value, _ in
+                            if (value as? String) == "paused" {
+                                self?.mediaPausedProof = true
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -202,6 +219,7 @@ final class BrowserStore: ObservableObject {
         }
         guard await PrivateTabLock.authenticate(reason: "Unlock your private tabs") else { return false }
         privateLocked = false
+        mediaPausedProof = false
         return true
     }
 

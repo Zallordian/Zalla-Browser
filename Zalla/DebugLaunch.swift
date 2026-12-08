@@ -13,6 +13,7 @@ enum DebugLaunch {
     static let openURLFlag = "-zallaOpenURL"
     static let openPrivateURLFlag = "-zallaOpenPrivateURL"
     static let appearanceFlag = "-zallaAppearance"
+    static let forcePrivateLockFlag = "-zallaForcePrivateLock"
 
     /// Skip restoring the last session, so a test opens the address it asked for.
     private(set) static var skipsSessionRestore = false
@@ -20,6 +21,8 @@ enum DebugLaunch {
     private(set) static var forcesUnlock = false
     /// Show every seasonal theme, including ones that are out of season today.
     private(set) static var showsAllThemes = false
+    /// Keep the private lock on screen, and do not ask Face ID to dismiss it.
+    private(set) static var forcesPrivateLock = false
 
     private static var pendingURL: URL?
     private static var pendingPrivate = false
@@ -47,6 +50,12 @@ enum DebugLaunch {
         skipsSessionRestore = args.contains(skipRestore)
         forcesUnlock = args.contains(debugUnlock)
         showsAllThemes = args.contains(showAllThemes)
+        forcesPrivateLock = args.contains(forcePrivateLockFlag)
+        if forcesPrivateLock {
+            forcesUnlock = true
+            defaults.set(true, forKey: "zallaUnlockEntitled")
+            defaults.set(true, forKey: PrivateTabLock.storageKey)
+        }
         if forcesUnlock {
             defaults.set(true, forKey: "zallaUnlockEntitled")
         }

@@ -355,9 +355,9 @@ private struct TabContent: View {
                     onOpenTabs: { sheet = .tabs }
                 )
                 .fadesInOnAppear()
-                // Extra safe area so home content starts clear of the bars but still scrolls under them.
+                // The scroll view stops above the floating bar, so home content never sits under the buttons.
                 .safeAreaPadding(.top, topChromeHeight)
-                .safeAreaPadding(.bottom, bottomContentInset)
+                .padding(.bottom, bottomContentInset + 20)
                 .overlay(alignment: .trailing) { newTabForwardSwipe }
                 .offset(x: pageSwipeOffset)
             }
@@ -373,6 +373,24 @@ private struct TabContent: View {
             }
 
             statusBarStrip
+
+            #if DEBUG
+            if DebugLaunch.forcesPrivateLock, tab.isPrivate, !browser.privateLocked {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button("Lock private tabs") { browser.lockPrivateTabsIfNeeded() }
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.regularMaterial, in: Capsule())
+                    }
+                    Spacer()
+                }
+                .padding(.top, topChromeHeight + 8)
+                .padding(.trailing, 12)
+            }
+            #endif
 
             if let fallback = tab.httpsFallback {
                 ZStack {
@@ -2512,7 +2530,13 @@ private struct BrowserMenuSheet: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .contentMargins(.bottom, 88, for: .scrollContent)
+        .contentMargins(.bottom, 24, for: .scrollContent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Keeps the last row, Site CSS, clear of the sheet edge and the home indicator.
+            Color.clear
+                .frame(height: 56)
+                .accessibilityHidden(true)
+        }
         .presentationBackground(.regularMaterial)
         .presentationCornerRadius(28)
         .flameConfirmation(isPresented: $confirmFlame, browser: browser, onBurn: { dismiss() })
