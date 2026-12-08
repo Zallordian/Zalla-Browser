@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One control revealed by the Quick Action button.
 struct QuickActionEntry: Identifiable {
@@ -36,7 +37,6 @@ struct QuickActionFan: View {
     let onDismiss: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var spread = false
     @State private var heldEntryID: String?
 
@@ -119,23 +119,11 @@ struct QuickActionFan: View {
     }
 
     private func captionSize(for title: String) -> CGSize {
-        let scale: CGFloat
-        switch dynamicTypeSize {
-        case .xSmall: scale = 0.82
-        case .small: scale = 0.9
-        case .medium: scale = 1
-        case .large: scale = 1.08
-        case .xLarge: scale = 1.2
-        case .xxLarge: scale = 1.35
-        case .xxxLarge: scale = 1.5
-        case .accessibility1: scale = 1.8
-        case .accessibility2: scale = 2.1
-        case .accessibility3: scale = 2.4
-        case .accessibility4: scale = 2.7
-        case .accessibility5: scale = 3
-        default: scale = 1.15
-        }
-        return QuickActionLayout.captionBox(title: title, scale: scale)
+        let base = UIFont.preferredFont(forTextStyle: .caption1)
+        let font = UIFont.systemFont(ofSize: base.pointSize, weight: .semibold)
+        let text = (title as NSString).size(withAttributes: [.font: font])
+        // A little larger than the glyphs so neighboring capsules cannot touch.
+        return CGSize(width: ceil(text.width) + 36, height: ceil(text.height) + 22)
     }
 
     private func fanButton(_ entry: QuickActionEntry, shift: CGSize) -> some View {

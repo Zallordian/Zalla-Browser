@@ -588,8 +588,12 @@ final class FlowTests: ZallaUITestCase {
         let search = session.app.textFields["Search or enter a website"]
         if search.waitForExistence(timeout: 5) {
             search.tap()
-            search.typeText("zalla")
-            session.pause(3.5)
+            session.pause(0.5)
+            for letter in ["z", "a", "l", "l", "a"] {
+                search.typeText(letter)
+                session.pause(0.2)
+            }
+            session.pause(3)
             session.shot("tools", "search-suggestions")
             session.shot("fixes", "suggestions")
         } else {
@@ -631,7 +635,7 @@ final class FlowTests: ZallaUITestCase {
                         session.pause(0.5)
                         session.shot("tools", "speed-ready")
                         if session.tap("Start", timeout: 3) {
-                            session.pause(0.8)
+                            session.pause(0.15)
                             session.shot("tools", "speed-running")
                             session.shot("fixes", "speed")
                             _ = session.tap("Cancel", timeout: 2)
@@ -647,12 +651,16 @@ final class FlowTests: ZallaUITestCase {
             } else {
                 session.notes.line("miss Downloads and Tools")
             }
-            session.dismissSheet()
+            for _ in 0..<4 {
+                if session.app.navigationBars["Settings"].exists { break }
+                session.back()
+                session.pause(0.3)
+            }
         } else {
             session.notes.line("miss settings for extra screens")
         }
-        session.pause(0.6)
-        if session.openSettings() {
+        if session.app.navigationBars["Settings"].waitForExistence(timeout: 2)
+            || session.openSettings() {
             _ = session.scrollTo("Appearance", swipes: 5)
             if session.tap("Appearance", timeout: 5) {
                 session.pause(0.5)
