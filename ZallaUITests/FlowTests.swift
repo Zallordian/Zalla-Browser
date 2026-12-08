@@ -588,11 +588,8 @@ final class FlowTests: ZallaUITestCase {
         let search = session.app.textFields["Search or enter a website"]
         if search.waitForExistence(timeout: 5) {
             search.tap()
-            session.pause(0.5)
-            for letter in ["z", "a", "l", "l", "a"] {
-                search.typeText(letter)
-                session.pause(0.2)
-            }
+            _ = session.app.keyboards.firstMatch.waitForExistence(timeout: 4)
+            search.typeText("zalla")
             session.pause(3)
             session.shot("tools", "search-suggestions")
             session.shot("fixes", "suggestions")

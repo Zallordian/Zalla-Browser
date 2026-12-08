@@ -520,13 +520,13 @@ struct NewTabView: View {
 
     private var searchPrompt: some View {
         ZStack(alignment: .leading) {
-            if address.isEmpty {
-                Text("Search or enter a website")
-                    .foregroundStyle(.primary)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.5)
-                    .allowsHitTesting(false)
-            }
+            // Keep this view in the tree. Removing it on the first letter rebuilt the field and dropped the keyboard.
+            Text("Search or enter a website")
+                .foregroundStyle(.primary)
+                .lineLimit(3)
+                .minimumScaleFactor(0.5)
+                .opacity(address.isEmpty ? 1 : 0)
+                .allowsHitTesting(false)
             TextField("", text: $address)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
