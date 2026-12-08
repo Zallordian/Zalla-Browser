@@ -661,8 +661,13 @@ final class FlowTests: ZallaUITestCase {
             _ = session.scrollTo("Appearance", swipes: 5)
             if session.tap("Appearance", timeout: 5) {
                 session.pause(0.5)
-                if session.tap("Theme and Accent", timeout: 4) || session.tapContains("Theme and", timeout: 3) {
-                    session.pause(0.6)
+                let themeRow = session.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Theme and")).firstMatch
+                if themeRow.waitForExistence(timeout: 4) {
+                    themeRow.tap()
+                }
+                let opened = session.app.navigationBars["Theme and Accent"].waitForExistence(timeout: 5)
+                if opened {
+                    session.pause(0.4)
                     _ = session.reveal("Jungle", swipes: 4)
                     session.shot("themes", "unlock-tag")
                     session.shot("fixes", "unlock-tag")

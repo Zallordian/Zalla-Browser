@@ -548,6 +548,13 @@ struct NewTabView: View {
 
     private var searchField: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Above the field, so the list stays visible while the keyboard is up.
+            if searchFocused {
+                SearchSuggestionBox(query: address, engine: currentEngine) { pick in
+                    address = pick
+                    submitAddress()
+                }
+            }
             ViewThatFits(in: .horizontal) {
                 searchRow
                 VStack(alignment: .leading, spacing: 8) {
@@ -567,12 +574,6 @@ struct NewTabView: View {
             .contentShape(Capsule())
             .onTapGesture { searchFocused = true }
             .onSubmit(submitAddress)
-            if searchFocused {
-                SearchSuggestionBox(query: address, engine: currentEngine) { pick in
-                    address = pick
-                    submitAddress()
-                }
-            }
         }
         .padding(.horizontal, 8)
     }
