@@ -100,7 +100,7 @@ struct QuickActionFan: View {
     private func fanButton(_ entry: QuickActionEntry, away: CGSize) -> some View {
         let length = max(hypot(away.width, away.height), 1)
         let push = Self.buttonSize / 2 + 18
-        Button {
+        return Button {
             guard entry.enabled else { return }
             // A completed press-and-hold already handled this touch.
             if heldEntryID == entry.id {
