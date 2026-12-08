@@ -62,8 +62,11 @@ enum SearchSuggestions {
         guard isEnabled(UserDefaults.standard.object(forKey: storageKey) as? Bool),
               let url = endpoint(engine: engine, query: query) else { return [] }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 4
-        request.setValue("Zalla", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 8
+        request.setValue(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+            forHTTPHeaderField: "User-Agent"
+        )
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return [] }
         return parse(data)

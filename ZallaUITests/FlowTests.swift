@@ -590,7 +590,7 @@ final class FlowTests: ZallaUITestCase {
             search.tap()
             _ = session.app.keyboards.firstMatch.waitForExistence(timeout: 4)
             search.typeText("zalla")
-            session.pause(3)
+            session.pause(4)
             session.shot("tools", "search-suggestions")
             session.shot("fixes", "suggestions")
         } else {
@@ -661,11 +661,9 @@ final class FlowTests: ZallaUITestCase {
             _ = session.scrollTo("Appearance", swipes: 5)
             if session.tap("Appearance", timeout: 5) {
                 session.pause(0.5)
-                let themeRow = session.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Theme and")).firstMatch
-                if themeRow.waitForExistence(timeout: 4) {
-                    themeRow.tap()
-                }
-                let opened = session.app.navigationBars["Theme and Accent"].waitForExistence(timeout: 5)
+                // The row is a label inside the list, not always its own button.
+                _ = session.tap("Theme and Accent", timeout: 4)
+                let opened = session.app.navigationBars["Theme and Accent"].waitForExistence(timeout: 6)
                 if opened {
                     session.pause(0.4)
                     _ = session.reveal("Jungle", swipes: 4)
