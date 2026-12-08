@@ -102,6 +102,12 @@ final class ZallaWebView: WKWebView {
         super.safeAreaInsetsDidChange()
         PageInsets.apply(chrome: chromeInsets, to: self)
     }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // WebKit can put the system bands back on the next layout. Hide them again and keep the page color.
+        PageBackdrop.restore(on: self)
+    }
 }
 
 /// What shows behind the status bar and the bottom bar when the page itself is not drawn there.
@@ -132,7 +138,8 @@ enum PageBackdrop {
 
     private static func paint(sample: PageRGB?, on webView: WKWebView) {
         let chosen = PageColor.backdrop(sample: sample, theme: themeSample(from: webView))
-        let color = chosen.map(uiColor(for:)) ?? UIColor.systemBackground
+        // No page color yet: a soft canvas, not pure black, so a new page does not flash a black frame.
+        let color = chosen.map(uiColor(for:)) ?? UIColor.secondarySystemBackground
         if webView.underPageBackgroundColor?.isEqual(color) != true {
             webView.underPageBackgroundColor = color
         }

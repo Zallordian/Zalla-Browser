@@ -111,7 +111,7 @@ final class ToolbarStyleTests: XCTestCase {
     func testCompactPillTitleForNewTab() {
         XCTAssertEqual(
             CompactAddressChrome.pillTitle(hasPage: false, pageTitle: "", isReaderActive: false),
-            "Search or enter a website"
+            ""
         )
     }
 

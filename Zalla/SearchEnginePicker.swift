@@ -71,6 +71,7 @@ struct SearchEngineWheelSheet: View {
 struct SearchEngineSettingsRows: View {
     @AppStorage(SearchEngine.storageKey) private var engineRaw = SearchEngine.defaultEngine.rawValue
     @AppStorage(SearchEngine.customTemplateKey) private var customTemplate = ""
+    @AppStorage(SearchSuggestions.storageKey) private var suggestionsOn = SearchSuggestions.defaultEnabled
 
     var body: some View {
         Picker("Search engine", selection: $engineRaw) {
@@ -96,6 +97,11 @@ struct SearchEngineSettingsRows: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+        Toggle("Search suggestions", isOn: $suggestionsOn)
+        Text("What you type is sent to your search engine so it can suggest searches. Zalla does not keep a copy.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         SearchEnginePrivacyRow(engine: SearchEngine(rawValue: engineRaw) ?? SearchEngine.defaultEngine)
     }
 }

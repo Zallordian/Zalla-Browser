@@ -467,24 +467,47 @@ struct NewTabView: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField("Search or enter a website", text: $address)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.webSearch)
-                .submitLabel(.go)
-                .focused($searchFocused)
-            SearchEngineChip(theme: theme)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
+                    .foregroundStyle(.primary.opacity(0.72))
+                    .accessibilityHidden(true)
+                ZStack(alignment: .leading) {
+                    if address.isEmpty {
+                        Text("Search or enter a website")
+                            .foregroundStyle(.primary.opacity(0.72))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.65)
+                            .allowsHitTesting(false)
+                    }
+                    TextField("", text: $address)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.webSearch)
+                        .submitLabel(.go)
+                        .focused($searchFocused)
+                        .accessibilityLabel("Search or enter a website")
+                }
+                .layoutPriority(1)
+                SearchEngineChip(theme: theme)
+                    .fixedSize()
+            }
+            .font(.body)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 52)
+            .background(Color(uiColor: .tertiarySystemBackground), in: Capsule(style: .continuous))
+            .overlay(Capsule(style: .continuous).strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
+            .contentShape(Capsule())
+            .onTapGesture { searchFocused = true }
+            .onSubmit(submitAddress)
+            if searchFocused {
+                SearchSuggestionBox(query: address, engine: currentEngine) { pick in
+                    address = pick
+                    submitAddress()
+                }
+            }
         }
-        .padding(.horizontal, 18)
-        .frame(minHeight: 52)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule(style: .continuous))
-        .contentShape(Capsule())
-        .onTapGesture { searchFocused = true }
-        .onSubmit(submitAddress)
         .padding(.horizontal, 8)
     }
 

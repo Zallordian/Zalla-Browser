@@ -195,6 +195,37 @@ for dir in "$SHOTS"/*/; do
   montage_area "$dir"
 done
 shopt -u nullglob
+export SHOTS
+BEFORE_DIR="$PWD/tools/ios-preview-before"
+if [ -d "$BEFORE_DIR" ]; then
+  mkdir -p "$SHOTS/before"
+  cp "$BEFORE_DIR"/*.png "$SHOTS/before/" 2>/dev/null || true
+fi
+python3 - <<'PY'
+import os, subprocess
+shots = os.environ["SHOTS"]
+before = os.path.join(shots, "before")
+after = os.path.join(shots, "fixes")
+out = os.path.join(shots, "contact-sheets", "fixes.png")
+pairs = []
+if os.path.isdir(before):
+    for name in sorted(os.listdir(before)):
+        if not name.endswith(".png"):
+            continue
+        left = os.path.join(before, name)
+        right = os.path.join(after, name)
+        if os.path.isfile(right):
+            pairs.extend([left, right])
+        else:
+            pairs.append(left)
+if not pairs and os.path.isdir(after):
+    pairs = [os.path.join(after, name) for name in sorted(os.listdir(after)) if name.endswith(".png")]
+if pairs:
+    subprocess.run(["magick", "montage", *pairs, "-tile", "2x", "-geometry", "280x600+8+8",
+                    "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", out],
+                   check=False)
+PY
+
 if compgen -G "$SHOTS/contact-sheets/*.png" >/dev/null; then
   magick montage "$SHOTS/contact-sheets"/*.png -tile 2x -geometry 900x+10+10 \
     -background '#111111' "$SHOTS/contact-sheets/index.png" || true

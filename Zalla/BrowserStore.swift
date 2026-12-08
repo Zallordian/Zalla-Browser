@@ -188,6 +188,7 @@ final class BrowserStore: ObservableObject {
         if PrivateTabLock.isRequired(unlocked: ZallaUnlock.shared.isUnlocked) {
             privateLocked = true
             if let id = speaker.tabID, tabs.first(where: { $0.id == id })?.isPrivate == true { speaker.stop() }
+            tabs.filter(\.isPrivate).forEach { $0.webView.pauseAllMediaPlayback {} }
         }
     }
 
@@ -238,8 +239,13 @@ final class BrowserStore: ObservableObject {
     /// Escape hatch on the lock screen: close every private tab without unlocking them.
     func closePrivateTabs() {
         speaker.stop()
-        tabs.filter(\.isPrivate).forEach { $0.detachDialogs(); $0.webView.stopLoading() }
+        tabs.filter(\.isPrivate).forEach { tab in
+            tab.webView.pauseAllMediaPlayback {}
+            tab.detachDialogs()
+            tab.webView.stopLoading()
+        }
         tabs.removeAll { $0.isPrivate }
+        discardPrivateDownloads()
         if tabs.isEmpty {
             addTab()
         } else if selected == nil {
@@ -518,7 +524,8 @@ final class BrowserStore: ObservableObject {
     }
 
     /// Burn It All: play the fire, close every tab, erase history, cookies, and site data (private tabs included),
-    /// then start over on one fresh new tab. Bookmarks and downloads are kept. The app does not quit.
+    /// then start over on one fresh new tab. Bookmarks and ordinary downloads are kept. Private downloads are deleted.
+    /// The app does not quit.
     /// The wipe does not depend on the animation: everything that must not survive is cleared or started up front,
     /// site data is erased once before and once after the tabs go, and a flag makes the next launch finish the job
     /// if Zalla is closed halfway. Nothing is restored on the next launch.
@@ -547,7 +554,9 @@ final class BrowserStore: ObservableObject {
         PrivacyReport.clearHosts()
         defaults.removeObject(forKey: DesktopSitePreference.storageKey)
         speaker.stop()
+        tabs.forEach { $0.webView.pauseAllMediaPlayback {} }
         tabs.forEach { $0.webView.stopLoading() }
+        discardPrivateDownloads()
         clearHistory()
         await eraseSiteData(in: privateStores)
         // Let the effect finish with the browser still on screen, then take the tabs away behind the ash.
@@ -609,11 +618,13 @@ final class BrowserStore: ObservableObject {
         PrivacyReport.clearHosts()
         UserDefaults.standard.removeObject(forKey: DesktopSitePreference.storageKey)
         speaker.stop()
+        tabs.forEach { $0.webView.pauseAllMediaPlayback {} }
         tabs.forEach { $0.webView.stopLoading() }
         let closing = tabs
         tabs.removeAll()
         selectedID = nil
         closing.forEach { $0.tearDown() }
+        discardPrivateDownloads()
         clearHistory()
         await WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
@@ -768,12 +779,15 @@ final class BrowserStore: ObservableObject {
     func downloadPage(in tab: BrowserTab) {
         guard let url = tab.webView.url else { return }
         tab.webView.startDownload(using: URLRequest(url: url)) { [weak self, weak tab] download in
-            MainActor.assumeIsolated {
+            Task { @MainActor in
                 guard let self, let tab else { return }
                 let response = URLResponse(url: url, mimeType: "application/pdf", expectedContentLength: -1, textEncodingName: nil)
                 self.beginDownload(tab: tab, download: download, response: response, sourceURL: url)
                 tab.downloadNotice = "Saved to Downloads"
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak tab] in tab?.downloadNotice = nil }
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    tab.downloadNotice = nil
+                }
             }
         }
     }
@@ -791,7 +805,7 @@ final class BrowserStore: ObservableObject {
         removeDownload(record)
         let url = record.sourceURL
         tab.webView.startDownload(using: URLRequest(url: url)) { [weak self, weak tab] download in
-            MainActor.assumeIsolated {
+            Task { @MainActor in
                 guard let self, let tab else { return }
                 let response = URLResponse(url: url, mimeType: nil, expectedContentLength: -1, textEncodingName: nil)
                 self.beginDownload(tab: tab, download: download, response: response, sourceURL: url)
@@ -804,6 +818,20 @@ final class BrowserStore: ObservableObject {
             try? FileManager.default.removeItem(at: url)
         }
         downloads.removeAll { $0.id == record.id }
+        persistDownloads()
+    }
+
+    /// Deletes private downloads and their files. Called when private tabs close, on Burn It All,
+    /// on Clear Browsing Data, and again at the next launch so a private file cannot linger.
+    func discardPrivateDownloads() {
+        let split = DownloadsStore.separatingPrivate(downloads)
+        guard !split.drop.isEmpty else { return }
+        for record in split.drop {
+            if let url = record.localFileURL {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        downloads = split.keep
         persistDownloads()
     }
 
@@ -1046,6 +1074,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     private var pendingDownloadResponse: URLResponse?
     private var pendingDownloadURL: URL?
     private var readerOriginalURL: URL?
+    /// Scroll position of the article before Reader replaced the page, restored when Reader closes.
+    private var readerReturnOffset: CGPoint?
     private var lastSnapshotAt: Date?
     /// The http address HTTPS-Only Mode upgraded, until the https load commits or fails.
     private var pendingHTTPSUpgrade: URL?
@@ -1056,15 +1086,21 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// Zoom levels chosen in a private tab. Never written to disk.
     private var privatePageZoom: [String: Double] = [:]
 
-    /// Pass `configuration` only for popups: WebKit requires the child web view to use the exact
-    /// configuration it provides. That copy already shares the opener's data store, user script,
-    /// and message handler, so none of them are added again (a duplicate handler name would crash).
+    /// Popups keep WebKit's data store and process, then get a fresh script controller of their own.
     init(isPrivate: Bool, configuration popupConfiguration: WKWebViewConfiguration? = nil) {
         self.isPrivate = isPrivate
         let configuration: WKWebViewConfiguration
         var newController: WKUserContentController?
         if let popupConfiguration {
-            configuration = popupConfiguration
+            // WebKit hands over a configuration that shares the opener's script controller. A shared
+            // controller mixes page color and cookie banner messages between the two tabs, so the child
+            // gets its own controller and keeps the opener's data store and process.
+            let owned = popupConfiguration.copy() as! WKWebViewConfiguration
+            let controller = WKUserContentController()
+            owned.userContentController = controller
+            owned.allowsInlineMediaPlayback = true
+            configuration = owned
+            newController = controller
         } else {
             configuration = WKWebViewConfiguration()
             configuration.websiteDataStore = isPrivate ? .nonPersistent() : .default()
@@ -1664,6 +1700,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
                     self.errorMessage = failure.userMessage
                 case .success(let article):
                     self.readerOriginalURL = self.webView.url
+                    self.readerReturnOffset = self.webView.scrollView.contentOffset
                     let html = ReaderMode.buildHTML(
                         title: article.title,
                         byline: article.byline,
@@ -1702,12 +1739,18 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     func exitReaderMode() {
         guard isReaderActive else { return }
         isReaderActive = false
-        if let original = readerOriginalURL {
-            readerOriginalURL = nil
-            webView.load(URLRequest(url: original))
-        } else {
-            readerOriginalURL = nil
-            webView.goBack()
+        readerOriginalURL = nil
+        let offset = readerReturnOffset
+        readerReturnOffset = nil
+        // Going back returns to the article WebKit already has, including its scroll position.
+        // Loading the address again would reload the page and jump to the top.
+        guard webView.canGoBack else { return }
+        webView.goBack()
+        guard let offset else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !self.isReaderActive else { return }
+            self.webView.scrollView.setContentOffset(offset, animated: false)
         }
     }
 

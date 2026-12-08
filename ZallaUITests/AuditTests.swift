@@ -61,6 +61,7 @@ final class AuditTests: ZallaUITestCase {
         web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48)).tap()
         session.pause(3)
         session.shot("audits", "1-after-window-open")
+        session.shot("fixes", "3-popup-parent")
         if session.tapContains("Tabs,", timeout: 3) {
             session.pause(0.6)
             session.shot("audits", "1-tabs-after-open")
@@ -126,6 +127,7 @@ final class AuditTests: ZallaUITestCase {
             session.shot("audits", name)
             let marker = session.exists("private-note.txt") || session.exists("sample.txt") || session.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "private")).firstMatch.exists
             session.notes.line("AUDIT 2 \(name) file visible=\(marker)")
+            if marker { session.shot("fixes", "2-private-download") }
             session.dismissSheet()
         } else {
             session.notes.line("AUDIT 2 couldn't open Downloads for \(name)")
@@ -148,6 +150,7 @@ final class AuditTests: ZallaUITestCase {
         }
         session.pause(2.5)
         session.shot("audits", "3-reader-top")
+        session.shot("fixes", "7-reader")
         session.swipePage(up: true, times: 4)
         session.shot("audits", "3-reader-scrolled")
         guard session.openMenu(), session.tap("Exit Reader") else {

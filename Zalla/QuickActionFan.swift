@@ -110,22 +110,24 @@ struct QuickActionFan: View {
             entry.action()
         } label: {
             ZStack(alignment: .topTrailing) {
-                // The icon and its label both sit inside the circle.
-                VStack(spacing: 3) {
+                VStack(spacing: 6) {
                     Image(systemName: entry.symbolName)
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(entry.enabled ? theme.primary : Color.secondary)
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
+                        .background(.regularMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(theme.primary.opacity(0.28), lineWidth: 1))
                     Text(entry.title)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
                 }
-                .padding(.horizontal, 4)
-                .frame(width: Self.buttonSize, height: Self.buttonSize)
-                .background(.regularMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(theme.primary.opacity(0.18), lineWidth: 1))
-                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
                 if let badge = entry.badge {
                     Text(badge)
                         .font(.caption2.weight(.bold))

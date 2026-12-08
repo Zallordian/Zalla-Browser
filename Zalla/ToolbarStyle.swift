@@ -174,7 +174,8 @@ enum CompactAddressChrome {
         if isReaderActive || hasPage {
             return pageTitle
         }
-        return "Search or enter a website"
+        // The new tab page has its own search field. The bottom pill should not repeat it.
+        return ""
     }
 
     /// Secondary host line under the Compact pill title, when a page is loaded.

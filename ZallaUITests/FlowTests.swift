@@ -46,6 +46,7 @@ final class FlowTests: ZallaUITestCase {
             session.launch(appearance: appearance)
             session.pause(0.8)
             session.shot("home", "\(appearance)-new-tab")
+            if appearance == "dark" { session.shot("fixes", "4-new-tab") }
             if session.tap("Edit new tab", timeout: 3) {
                 session.pause(0.4)
                 session.shot("home", "\(appearance)-edit-menu")
@@ -164,6 +165,7 @@ final class FlowTests: ZallaUITestCase {
                 if session.tap("Quick actions", timeout: 3) {
                     session.pause(0.7)
                     session.shot("toolbar", "\(appearance)-quick-action-fan")
+                    if appearance == "dark" { session.shot("fixes", "9-fan") }
                     _ = session.tap("Close quick actions", timeout: 2)
                 }
             }
@@ -314,6 +316,7 @@ final class FlowTests: ZallaUITestCase {
                     session.shot("blocker", "\(appearance)-page-blocking")
                     _ = session.tap("Blocking on this Site", timeout: 2)
                     session.shot("blocker", "\(appearance)-per-site-toggled")
+                    if appearance == "dark" { session.shot("fixes", "5-menu-bottom") }
                     session.dismissSheet()
                 } else {
                     session.dismissSheet()
@@ -474,6 +477,7 @@ final class FlowTests: ZallaUITestCase {
         session.launch(appearance: "light", dynamicType: true)
         session.pause(0.8)
         session.shot("accessibility", "xxx-large-new-tab")
+        session.shot("fixes", "8-dynamic-type")
         session.audit("new-tab-xxx")
         if session.openMenu() {
             session.shot("accessibility", "xxx-large-menu")
@@ -493,6 +497,71 @@ final class FlowTests: ZallaUITestCase {
         session.launch(appearance: "dark")
         session.audit("new-tab-dark")
         session.shot("accessibility", "dark-new-tab-after-audit")
+    }
+
+    func test10_extraCoverage() {
+        executionTimeAllowance = 800
+        session.notes.line("extra coverage")
+        session.launch(appearance: "dark")
+        session.pause(0.8)
+        let chip = session.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Searching with")).firstMatch
+        if chip.waitForExistence(timeout: 4) {
+            chip.press(forDuration: 1.0)
+            session.pause(0.6)
+            session.shot("tools", "engine-wheel")
+            session.dismissSheet()
+        } else {
+            session.notes.line("miss search engine chip")
+        }
+        session.launch(appearance: "dark", url: "https://en.wikipedia.org/wiki/Web_browser")
+        _ = session.waitForWeb(timeout: 16)
+        session.pause(2)
+        if session.openMenu(), session.reveal("Find on Page"), session.tap("Find on Page", timeout: 3) {
+            session.pause(1)
+            session.shot("tools", "find-on-page")
+            session.dismissSheet()
+        }
+        if session.openSettings(), session.tap("Privacy and Security", timeout: 4) {
+            session.pause(0.4)
+            if session.tap("Content Blocking", timeout: 3) {
+                session.pause(0.5)
+                session.shot("blocker", "content-blocking-settings")
+                session.back()
+            }
+            _ = session.scrollTo("Clear Browsing Data", swipes: 5)
+            if session.tap("Clear Browsing Data", timeout: 3) {
+                session.pause(0.4)
+                session.shot("settings", "clear-browsing-confirm")
+                if session.tap("Clear browsing data", timeout: 2) {
+                    session.pause(1.5)
+                    session.shot("settings", "after-clear-browsing")
+                }
+            } else {
+                session.dismissSheet()
+            }
+        }
+        session.launch(appearance: "dark", unlock: true)
+        if session.openSettings(), session.tap("Downloads and Tools", timeout: 4) {
+            _ = session.scrollTo("Network Speed", swipes: 5)
+            if session.tap("Network Speed", timeout: 3) {
+                session.pause(0.4)
+                session.shot("tools", "speed-ready")
+                if session.tap("Start", timeout: 2) {
+                    session.pause(2)
+                    session.shot("tools", "speed-running")
+                    _ = session.tap("Cancel", timeout: 2)
+                }
+                session.back()
+            }
+            session.dismissSheet()
+        }
+        if session.openSettings(), session.tap("Privacy and Security", timeout: 4) {
+            if session.tap("Face ID for Private Tabs", timeout: 4) {
+                session.pause(0.5)
+                session.shot("fixes", "6-face-id")
+            }
+            session.dismissSheet()
+        }
     }
 
     private func tapTheme(_ name: String) -> Bool {

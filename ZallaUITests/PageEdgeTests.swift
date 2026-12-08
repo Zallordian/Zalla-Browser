@@ -37,8 +37,14 @@ final class PageEdgeTests: ZallaUITestCase {
         _ = session.waitForWeb(timeout: 16)
         session.pause(5)
         session.shot("browsing", "\(appearance)-\(name)-top")
+        if name == "discord" {
+            session.shot("fixes", "10-painted-\(appearance)")
+        }
         session.swipePage(up: true, times: 3)
         session.shot("browsing", "\(appearance)-\(name)-bottom")
+        if name == "discord" {
+            session.shot("fixes", "1-bottom-band-\(appearance)")
+        }
         session.swipePage(up: false, times: 3)
         session.shot("browsing", "\(appearance)-\(name)-back-to-top")
         if name == "discord" || name == "wikipedia" || name == "youtube" || name == "fixed" {

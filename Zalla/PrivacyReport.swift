@@ -1,9 +1,8 @@
 import Foundation
 
 /// A plain record of what Zalla did for you. Every number here is something Zalla actually did and counted itself.
-/// Zalla does not get a running total from the content blocker, so there is no "trackers blocked" figure to show,
-/// and none is made up. Third-party connections are measured from the page itself, and labeled as such.
-/// Nothing leaves the device, and private tabs are never recorded.
+/// iOS does not report each blocked network request, so those are not invented. Links Zalla cleaned, secure
+/// upgrades, and cookie banners Zalla closed are counted. Nothing leaves the device, and private tabs are never recorded.
 enum PrivacyReport {
     enum Event: String, CaseIterable {
         case linkCleaned
@@ -37,7 +36,13 @@ enum PrivacyReport {
         }
 
         var total: Int { linkCleaned + httpsUpgrade + cookieBannerDismissed }
+        /// Everything Zalla counted: cleaned links, secure upgrades, and closed cookie banners.
+        var blocks: Int { total }
     }
+
+    /// Counts since this launch. Not written to disk.
+    private static var sessionCounts = Counts()
+    static var session: Counts { sessionCounts }
 
     struct Store: Codable, Equatable {
         var overall = Counts()
@@ -56,6 +61,7 @@ enum PrivacyReport {
     }
 
     static func record(_ event: Event, host: String?, in defaults: UserDefaults = .standard) {
+        sessionCounts[event] += 1
         var store = load(from: defaults)
         store.overall[event] += 1
         if let key = siteKey(host) {

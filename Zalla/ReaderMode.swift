@@ -58,6 +58,14 @@ enum ReaderMode {
       });
       if (!article) article = document.body;
       var clone = article.cloneNode(true);
+      function dropOverlays(root) {
+        if (!root || !root.querySelectorAll) return;
+        var selectors = ['[role="dialog"]','[aria-modal="true"]','#centralNotice','.cn-fundraising','.banner','.modal','.overlay','.popup','.frb'];
+        selectors.forEach(function(sel) {
+          try { root.querySelectorAll(sel).forEach(function(n) { n.remove(); }); } catch (e) {}
+        });
+      }
+      dropOverlays(clone);
       var removeSelectors = [
         'script', 'style', 'noscript', 'iframe', 'nav', 'footer', 'header',
         'aside', 'form', 'button', 'svg', 'canvas',
@@ -79,6 +87,16 @@ enum ReaderMode {
         if (tag === 'figcaption') tag = 'p';
         paragraphs.push({ tag: tag, text: t });
       });
+      if (paragraphs.length < 2 && article) {
+        var covered = (article.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (covered.length > 80) {
+          paragraphs = covered.split(/(?<=[\\.\\?\\!])\\s+/).filter(function(s) {
+            return s.trim().length > 28;
+          }).slice(0, 80).map(function(s) {
+            return { tag: 'p', text: s.trim() };
+          });
+        }
+      }
       if (paragraphs.length < 2) {
         var raw = textOf(clone);
         if (raw.length > 60) {

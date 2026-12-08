@@ -54,6 +54,7 @@ struct BrowserView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .presentationDetents(detents(for: item))
+            .presentationContentInteraction(item == .menu ? .scrolls : .resizes)
             .presentationDragIndicator(.visible)
         }
         .onChange(of: browser.isBurning) { _, _ in
@@ -467,7 +468,7 @@ private struct TabContent: View {
                 .zIndex(15)
             }
         }
-        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .background(pageGutter.ignoresSafeArea())
         // Light or dark status bar text to suit the page color. Only while Appearance is System; an explicit
         // Light or Dark choice is never overridden.
         .preferredColorScheme(appliedStatusBarScheme)
@@ -656,11 +657,28 @@ private struct TabContent: View {
                     .layoutPriority(1)
                     .zIndex(1)
             }
+            if addressFocused, address.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 {
+                SearchSuggestionBox(
+                    query: address,
+                    engine: SearchEngine(rawValue: searchEngine) ?? .brave
+                ) { pick in
+                    address = pick
+                    submitAddress()
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+            }
             Group {
                 if addressBarPlacement == .bottom {
                     bottomChrome
                 } else if toolbarStyle == .classic {
                     classicNavOnly
+                }
+            }
+            // The gap under a floating bar uses the page color, not the system black or white.
+            .background {
+                if tab.hasPage {
+                    pageGutter.ignoresSafeArea(edges: .bottom)
                 }
             }
             // Immersive: a slim gap under the floating capsule. Solid: the bar is pulled a little into the
@@ -993,6 +1011,12 @@ private struct TabContent: View {
     /// Past the edge of the page (rubber banding), and in the gutters under the status bar and the bottom bar, the
     /// web view shows this color. While a strip is painted it matches the strip, so rubber banding does not open a
     /// gap. Otherwise it is the page's own color, so those areas are never a fixed black.
+    /// Color behind the page and under the floating toolbar: the sampled page color, otherwise the system canvas.
+    private var pageGutter: Color {
+        guard let sample = tab.pageColor else { return Color(uiColor: .secondarySystemBackground) }
+        return Color(red: sample.red, green: sample.green, blue: sample.blue)
+    }
+
     private func syncUnderPageColor() {
         let sample: PageRGB?
         if statusBarPlan.startsBelowStatusBar {
@@ -2488,6 +2512,7 @@ private struct BrowserMenuSheet: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, 48, for: .scrollContent)
         .presentationBackground(.regularMaterial)
         .presentationCornerRadius(28)
         .flameConfirmation(isPresented: $confirmFlame, browser: browser, onBurn: { dismiss() })
@@ -4338,16 +4363,21 @@ private struct SettingsView: View {
                                 }
                                 .scaleEffect(isChosen ? 1.1 : 1)
                                 .motion(.pop, value: isChosen)
-                            HStack(spacing: 2) {
+                            VStack(spacing: 2) {
                                 Text(id.displayName)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                                     .minimumScaleFactor(0.75)
+                                    .multilineTextAlignment(.center)
                                 if id.requiresUnlock && !unlock.isUnlocked {
-                                    Image(systemName: "lock.fill")
-                                        .font(.system(size: 8))
+                                    Text("Unlock")
+                                        .font(.system(size: 9, weight: .bold))
                                         .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.secondary.opacity(0.16), in: Capsule())
+                                        .accessibilityHidden(true)
                                 }
                             }
                         }
@@ -4588,7 +4618,19 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     @ViewBuilder let subtitle: () -> Subtitle
     @ViewBuilder let reload: () -> Reload
 
+    private var hidesPrompt: Bool { !hasPage && !editing && title.isEmpty }
+
     var body: some View {
+        if hidesPrompt {
+            Color.clear
+                .frame(width: 0, height: collapsed ? SafariBarMetrics.collapsedHeight : SafariBarMetrics.height)
+                .accessibilityHidden(true)
+        } else {
+            promptBody
+        }
+    }
+
+    private var promptBody: some View {
         HStack(spacing: collapsed ? 0 : 8) {
             if editing {
                 field()
