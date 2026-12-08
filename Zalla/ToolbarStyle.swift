@@ -129,8 +129,8 @@ enum QuickActionLayout {
 
     /// A box big enough for a caption at `scale` (1 is the default text size).
     static func captionBox(title: String, scale: CGFloat) -> CGSize {
-        let width = (CGFloat(title.count) * 7.5 * scale + 20) * 1.15
-        let height = (16 * scale + 12) * 1.1
+        let width = (CGFloat(title.count) * 10 * scale + 28) * 1.25
+        let height = (22 * scale + 16) * 1.2
         return CGSize(width: width, height: height)
     }
 
@@ -143,7 +143,7 @@ enum QuickActionLayout {
         outward: CGFloat,
         originX: CGFloat,
         width: CGFloat,
-        gap: CGFloat = 10
+        gap: CGFloat = 16
     ) -> [CGSize] {
         guard buttons.count == sizes.count, !buttons.isEmpty else { return [] }
         let direction: CGFloat = outward < 0 ? -1 : 1

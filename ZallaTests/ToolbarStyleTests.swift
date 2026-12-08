@@ -87,7 +87,7 @@ final class ToolbarStyleTests: XCTestCase {
                 XCTAssertLessThanOrEqual(centers[index].width, maxX + 0.5, titles[index])
                 for other in (index + 1)..<centers.count {
                     XCTAssertFalse(
-                        Self.boxesTouch(centers[index], sizes[index], centers[other], sizes[other], gap: 10),
+                        Self.boxesTouch(centers[index], sizes[index], centers[other], sizes[other], gap: 16),
                         "\(titles[index]) overlaps \(titles[other]) at scale \(scale)"
                     )
                 }
@@ -95,7 +95,7 @@ final class ToolbarStyleTests: XCTestCase {
                     Self.boxesTouch(
                         centers[index], sizes[index], buttons[index],
                         CGSize(width: QuickActionLayout.buttonSize, height: QuickActionLayout.buttonSize),
-                        gap: 10
+                        gap: 16
                     ),
                     "\(titles[index]) overlaps its button at scale \(scale)"
                 )

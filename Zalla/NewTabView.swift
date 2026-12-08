@@ -5,6 +5,8 @@ struct NewTabView: View {
     @ObservedObject var tab: BrowserTab
     var onOpenLibrary: () -> Void
     var onOpenTabs: () -> Void = {}
+    /// Height of the floating bar the home page must stay above.
+    var bottomChromeInset: CGFloat = 0
 
     @AppStorage(SearchEngine.storageKey) private var searchEngine = SearchEngine.defaultEngine.rawValue
     @AppStorage(SearchEngine.customTemplateKey) private var customSearchTemplate = ""
@@ -180,6 +182,27 @@ struct NewTabView: View {
             .onTapGesture { searchFocused = false }
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: bottomReserve)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Room under the home page so the shortcut and the search field stay above the toolbar.
+    private var bottomReserve: CGFloat {
+        let extra: CGFloat
+        switch dynamicTypeSize {
+        case .accessibility3, .accessibility4, .accessibility5:
+            extra = 72
+        case .accessibility1, .accessibility2:
+            extra = 40
+        case .xxLarge, .xxxLarge:
+            extra = 24
+        default:
+            extra = 12
+        }
+        return bottomChromeInset + extra
     }
 
     // MARK: - Home slider

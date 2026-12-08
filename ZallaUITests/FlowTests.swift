@@ -321,7 +321,9 @@ final class FlowTests: ZallaUITestCase {
                     session.shot("blocker", "\(appearance)-per-site-toggled")
                     if appearance == "dark" {
                         session.shot("fixes", "5-menu-bottom")
-                        _ = session.reveal("Site CSS", swipes: 3)
+                        _ = session.reveal("Site CSS", swipes: 4)
+                        session.app.swipeUp()
+                        session.pause(0.35)
                         session.shot("fixes", "13-menu")
                     }
                     session.dismissSheet()
@@ -485,6 +487,10 @@ final class FlowTests: ZallaUITestCase {
         session.pause(0.8)
         session.shot("accessibility", "xxx-large-new-tab")
         session.shot("fixes", "8-dynamic-type")
+        session.app.swipeUp()
+        session.pause(0.3)
+        session.app.swipeUp()
+        session.pause(0.4)
         session.shot("fixes", "11-shortcut")
         session.audit("new-tab-xxx")
         if session.openMenu() {
@@ -579,9 +585,11 @@ final class FlowTests: ZallaUITestCase {
         executionTimeAllowance = 900
         session.notes.line("missed screens")
         session.launch(appearance: "dark")
-        if session.tap("Search or enter a website", timeout: 5) {
-            session.app.typeText("zalla")
-            session.pause(3)
+        let search = session.app.textFields["Search or enter a website"]
+        if search.waitForExistence(timeout: 5) {
+            search.tap()
+            search.typeText("zalla")
+            session.pause(3.5)
             session.shot("tools", "search-suggestions")
             session.shot("fixes", "suggestions")
         } else {
@@ -623,7 +631,7 @@ final class FlowTests: ZallaUITestCase {
                         session.pause(0.5)
                         session.shot("tools", "speed-ready")
                         if session.tap("Start", timeout: 3) {
-                            session.pause(3)
+                            session.pause(0.8)
                             session.shot("tools", "speed-running")
                             session.shot("fixes", "speed")
                             _ = session.tap("Cancel", timeout: 2)
@@ -643,13 +651,25 @@ final class FlowTests: ZallaUITestCase {
         } else {
             session.notes.line("miss settings for extra screens")
         }
-        if session.openSettings(), session.tap("Appearance", timeout: 5), session.tap("Theme and Accent", timeout: 5) {
-            session.pause(0.6)
-            _ = session.reveal("Jungle", swipes: 4)
-            session.shot("themes", "unlock-tag")
-            session.shot("fixes", "unlock-tag")
+        session.pause(0.6)
+        if session.openSettings() {
+            _ = session.scrollTo("Appearance", swipes: 5)
+            if session.tap("Appearance", timeout: 5) {
+                session.pause(0.5)
+                if session.tap("Theme and Accent", timeout: 4) || session.tapContains("Theme and", timeout: 3) {
+                    session.pause(0.6)
+                    _ = session.reveal("Jungle", swipes: 4)
+                    session.shot("themes", "unlock-tag")
+                    session.shot("fixes", "unlock-tag")
+                } else {
+                    session.notes.line("miss Theme and Accent")
+                    session.shot("themes", "appearance-no-accent")
+                }
+            } else {
+                session.notes.line("miss Appearance")
+            }
         } else {
-            session.notes.line("miss theme list")
+            session.notes.line("miss settings for themes")
         }
         session.dismissSheet()
 

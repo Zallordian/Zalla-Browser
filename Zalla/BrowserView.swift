@@ -352,12 +352,11 @@ private struct TabContent: View {
                     browser: browser,
                     tab: tab,
                     onOpenLibrary: { sheet = .library },
-                    onOpenTabs: { sheet = .tabs }
+                    onOpenTabs: { sheet = .tabs },
+                    bottomChromeInset: bottomContentInset
                 )
                 .fadesInOnAppear()
-                // The scroll view stops above the floating bar, so home content never sits under the buttons.
                 .safeAreaPadding(.top, topChromeHeight)
-                .padding(.bottom, bottomContentInset + 20)
                 .overlay(alignment: .trailing) { newTabForwardSwipe }
                 .offset(x: pageSwipeOffset)
             }
@@ -2534,7 +2533,7 @@ private struct BrowserMenuSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Keeps the last row, Site CSS, clear of the sheet edge and the home indicator.
             Color.clear
-                .frame(height: 56)
+                .frame(height: 88)
                 .accessibilityHidden(true)
         }
         .presentationBackground(.regularMaterial)
