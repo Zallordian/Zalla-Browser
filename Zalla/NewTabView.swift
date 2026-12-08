@@ -482,8 +482,8 @@ struct NewTabView: View {
             if address.isEmpty {
                 Text("Search or enter a website")
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.5)
                     .allowsHitTesting(false)
             }
             TextField("", text: $address)

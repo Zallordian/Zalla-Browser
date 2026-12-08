@@ -2512,7 +2512,7 @@ private struct BrowserMenuSheet: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .contentMargins(.bottom, 48, for: .scrollContent)
+        .contentMargins(.bottom, 88, for: .scrollContent)
         .presentationBackground(.regularMaterial)
         .presentationCornerRadius(28)
         .flameConfirmation(isPresented: $confirmFlame, browser: browser, onBurn: { dismiss() })

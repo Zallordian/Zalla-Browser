@@ -97,8 +97,15 @@ final class AuditTests: ZallaUITestCase {
         openDownloads(named: "2-downloads-in-private")
         if session.tapContains("Tabs,", timeout: 3) || session.tap("Tabs", timeout: 2) {
             session.pause(0.5)
-            let close = session.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Close")).firstMatch
-            if close.exists && close.isHittable { close.tap(); session.pause(0.5) }
+            // "Close All" sits in the toolbar. The cards are "Close" plus the tab title.
+            let cards = session.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Close "))
+            for _ in 0..<4 {
+                let button = cards.firstMatch
+                guard button.exists, button.isHittable else { break }
+                button.tap()
+                session.pause(0.45)
+            }
+            if session.app.alerts.firstMatch.exists { _ = session.tap("Cancel", timeout: 1) }
             session.shot("audits", "2-after-close-private-tab")
             session.dismissSheet()
         }
