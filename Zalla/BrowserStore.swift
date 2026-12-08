@@ -454,23 +454,31 @@ final class BrowserStore: ObservableObject {
     }
 
     func close(_ tab: BrowserTab) {
+        let wasPrivate = tab.isPrivate
+        if wasPrivate { tab.webView.pauseAllMediaPlayback {} }
         if speaker.tabID == tab.id { speaker.stop() }
         tab.capturePreview()
         tab.detachDialogs()
         tab.webView.stopLoading()
         tabs.removeAll { $0.id == tab.id }
+        if wasPrivate, !tabs.contains(where: \.isPrivate) {
+            discardPrivateDownloads()
+        }
         if tabs.isEmpty { addTab() }
         else if selectedID == tab.id { selectedID = tabs.last?.id }
     }
 
     func closeAllTabs() {
         let snapshot = tabs
+        let hadPrivate = snapshot.contains(where: \.isPrivate)
         for tab in snapshot {
+            if tab.isPrivate { tab.webView.pauseAllMediaPlayback {} }
             tab.capturePreview()
             tab.detachDialogs()
             tab.webView.stopLoading()
         }
         tabs.removeAll()
+        if hadPrivate { discardPrivateDownloads() }
         selectedID = nil
         addTab()
     }

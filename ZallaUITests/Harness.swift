@@ -250,9 +250,11 @@ final class ZallaSession {
 
     func openMenu() -> Bool {
         if app.navigationBars["Menu"].exists { return true }
-        if tap("Browser menu", timeout: 4) {
-            pause(0.7)
-            return app.navigationBars["Menu"].waitForExistence(timeout: 3)
+        for _ in 0..<2 {
+            if tap("Browser menu", timeout: 4) {
+                pause(0.7)
+                if app.navigationBars["Menu"].waitForExistence(timeout: 6) { return true }
+            }
         }
         return false
     }
@@ -295,9 +297,14 @@ final class ZallaSession {
 
     func dismissSheet() {
         dismissAlerts()
+        // A page can expose a Close control that is covered by the toolbar. Only tap one that can actually be hit,
+        // or the test fails on a button the person could not press.
         for title in ["Done", "Cancel", "Close"] {
-            let button = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
-            if button.exists {
+            let matches = app.buttons.matching(NSPredicate(format: "label == %@", title))
+            let count = min(matches.count, 8)
+            for index in 0..<count {
+                let button = matches.element(boundBy: index)
+                guard button.exists, button.isHittable else { continue }
                 button.tap()
                 pause(0.4)
                 return

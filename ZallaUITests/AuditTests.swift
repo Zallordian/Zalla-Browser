@@ -127,7 +127,9 @@ final class AuditTests: ZallaUITestCase {
             session.shot("audits", name)
             let marker = session.exists("private-note.txt") || session.exists("sample.txt") || session.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "private")).firstMatch.exists
             session.notes.line("AUDIT 2 \(name) file visible=\(marker)")
-            if marker { session.shot("fixes", "2-private-download") }
+            if name == "2-downloads-after-close-private" || name == "2-downloads-after-relaunch" {
+                session.shot("fixes", "2-private-download")
+            }
             session.dismissSheet()
         } else {
             session.notes.line("AUDIT 2 couldn't open Downloads for \(name)")

@@ -14,11 +14,13 @@ struct SearchEngineChip: View {
     var body: some View {
         Text(engine == .kagi ? "Kagi" : engine.rawValue)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(theme.primary)
+            .foregroundStyle(.primary)
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(theme.primary.opacity(0.12), in: Capsule())
+            .background(Color(uiColor: .tertiarySystemBackground), in: Capsule())
+            .overlay(Capsule().strokeBorder(theme.primary, lineWidth: 1))
             .contentShape(Capsule())
             .onLongPressGesture(minimumDuration: 0.45) {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()

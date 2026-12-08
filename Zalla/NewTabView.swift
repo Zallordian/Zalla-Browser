@@ -291,12 +291,17 @@ struct NewTabView: View {
                 if !hideAddHint {
                     Text("Add a shortcut")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                 }
             }
-            .frame(width: hideAddHint ? 52 : 108, height: hideAddHint ? 52 : 92)
+            .padding(.horizontal, hideAddHint ? 0 : 10)
+            .padding(.vertical, hideAddHint ? 0 : 8)
+            .frame(minWidth: hideAddHint ? 52 : 120, minHeight: hideAddHint ? 52 : 92)
             .background(
-                Color(uiColor: .secondarySystemGroupedBackground).opacity(0.45),
+                Color(uiColor: .secondarySystemGroupedBackground).opacity(0.94),
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
             .overlay {
@@ -466,31 +471,51 @@ struct NewTabView: View {
         pencilUsesLightInk ? Color.white.opacity(0.35) : Color.black.opacity(0.2)
     }
 
+    private var searchIcon: some View {
+        Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
+            .foregroundStyle(.primary)
+            .accessibilityHidden(true)
+    }
+
+    private var searchPrompt: some View {
+        ZStack(alignment: .leading) {
+            if address.isEmpty {
+                Text("Search or enter a website")
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .allowsHitTesting(false)
+            }
+            TextField("", text: $address)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.webSearch)
+                .submitLabel(.go)
+                .focused($searchFocused)
+                .accessibilityLabel("Search or enter a website")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var searchRow: some View {
+        HStack(spacing: 8) {
+            searchIcon
+            searchPrompt
+            SearchEngineChip(theme: theme)
+        }
+    }
+
     private var searchField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
-                    .foregroundStyle(.primary.opacity(0.72))
-                    .accessibilityHidden(true)
-                ZStack(alignment: .leading) {
-                    if address.isEmpty {
-                        Text("Search or enter a website")
-                            .foregroundStyle(.primary.opacity(0.72))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.65)
-                            .allowsHitTesting(false)
+            ViewThatFits(in: .horizontal) {
+                searchRow
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        searchIcon
+                        searchPrompt
                     }
-                    TextField("", text: $address)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.webSearch)
-                        .submitLabel(.go)
-                        .focused($searchFocused)
-                        .accessibilityLabel("Search or enter a website")
+                    SearchEngineChip(theme: theme)
                 }
-                .layoutPriority(1)
-                SearchEngineChip(theme: theme)
-                    .fixedSize()
             }
             .font(.body)
             .padding(.horizontal, 16)

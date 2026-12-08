@@ -504,7 +504,7 @@ final class FlowTests: ZallaUITestCase {
         session.notes.line("extra coverage")
         session.launch(appearance: "dark")
         session.pause(0.8)
-        let chip = session.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Searching with")).firstMatch
+        let chip = session.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Searching with")).firstMatch
         if chip.waitForExistence(timeout: 4) {
             chip.press(forDuration: 1.0)
             session.pause(0.6)
@@ -556,9 +556,12 @@ final class FlowTests: ZallaUITestCase {
             session.dismissSheet()
         }
         if session.openSettings(), session.tap("Privacy and Security", timeout: 4) {
-            if session.tap("Face ID for Private Tabs", timeout: 4) {
+            _ = session.scrollTo("Face ID", swipes: 5)
+            if session.tapContains("Face ID", timeout: 4) {
                 session.pause(0.5)
                 session.shot("fixes", "6-face-id")
+            } else {
+                session.notes.line("miss Face ID row")
             }
             session.dismissSheet()
         }

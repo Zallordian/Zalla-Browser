@@ -54,7 +54,7 @@ struct QuickActionFan: View {
 
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                     let offset = QuickActionLayout.offset(index: index, count: entries.count, placement: placement)
-                    fanButton(entry)
+                    fanButton(entry, away: offset)
                         .scaleEffect(spread ? 1 : 0.35)
                         .opacity(spread ? 1 : 0)
                         .position(
@@ -97,7 +97,9 @@ struct QuickActionFan: View {
         }
     }
 
-    private func fanButton(_ entry: QuickActionEntry) -> some View {
+    private func fanButton(_ entry: QuickActionEntry, away: CGSize) -> some View {
+        let length = max(hypot(away.width, away.height), 1)
+        let push = Self.buttonSize / 2 + 18
         Button {
             guard entry.enabled else { return }
             // A completed press-and-hold already handled this touch.
@@ -110,24 +112,23 @@ struct QuickActionFan: View {
             entry.action()
         } label: {
             ZStack(alignment: .topTrailing) {
-                VStack(spacing: 6) {
-                    Image(systemName: entry.symbolName)
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(entry.enabled ? theme.primary : Color.secondary)
-                        .frame(width: Self.buttonSize, height: Self.buttonSize)
-                        .background(.regularMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(theme.primary.opacity(0.28), lineWidth: 1))
-                    Text(entry.title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.regularMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-                }
-                .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                Image(systemName: entry.symbolName)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(entry.enabled ? theme.primary : Color.secondary)
+                    .frame(width: Self.buttonSize, height: Self.buttonSize)
+                    .background(.regularMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(theme.primary.opacity(0.28), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                Text(entry.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
+                    .offset(x: away.width / length * push, y: away.height / length * push)
                 if let badge = entry.badge {
                     Text(badge)
                         .font(.caption2.weight(.bold))
