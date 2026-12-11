@@ -724,12 +724,17 @@ final class FlowTests: ZallaUITestCase {
             if session.tapContains("Winter Holidays", timeout: 3) {
                 session.pause(0.4)
                 session.shot("polish", "winter-applied-\(appearance)")
+                if session.tap("Keep current icon", timeout: 3) {
+                    session.pause(0.3)
+                }
             }
             session.back()
-            if session.tap("Change App Icon", timeout: 4) {
-                _ = session.reveal("Winter Holidays", swipes: 8)
-                session.pause(0.3)
+            if session.reveal("Change App Icon", swipes: 4), session.tapContains("Change App Icon", timeout: 4) {
+                _ = session.reveal("Winter Holidays icon", swipes: 12)
+                session.pause(0.4)
                 session.shot("polish", "icon-\(appearance)")
+            } else {
+                session.notes.line("miss icon picker \(appearance)")
             }
             session.dismissSheet()
         }
