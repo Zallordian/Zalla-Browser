@@ -737,6 +737,10 @@ final class FlowTests: ZallaUITestCase {
                 session.notes.line("miss icon picker \(appearance)")
             }
             session.dismissSheet()
+            if appearance == "dark" {
+                session.pause(1.0)
+                session.shot("polish", "winter-newtab")
+            }
         }
 
         session.launch(appearance: "dark")

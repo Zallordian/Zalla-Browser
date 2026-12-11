@@ -108,6 +108,11 @@ struct NewTabView: View {
                 photo: background == .photo ? NewTabPhotoStore.image() : nil
             )
         }
+        .overlay {
+            if theme.id == .winterHolidays, case .standard = background {
+                HolidayBackdrop()
+            }
+        }
         .onAppear { shortcuts = HomeShortcuts.load() }
         // Settings can reset the list while this page is still showing underneath.
         .onChange(of: storedShortcuts) { _, _ in shortcuts = HomeShortcuts.load() }

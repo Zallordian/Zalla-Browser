@@ -13,7 +13,7 @@ final class PolishPackTests: XCTestCase {
         let december = SeasonDay(year: 2026, month: 12, day: 11)
         XCTAssertTrue(SeasonalWindows.isAvailable(.winterHolidays, on: december))
         XCTAssertTrue(SeasonalWindows.canPick(.winterHolidays, on: december))
-        XCTAssertEqual(SeasonalFlair.kind(for: .winterHolidays), .snowfall)
+        XCTAssertEqual(SeasonalFlair.kind(for: .winterHolidays), .holiday)
         let theme = ZallaTheme.theme(for: .winterHolidays)
         XCTAssertEqual(theme.id, .winterHolidays)
         XCTAssertEqual(ZallaThemeID.winterHolidays.primaryHex, "1F8A4C")

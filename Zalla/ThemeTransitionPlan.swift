@@ -21,6 +21,8 @@ enum ThemeTransitionKind: Equatable {
     // Build 48: light seasonal flair for the free seasonal themes. One shared particle Canvas draws them all.
     /// Snow drifts down. Winter and Christmas.
     case snowfall
+    /// Snow, string lights, and a warm glow. Winter Holidays.
+    case holiday
     /// A few bats flap across. Halloween.
     case bats
     /// Autumn leaves tumble down. Fall Harvest.
@@ -41,7 +43,7 @@ enum ThemeTransitionKind: Equatable {
     /// Seasonal flair is free, so it never needs Zalla Unlock.
     var isSeasonal: Bool {
         switch self {
-        case .snowfall, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars: return true
+        case .snowfall, .holiday, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars: return true
         default: return false
         }
     }
@@ -51,7 +53,8 @@ enum ThemeTransitionKind: Equatable {
 enum SeasonalFlair {
     static func kind(for id: ZallaThemeID) -> ThemeTransitionKind? {
         switch id {
-        case .winter, .christmas, .winterHolidays: return .snowfall
+        case .winter, .christmas: return .snowfall
+        case .winterHolidays: return .holiday
         case .halloween: return .bats
         case .harvest: return .leaves
         case .fourthOfJuly, .newYear: return .fireworks
@@ -87,6 +90,7 @@ enum SeasonalFlair {
     static func count(for kind: ThemeTransitionKind) -> Int {
         switch kind {
         case .snowfall: return 46
+        case .holiday: return 72
         case .bats: return 7
         case .fireworks: return 5
         case .stars: return 24
@@ -122,8 +126,8 @@ enum SeasonalFlair {
         guard t > 0, t < 1 else { return nil }
         let fade = envelope(t)
         switch kind {
-        case .snowfall, .leaves, .shamrocks, .petals:
-            let speed = kind == .snowfall ? 0.9 : 1.1
+        case .snowfall, .holiday, .leaves, .shamrocks, .petals:
+            let speed = kind == .snowfall || kind == .holiday ? 0.9 : 1.1
             let sway = 0.03 * sin(t * 6 + p.spin)
             return State(x: p.x + p.drift * t + sway, y: -0.05 + speed * t, angle: p.spin * t, alpha: fade, scale: 1)
         case .hearts:
