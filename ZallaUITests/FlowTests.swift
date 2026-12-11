@@ -777,6 +777,67 @@ final class FlowTests: ZallaUITestCase {
         }
     }
 
+    /// Settings sits in the menu header, so it is on screen the moment the menu opens.
+    /// The same sheet is used by every toolbar, at the top and at the bottom.
+    func test13_menuSettingsEveryLayout() {
+        executionTimeAllowance = 900
+        session.notes.line("menu settings every layout")
+        let cases: [(String, [String])] = [
+            ("Safari Style", ["Bottom"]),
+            ("Classic", ["Bottom", "Top"]),
+            ("Compact", ["Bottom", "Top"]),
+            ("Quick Action", ["Bottom", "Top"])
+        ]
+        for (layout, places) in cases {
+            for place in places {
+                session.launch(appearance: "dark")
+                guard chooseLayout(layout, place: place) else {
+                    session.notes.line("miss layout \(layout) \(place)")
+                    continue
+                }
+                session.dismissSheet()
+                session.pause(0.5)
+                guard session.openMenu() else {
+                    session.notes.line("miss menu \(layout) \(place)")
+                    continue
+                }
+                if !session.app.buttons["Settings"].waitForExistence(timeout: 3) {
+                    session.notes.line("miss top Settings \(layout) \(place)")
+                }
+                let file = layout.lowercased().replacingOccurrences(of: " ", with: "-")
+                session.shot("menu", "\(file)-\(place.lowercased())")
+                session.dismissSheet()
+            }
+        }
+        session.launch(appearance: "light")
+        if session.openMenu() {
+            session.shot("menu", "light-open")
+            session.dismissSheet()
+        }
+        session.launch(appearance: "dark", dynamicType: true)
+        if session.openMenu() {
+            session.shot("menu", "xxx-large-open")
+            session.dismissSheet()
+        }
+    }
+
+    private func chooseLayout(_ layout: String, place: String) -> Bool {
+        guard session.openMenu(), session.tap("Settings", timeout: 4) else { return false }
+        guard session.app.navigationBars["Settings"].waitForExistence(timeout: 5) else { return false }
+        guard session.tap("Toolbar and Tabs", timeout: 4) else { return false }
+        session.pause(0.3)
+        let opened = session.tap("Layout", timeout: 3) || (session.reveal("Layout") && session.tap("Layout", timeout: 2))
+        guard opened else { return false }
+        session.pause(0.4)
+        guard session.tapContains(layout, timeout: 4) else { return false }
+        session.pause(0.3)
+        if layout != "Safari Style" {
+            _ = session.tap(place, timeout: 2)
+            session.pause(0.2)
+        }
+        return true
+    }
+
     private func tapTheme(_ name: String) -> Bool {
         let predicate = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
         for _ in 0..<2 {

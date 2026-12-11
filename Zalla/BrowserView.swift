@@ -2542,6 +2542,16 @@ private struct BrowserMenuSheet: View {
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    sheet = .settings
+                } label: {
+                    settingsHeaderLabel
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
+                .accessibilityHint("Opens all settings")
+            }
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
         .sheet(isPresented: $showShare) {
@@ -2667,6 +2677,25 @@ private struct BrowserMenuSheet: View {
                 sheet = .tabs
             } label: { Label("Tabs and Tab Groups", systemImage: "square.on.square") }
         }
+    }
+
+    /// Sits in the menu header on every toolbar layout, so Settings is one tap with no scrolling.
+    /// The word stays a comfortable size at the largest text setting so it does not crowd Menu or Done.
+    private var settingsHeaderLabel: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "gearshape")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(theme.primary)
+            Text("Settings")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, 12)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), in: Capsule())
     }
 
     private var settingsSection: some View {

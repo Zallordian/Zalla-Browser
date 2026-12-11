@@ -278,6 +278,11 @@ final class ZallaSession {
 
     func openSettings() -> Bool {
         guard openMenu() else { return false }
+        // The header Settings button is on screen as soon as the menu opens, in every toolbar layout.
+        if tap("Settings", timeout: 2), app.navigationBars["Settings"].waitForExistence(timeout: 5) {
+            pause(0.4)
+            return true
+        }
         guard reveal("All Settings"), tap("All Settings", timeout: 2) else {
             notes.line("miss All Settings")
             return false
