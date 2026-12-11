@@ -2844,21 +2844,71 @@ private struct TabsView: View {
     @State private var tabForNewGroup: BrowserTab?
     @State private var showUpsell = false
     @State private var confirmFlame = false
+    @State private var tabQuery = ""
+    @State private var showingPrivate = false
 
     private let columns = [GridItem(.adaptive(minimum: 156), spacing: 16)]
 
-    /// Tabs shown in the grid: hides private tabs while they are locked, and applies the group filter.
+    /// Tabs shown in the grid. Search stays inside the current kind, so private tabs never appear in the normal list.
     private var visibleTabs: [BrowserTab] {
         browser.tabs.filter { tab in
             if tab.isPrivate, browser.privateLocked { return false }
+            let item = TabSearchItem(title: tab.title, url: tab.url?.absoluteString ?? "", isPrivate: tab.isPrivate)
+            guard !TabSearch.filter([item], query: tabQuery, isPrivate: showingPrivate).isEmpty else { return false }
             guard unlock.isUnlocked, let groupFilter else { return true }
             return tab.groupID == groupFilter
         }
     }
 
+    private var hasBothKinds: Bool {
+        browser.tabs.contains { $0.isPrivate } && browser.tabs.contains { !$0.isPrivate } && !browser.privateLocked
+    }
+
+    private var tabSearchBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if hasBothKinds {
+                Picker("Which tabs", selection: $showingPrivate) {
+                    Text("Tabs").tag(false)
+                    Text("Private").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Which tabs")
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search tabs", text: $tabQuery)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel("Search tabs")
+                if !tabQuery.isEmpty {
+                    Button {
+                        tabQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Clear tab search")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
     var body: some View {
         ScrollView {
+            tabSearchBar
             groupBar
+            if visibleTabs.isEmpty, !tabQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("No tabs match that search.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+            }
             LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(visibleTabs) { tab in
                     TabPreviewCard(
@@ -2899,7 +2949,8 @@ private struct TabsView: View {
         }
         .sheet(isPresented: $showUpsell) { ZallaUnlockSheet() }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Your tabs")
+        .navigationTitle(showingPrivate ? "Private tabs" : "Your tabs")
+        .onAppear { showingPrivate = browser.selected?.isPrivate == true }
         .safeAreaInset(edge: .bottom) {
             Group {
                 if showUndoClose, let undoClose {
@@ -3114,10 +3165,11 @@ private struct TabPreviewCard: View {
                         translationY: Double(value.translation.height),
                         predictedX: Double(value.predictedEndTranslation.width)
                     ) {
-                        close()
-                        // If the card stays (the last tab is replaced in place), it comes back to rest.
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            withMotion(.card, reduceMotion: reduceMotion) { dragX = 0 }
+                        let away = -UIScreen.main.bounds.width
+                        withMotion(.card, reduceMotion: reduceMotion) { dragX = away }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.22)) {
+                            close()
+                            dragX = 0
                         }
                     } else {
                         // A swipe that did not go far enough springs back.

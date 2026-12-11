@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Search suggestions while the address field is being typed. The words are sent to the
 /// selected engine. Zalla does not store them.
@@ -80,25 +81,54 @@ struct SearchSuggestionBox: View {
     let onPick: (String) -> Void
     @AppStorage(SearchSuggestions.storageKey) private var enabled = SearchSuggestions.defaultEnabled
     @State private var items: [String] = []
+    @State private var copied = false
 
     var body: some View {
+        let answer = InstantAnswer.parse(query)
         Group {
-            if enabled && !items.isEmpty {
+            if answer != nil || (enabled && !items.isEmpty) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(items, id: \.self) { item in
+                    if let answer {
                         Button {
-                            onPick(item)
+                            UIPasteboard.general.string = answer.text
+                            copied = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
                         } label: {
-                            Text(item)
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 10)
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(copied ? "Copied" : answer.text)
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text(copied ? "On the clipboard" : "Tap to copy")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 8)
+                                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 10)
                         }
                         .buttonStyle(.plain)
-                        if item != items.last {
-                            Divider()
+                        .accessibilityLabel(copied ? "Copied" : "Answer, \(answer.text). Tap to copy")
+                        if enabled && !items.isEmpty { Divider() }
+                    }
+                    if enabled {
+                        ForEach(items, id: \.self) { item in
+                            Button {
+                                onPick(item)
+                            } label: {
+                                Text(item)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.plain)
+                            if item != items.last {
+                                Divider()
+                            }
                         }
                     }
                 }

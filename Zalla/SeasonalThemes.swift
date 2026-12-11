@@ -120,6 +120,7 @@ enum SeasonalWindows {
         case .halloween: return d(10, 1)...d(11, 1)
         case .harvest: return d(10, 1)...d(11, 30)
         case .christmas: return d(12, 1)...d(12, 26)
+        case .winterHolidays: return prev(12, 1)...d(1, 6)
         default: return nil
         }
     }
@@ -180,6 +181,9 @@ extension AppIconPreference {
 
     /// Seasonal icons can be picked only in season. One already in use stays until it is changed.
     func canPick(on day: SeasonDay) -> Bool {
+        #if DEBUG
+        if DebugLaunch.showsAllThemes { return true }
+        #endif
         guard let theme = seasonalTheme else { return true }
         return SeasonalWindows.isAvailable(theme, on: day)
     }

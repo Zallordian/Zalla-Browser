@@ -168,6 +168,7 @@ final class FlowTests: ZallaUITestCase {
                     if appearance == "dark" {
                         session.shot("fixes", "9-fan")
                         session.shot("fixes", "12-fan")
+                        session.shot("polish", "fan")
                     }
                     _ = session.tap("Close quick actions", timeout: 2)
                 }
@@ -385,7 +386,7 @@ final class FlowTests: ZallaUITestCase {
             "Jungle", "Volcano", "Deep Ocean", "Retro Arcade", "Neon City", "Arctic", "Cherry Blossom",
             "Northwoods", "Lake Superior", "Midnight Ember", "Aurora", "OLED Void",
             "New Year's", "Winter", "Valentine's Day", "Saint Patrick's Day", "Easter", "Spring",
-            "Memorial Day", "Summer", "Fourth of July", "Halloween", "Fall Harvest", "Christmas"
+            "Memorial Day", "Summer", "Fourth of July", "Halloween", "Fall Harvest", "Christmas", "Winter Holidays"
         ]
         for appearance in ["dark", "light"] {
             session.notes.line("themes \(appearance)")
@@ -702,6 +703,72 @@ final class FlowTests: ZallaUITestCase {
             if !proof.exists { session.notes.line("media pause proof missing") }
         } else {
             session.notes.line("miss Lock private tabs")
+        }
+    }
+
+    func test12_polishPack() {
+        executionTimeAllowance = 700
+        session.notes.line("polish pack")
+        for appearance in ["dark", "light"] {
+            session.launch(appearance: appearance, allThemes: true)
+            guard session.openSettings(), session.tap("Appearance", timeout: 5) else {
+                session.notes.line("miss appearance \(appearance)")
+                continue
+            }
+            session.pause(0.4)
+            _ = session.tapContains("Theme and", timeout: 4)
+            _ = session.app.navigationBars["Theme and Accent"].waitForExistence(timeout: 5)
+            _ = session.reveal("Winter Holidays", swipes: 6)
+            session.pause(0.3)
+            session.shot("polish", "winter-\(appearance)")
+            if session.tapContains("Winter Holidays", timeout: 3) {
+                session.pause(0.4)
+                session.shot("polish", "winter-applied-\(appearance)")
+            }
+            session.back()
+            if session.tap("Change App Icon", timeout: 4) {
+                _ = session.reveal("Winter Holidays", swipes: 8)
+                session.pause(0.3)
+                session.shot("polish", "icon-\(appearance)")
+            }
+            session.dismissSheet()
+        }
+
+        session.launch(appearance: "dark")
+        if session.tapContains("Tabs", timeout: 4) {
+            session.pause(0.5)
+            let search = session.app.textFields["Search tabs"]
+            if search.waitForExistence(timeout: 3) {
+                search.tap()
+                search.typeText("tab")
+                session.pause(0.4)
+            }
+            session.shot("polish", "tab-search")
+            session.dismissSheet()
+        } else {
+            session.notes.line("miss tabs")
+        }
+
+        session.launch(appearance: "dark")
+        let field = session.app.textFields["Search or enter a website"]
+        if field.waitForExistence(timeout: 5) {
+            field.tap()
+            _ = session.app.keyboards.firstMatch.waitForExistence(timeout: 3)
+            field.typeText("45*3")
+            let math = session.app.staticTexts["135"]
+            _ = math.waitForExistence(timeout: 3)
+            if !math.exists { session.notes.line("miss calculator answer") }
+            session.pause(0.3)
+            session.shot("polish", "calculator")
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+            field.typeText("12 oz to g")
+            let converted = session.app.staticTexts["340.19 g"]
+            _ = converted.waitForExistence(timeout: 3)
+            if !converted.exists { session.notes.line("miss conversion answer") }
+            session.pause(0.3)
+            session.shot("polish", "conversion")
+        } else {
+            session.notes.line("miss calculator field")
         }
     }
 

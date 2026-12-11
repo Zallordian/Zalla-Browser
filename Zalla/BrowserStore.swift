@@ -1819,7 +1819,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             return
         }
         if message.name == CookieBannerDismiss.messageName {
-            if !isPrivate { PrivacyReport.record(.cookieBannerDismissed, host: webView.url?.host) }
+            if !isPrivate {
+                PrivacyReport.record(.cookieBannerDismissed, host: webView.url?.host)
+                ReviewPrompt.considerAsking(isPrivate: false)
+            }
             return
         }
         // Build 39: only a real, still hold on an image, never while the page scrolls or a sheet is already up.
@@ -1876,6 +1879,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
            webView.url?.scheme?.lowercased() == "https",
            PrivacyReport.siteKey(webView.url?.host) == PrivacyReport.siteKey(upgraded.host) {
             PrivacyReport.record(.httpsUpgrade, host: webView.url?.host)
+            ReviewPrompt.considerAsking(isPrivate: false)
         }
         pendingHTTPSUpgrade = nil
         lastStrippedSource = nil
@@ -1914,6 +1918,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         }
         if !isPrivate { onSessionChange?() }
         guard !isPrivate, !isReaderActive, let url, ["http", "https"].contains(url.scheme ?? "") else { return }
+        ReviewPrompt.notePage()
         onVisit?(SavedPage(title: title, url: url))
         // Build 48: read the page's own icon links. Regular tabs only.
         let pageURL = url
@@ -2132,7 +2137,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             // the second time is let through so it cannot loop.
             lastStrippedSource = url
             stripCount += 1
-            if !isPrivate { PrivacyReport.record(.linkCleaned, host: cleanURL.host) }
+            if !isPrivate {
+                PrivacyReport.record(.linkCleaned, host: cleanURL.host)
+                ReviewPrompt.considerAsking(isPrivate: false)
+            }
             decisionHandler(.cancel)
             webView.load(URLRequest(url: cleanURL))
             return

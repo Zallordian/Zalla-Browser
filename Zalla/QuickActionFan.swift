@@ -155,7 +155,7 @@ struct QuickActionFan: View {
                     .padding(.vertical, 4)
                     .background(.regularMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
-                    .offset(x: shift.width, y: shift.height)
+                    .offset(x: shift.width, y: shift.height + (entry.enabled ? 0 : (placement == .bottom ? -28 : 28)))
                 if let badge = entry.badge {
                     Text(badge)
                         .font(.caption2.weight(.bold))

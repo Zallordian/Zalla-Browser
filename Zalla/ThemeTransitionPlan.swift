@@ -51,7 +51,7 @@ enum ThemeTransitionKind: Equatable {
 enum SeasonalFlair {
     static func kind(for id: ZallaThemeID) -> ThemeTransitionKind? {
         switch id {
-        case .winter, .christmas: return .snowfall
+        case .winter, .christmas, .winterHolidays: return .snowfall
         case .halloween: return .bats
         case .harvest: return .leaves
         case .fourthOfJuly, .newYear: return .fireworks

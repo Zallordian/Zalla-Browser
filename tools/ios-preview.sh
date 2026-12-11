@@ -228,6 +228,14 @@ if pairs:
     subprocess.run(["magick", "montage", *pairs, "-tile", "2x", "-geometry", "280x600+8+8",
                     "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", out],
                    check=False)
+polish = os.path.join(shots, "polish")
+polish_out = os.path.join(shots, "contact-sheets", "polish-101.png")
+if os.path.isdir(polish):
+    files = [os.path.join(polish, name) for name in sorted(os.listdir(polish)) if name.endswith(".png")]
+    if files:
+        subprocess.run(["magick", "montage", *files, "-tile", "2x", "-geometry", "280x600+8+8",
+                        "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", polish_out],
+                       check=False)
 PY
 
 if compgen -G "$SHOTS/contact-sheets/*.png" >/dev/null; then

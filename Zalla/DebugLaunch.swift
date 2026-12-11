@@ -23,6 +23,8 @@ enum DebugLaunch {
     private(set) static var showsAllThemes = false
     /// Keep the private lock on screen, and do not ask Face ID to dismiss it.
     private(set) static var forcesPrivateLock = false
+    /// Preview runs pass a -zalla flag. The rating prompt stays quiet so it cannot cover a screenshot.
+    private(set) static var suppressesReview = false
 
     private static var pendingURL: URL?
     private static var pendingPrivate = false
@@ -51,6 +53,7 @@ enum DebugLaunch {
         forcesUnlock = args.contains(debugUnlock)
         showsAllThemes = args.contains(showAllThemes)
         forcesPrivateLock = args.contains(forcePrivateLockFlag)
+        suppressesReview = args.contains { $0.hasPrefix("-zalla") }
         if forcesPrivateLock {
             forcesUnlock = true
             defaults.set(true, forKey: "zallaUnlockEntitled")

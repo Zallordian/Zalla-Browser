@@ -38,6 +38,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
     case halloween
     case harvest
     case christmas
+    case winterHolidays
 
     var id: String { rawValue }
 
@@ -54,7 +55,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
     var isSeasonal: Bool { ZallaThemeID.seasonal.contains(self) }
 
     /// Seasonal themes in calendar order.
-    static var seasonal: [ZallaThemeID] { [.newYear, .winter, .valentines, .stPatricks, .easter, .spring, .memorialDay, .summer, .fourthOfJuly, .halloween, .harvest, .christmas] }
+    static var seasonal: [ZallaThemeID] { [.newYear, .winter, .valentines, .stPatricks, .easter, .spring, .memorialDay, .summer, .fourthOfJuly, .halloween, .harvest, .christmas, .winterHolidays] }
 
     /// Build 47 Pro accents.
     static var pro: [ZallaThemeID] { [.northwoods, .lakeSuperior, .midnightEmber, .aurora, .oledVoid] }
@@ -95,6 +96,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
         case .halloween: return "Halloween"
         case .harvest: return "Fall Harvest"
         case .christmas: return "Christmas"
+        case .winterHolidays: return "Winter Holidays"
         }
     }
 
@@ -143,6 +145,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
         case .halloween: return .halloween
         case .harvest: return .harvest
         case .christmas: return .christmas
+        case .winterHolidays: return .winterHolidays
         }
     }
 
@@ -183,6 +186,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
         case .halloween: return "F07A1A"
         case .harvest: return "C8642A"
         case .christmas: return "C8102E"
+        case .winterHolidays: return "1F8A4C"
         }
     }
 }
@@ -330,6 +334,8 @@ struct ZallaTheme: Equatable {
             return ZallaTheme(id: id, primary: hex("C8642A"), bright: hex("E0853F"), deep: hex("8A3D17"), highlight: hex("F2C14E"), gradientEnd: hex("A6451F"))
         case .christmas:
             return ZallaTheme(id: id, primary: hex("C8102E"), bright: hex("E8394F"), deep: hex("7F0A1C"), highlight: hex("F4D58D"), gradientEnd: hex("1E7B45"))
+        case .winterHolidays:
+            return ZallaTheme(id: id, primary: hex("1F8A4C"), bright: hex("3EAE6C"), deep: hex("0C2E1E"), highlight: hex("F0D48A"), gradientEnd: hex("9C3044"))
         }
     }
 
@@ -443,6 +449,7 @@ enum AppIconPreference: String, CaseIterable, Identifiable {
     case halloween = "Halloween"
     case harvest = "Harvest"
     case christmas = "Christmas"
+    case winterHolidays = "WinterHolidays"
 
     var id: String { rawValue }
 
@@ -462,6 +469,7 @@ enum AppIconPreference: String, CaseIterable, Identifiable {
         case .memorialDay: return "Memorial Day"
         case .fourthOfJuly: return "Fourth of July"
         case .harvest: return "Fall Harvest"
+        case .winterHolidays: return "Winter Holidays"
         default: return rawValue
         }
     }
