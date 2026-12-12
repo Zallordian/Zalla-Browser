@@ -51,7 +51,7 @@ struct ThemeTransitionOverlay: View {
             case .neon: NeonCanvas(progress: progress)
             case .arctic: ArcticCanvas(progress: progress)
             case .blossom: BlossomCanvas(progress: progress)
-            case .snowfall, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars:
+            case .snowfall, .holiday, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars:
                 SeasonalCanvas(kind: playing.kind, progress: progress)
             }
         }
@@ -69,6 +69,7 @@ struct ThemeTransitionOverlay: View {
         case .arctic: return Color(red: 0.55, green: 0.8, blue: 0.93)
         case .blossom: return Color(red: 0.93, green: 0.55, blue: 0.7)
         case .snowfall: return Color(red: 0.85, green: 0.92, blue: 1.0)
+        case .holiday: return Color(red: 0.95, green: 0.72, blue: 0.35)
         case .bats: return Color(red: 0.2, green: 0.08, blue: 0.24)
         case .leaves: return Color(red: 0.6, green: 0.3, blue: 0.1)
         case .fireworks: return Color(red: 0.08, green: 0.1, blue: 0.25)
@@ -1081,7 +1082,7 @@ private struct SeasonalCanvas: View {
 
     private static let cache: [String: [SeasonalFlair.Particle]] = {
         var result: [String: [SeasonalFlair.Particle]] = [:]
-        for kind in [ThemeTransitionKind.snowfall, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars] {
+        for kind in [ThemeTransitionKind.snowfall, .holiday, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars] {
             result[String(describing: kind)] = SeasonalFlair.particles(for: kind)
         }
         return result
@@ -1095,7 +1096,7 @@ private struct SeasonalCanvas: View {
 
     private func color(_ tone: Double) -> Color {
         switch kind {
-        case .snowfall: return .white
+        case .snowfall, .holiday: return .white
         case .bats: return Color(red: 0.12, green: 0.06, blue: 0.16)
         case .leaves:
             return tone < 0.33 ? Color(red: 0.8, green: 0.4, blue: 0.16)
@@ -1114,6 +1115,10 @@ private struct SeasonalCanvas: View {
     }
 
     private func draw(_ context: inout GraphicsContext, size: CGSize) {
+        if kind == .holiday {
+            HolidayArt.drawBurst(&context, size: size, progress: progress)
+            return
+        }
         let width = Double(size.width)
         let height = Double(size.height)
         if kind == .sunShimmer {
@@ -1135,7 +1140,7 @@ private struct SeasonalCanvas: View {
             layer.opacity = state.alpha
             let fill = GraphicsContext.Shading.color(color(particle.tone))
             switch kind {
-            case .snowfall:
+            case .snowfall, .holiday:
                 let r = side * 0.22
                 layer.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r)), with: fill)
             case .bats:

@@ -120,6 +120,7 @@ enum SeasonalWindows {
         case .halloween: return d(10, 1)...d(11, 1)
         case .harvest: return d(10, 1)...d(11, 30)
         case .christmas: return d(12, 1)...d(12, 26)
+        case .winterHolidays: return prev(12, 1)...d(1, 6)
         default: return nil
         }
     }
@@ -144,6 +145,9 @@ enum SeasonalWindows {
     /// What the Seasonal row shows: everything in season, plus the chosen theme if it went out of season,
     /// so it stays visible (marked Out of season) while it is applied.
     static func pickerList(on day: SeasonDay, chosen: ZallaThemeID?) -> [ZallaThemeID] {
+        #if DEBUG
+        if DebugLaunch.showsAllThemes { return ZallaThemeID.seasonal }
+        #endif
         var list = available(on: day)
         if let chosen, chosen.isSeasonal, !list.contains(chosen) { list.append(chosen) }
         return list
@@ -151,7 +155,10 @@ enum SeasonalWindows {
 
     /// Can a swatch or icon be newly picked today? Non seasonal themes always can (Unlock is checked elsewhere).
     static func canPick(_ id: ZallaThemeID, on day: SeasonDay) -> Bool {
-        !id.isSeasonal || isAvailable(id, on: day)
+        #if DEBUG
+        if DebugLaunch.showsAllThemes { return true }
+        #endif
+        return !id.isSeasonal || isAvailable(id, on: day)
     }
 
     /// "Available until December 26", or "Out of season".
@@ -174,6 +181,9 @@ extension AppIconPreference {
 
     /// Seasonal icons can be picked only in season. One already in use stays until it is changed.
     func canPick(on day: SeasonDay) -> Bool {
+        #if DEBUG
+        if DebugLaunch.showsAllThemes { return true }
+        #endif
         guard let theme = seasonalTheme else { return true }
         return SeasonalWindows.isAvailable(theme, on: day)
     }

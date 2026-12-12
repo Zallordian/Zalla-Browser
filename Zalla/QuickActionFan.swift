@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One control revealed by the Quick Action button.
 struct QuickActionEntry: Identifiable {
@@ -43,9 +44,34 @@ struct QuickActionFan: View {
 
     var body: some View {
         GeometryReader { geo in
-            let frame = geo.frame(in: .global)
-            let center = fanCenter(in: frame)
-            ZStack {
+            fanStack(in: geo)
+        }
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, dismiss)
+        .onAppear {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withMotion(.fade, reduceMotion: reduceMotion) { spread = true }
+        }
+    }
+
+    private func fanStack(in geo: GeometryProxy) -> some View {
+        let frame = geo.frame(in: .global)
+        let center = fanCenter(in: frame)
+        let outward: CGFloat = placement == .bottom ? -1 : 1
+        let buttons = (0..<entries.count).map {
+            QuickActionLayout.offset(index: $0, count: entries.count, placement: placement)
+        }
+        let sizes = entries.map { captionSize(for: $0.title) }
+        let centers = QuickActionLayout.labelCenters(
+            buttons: buttons,
+            sizes: sizes,
+            outward: outward,
+            originX: center.x,
+            width: geo.size.width
+        )
+        return ZStack {
                 Color.black
                     .opacity(spread ? 0.32 : 0)
                     .contentShape(Rectangle())
@@ -53,8 +79,12 @@ struct QuickActionFan: View {
                     .accessibilityHidden(true)
 
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    let offset = QuickActionLayout.offset(index: index, count: entries.count, placement: placement)
-                    fanButton(entry)
+                    let offset = buttons[index]
+                    let shift = CGSize(
+                        width: centers[index].width - offset.width,
+                        height: centers[index].height - offset.height
+                    )
+                    fanButton(entry, shift: shift)
                         .scaleEffect(spread ? 1 : 0.35)
                         .opacity(spread ? 1 : 0)
                         .position(
@@ -69,15 +99,6 @@ struct QuickActionFan: View {
 
                 closeButton
                     .position(center)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, dismiss)
-        .onAppear {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withMotion(.fade, reduceMotion: reduceMotion) { spread = true }
         }
     }
 
@@ -97,8 +118,16 @@ struct QuickActionFan: View {
         }
     }
 
-    private func fanButton(_ entry: QuickActionEntry) -> some View {
-        Button {
+    private func captionSize(for title: String) -> CGSize {
+        let base = UIFont.preferredFont(forTextStyle: .caption1)
+        let font = UIFont.systemFont(ofSize: base.pointSize, weight: .semibold)
+        let text = (title as NSString).size(withAttributes: [.font: font])
+        // A little larger than the glyphs so neighboring capsules cannot touch.
+        return CGSize(width: ceil(text.width) + 36, height: ceil(text.height) + 22)
+    }
+
+    private func fanButton(_ entry: QuickActionEntry, shift: CGSize) -> some View {
+        return Button {
             guard entry.enabled else { return }
             // A completed press-and-hold already handled this touch.
             if heldEntryID == entry.id {
@@ -110,22 +139,23 @@ struct QuickActionFan: View {
             entry.action()
         } label: {
             ZStack(alignment: .topTrailing) {
-                // The icon and its label both sit inside the circle.
-                VStack(spacing: 3) {
-                    Image(systemName: entry.symbolName)
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(entry.enabled ? theme.primary : Color.secondary)
-                    Text(entry.title)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .padding(.horizontal, 4)
-                .frame(width: Self.buttonSize, height: Self.buttonSize)
-                .background(.regularMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(theme.primary.opacity(0.18), lineWidth: 1))
-                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                Image(systemName: entry.symbolName)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(entry.enabled ? theme.primary : Color.secondary)
+                    .frame(width: Self.buttonSize, height: Self.buttonSize)
+                    .background(.regularMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(theme.primary.opacity(0.28), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                Text(entry.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
+                    .offset(x: shift.width, y: shift.height + (entry.enabled ? 0 : (placement == .bottom ? -28 : 28)))
                 if let badge = entry.badge {
                     Text(badge)
                         .font(.caption2.weight(.bold))

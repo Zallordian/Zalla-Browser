@@ -96,6 +96,9 @@ struct ZallaApp: App {
                 }
             }
             .task {
+                #if DEBUG
+                DebugLaunch.consumeOpenURL(in: browser)
+                #endif
                 // A quick action that launched Zalla is already waiting.
                 await handOverQuickAction(quickActions.pending)
                 await syncWidgets()
@@ -105,6 +108,7 @@ struct ZallaApp: App {
                 await ZallaUnlock.shared.refreshEntitlements()
                 fallBackIfLocked()
                 await browser.runAutoClearIfDue()
+                ReviewPrompt.noteSession()
             }
             .onChange(of: unlock.isUnlocked) { _, _ in
                 fallBackIfLocked()

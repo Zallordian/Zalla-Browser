@@ -5,6 +5,8 @@ struct NewTabView: View {
     @ObservedObject var tab: BrowserTab
     var onOpenLibrary: () -> Void
     var onOpenTabs: () -> Void = {}
+    /// Height of the floating bar the home page must stay above.
+    var bottomChromeInset: CGFloat = 0
 
     @AppStorage(SearchEngine.storageKey) private var searchEngine = SearchEngine.defaultEngine.rawValue
     @AppStorage(SearchEngine.customTemplateKey) private var customSearchTemplate = ""
@@ -25,6 +27,7 @@ struct NewTabView: View {
     @ObservedObject private var unlock = ZallaUnlock.shared
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showBackgroundPicker = false
     @State private var homePage = 0
@@ -105,6 +108,11 @@ struct NewTabView: View {
                 photo: background == .photo ? NewTabPhotoStore.image() : nil
             )
         }
+        .overlay {
+            if theme.id == .winterHolidays, case .standard = background {
+                HolidayBackdrop()
+            }
+        }
         .onAppear { shortcuts = HomeShortcuts.load() }
         // Settings can reset the list while this page is still showing underneath.
         .onChange(of: storedShortcuts) { _, _ in shortcuts = HomeShortcuts.load() }
@@ -179,6 +187,27 @@ struct NewTabView: View {
             .onTapGesture { searchFocused = false }
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: bottomReserve)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Room under the home page so the shortcut and the search field stay above the toolbar.
+    private var bottomReserve: CGFloat {
+        let extra: CGFloat
+        switch dynamicTypeSize {
+        case .accessibility3, .accessibility4, .accessibility5:
+            extra = 72
+        case .accessibility1, .accessibility2:
+            extra = 40
+        case .xxLarge, .xxxLarge:
+            extra = 24
+        default:
+            extra = 12
+        }
+        return bottomChromeInset + extra
     }
 
     // MARK: - Home slider
@@ -207,7 +236,7 @@ struct NewTabView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 184)
+                .frame(height: heroHeight)
                 HomePageDots(count: pages.count, selection: homePage, tint: theme.primary)
             }
             .onChange(of: pages.count) { _, newCount in
@@ -274,6 +303,8 @@ struct NewTabView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(wallpaperInk ?? Color.primary)
                 .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .minimumScaleFactor(0.7)
                 .padding(.horizontal, 8)
         }
     }
@@ -291,12 +322,18 @@ struct NewTabView: View {
                 if !hideAddHint {
                     Text("Add a shortcut")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(width: hideAddHint ? 52 : 108, height: hideAddHint ? 52 : 92)
+            .padding(.horizontal, hideAddHint ? 0 : 10)
+            .padding(.vertical, hideAddHint ? 0 : 8)
+            .frame(minWidth: hideAddHint ? 52 : 120, minHeight: hideAddHint ? 52 : 92)
             .background(
-                Color(uiColor: .secondarySystemGroupedBackground).opacity(0.45),
+                Color(uiColor: .secondarySystemGroupedBackground).opacity(0.94),
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
             .overlay {
@@ -321,6 +358,20 @@ struct NewTabView: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityLabel("Add a shortcut")
+    }
+
+    /// The welcome card grows with the text size so the saying and the shortcut stay fully on screen.
+    private var heroHeight: CGFloat {
+        switch dynamicTypeSize {
+        case .accessibility3, .accessibility4, .accessibility5:
+            return 360
+        case .accessibility1, .accessibility2:
+            return 280
+        case .xxLarge, .xxxLarge:
+            return 230
+        default:
+            return 200
+        }
     }
 
     /// A quiet plus at the end of the grid, so adding another shortcut never needs the menu.
@@ -466,25 +517,69 @@ struct NewTabView: View {
         pencilUsesLightInk ? Color.white.opacity(0.35) : Color.black.opacity(0.2)
     }
 
-    private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField("Search or enter a website", text: $address)
+    private var searchIcon: some View {
+        Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
+            .foregroundStyle(.primary)
+            .accessibilityHidden(true)
+    }
+
+    private var searchPrompt: some View {
+        ZStack(alignment: .leading) {
+            // Keep this view in the tree. Removing it on the first letter rebuilt the field and dropped the keyboard.
+            Text("Search or enter a website")
+                .foregroundStyle(.primary)
+                .lineLimit(3)
+                .minimumScaleFactor(0.5)
+                .opacity(address.isEmpty ? 1 : 0)
+                .allowsHitTesting(false)
+            TextField("", text: $address)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.webSearch)
                 .submitLabel(.go)
                 .focused($searchFocused)
+                .accessibilityLabel("Search or enter a website")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var searchRow: some View {
+        HStack(spacing: 8) {
+            searchIcon
+            searchPrompt
             SearchEngineChip(theme: theme)
         }
-        .padding(.horizontal, 18)
-        .frame(minHeight: 52)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule(style: .continuous))
-        .contentShape(Capsule())
-        .onTapGesture { searchFocused = true }
-        .onSubmit(submitAddress)
+    }
+
+    private var searchField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Above the field, so the list stays visible while the keyboard is up.
+            if searchFocused {
+                SearchSuggestionBox(query: address, engine: currentEngine) { pick in
+                    address = pick
+                    submitAddress()
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                searchRow
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        searchIcon
+                        searchPrompt
+                    }
+                    SearchEngineChip(theme: theme)
+                }
+            }
+            .font(.body)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 52)
+            .background(Color(uiColor: .tertiarySystemBackground), in: Capsule(style: .continuous))
+            .overlay(Capsule(style: .continuous).strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
+            .contentShape(Capsule())
+            .onTapGesture { searchFocused = true }
+            .onSubmit(submitAddress)
+        }
         .padding(.horizontal, 8)
     }
 

@@ -14,11 +14,13 @@ struct SearchEngineChip: View {
     var body: some View {
         Text(engine == .kagi ? "Kagi" : engine.rawValue)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(theme.primary)
+            .foregroundStyle(.primary)
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(theme.primary.opacity(0.12), in: Capsule())
+            .background(Color(uiColor: .tertiarySystemBackground), in: Capsule())
+            .overlay(Capsule().strokeBorder(theme.primary, lineWidth: 1))
             .contentShape(Capsule())
             .onLongPressGesture(minimumDuration: 0.45) {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -71,6 +73,7 @@ struct SearchEngineWheelSheet: View {
 struct SearchEngineSettingsRows: View {
     @AppStorage(SearchEngine.storageKey) private var engineRaw = SearchEngine.defaultEngine.rawValue
     @AppStorage(SearchEngine.customTemplateKey) private var customTemplate = ""
+    @AppStorage(SearchSuggestions.storageKey) private var suggestionsOn = SearchSuggestions.defaultEnabled
 
     var body: some View {
         Picker("Search engine", selection: $engineRaw) {
@@ -96,6 +99,11 @@ struct SearchEngineSettingsRows: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+        Toggle("Search suggestions", isOn: $suggestionsOn)
+        Text("What you type is sent to your search engine so it can suggest searches. Zalla does not keep a copy.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         SearchEnginePrivacyRow(engine: SearchEngine(rawValue: engineRaw) ?? SearchEngine.defaultEngine)
     }
 }

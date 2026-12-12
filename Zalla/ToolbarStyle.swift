@@ -126,6 +126,88 @@ enum QuickActionLayout {
         let dy = lift + sin(radians) * verticalRadius
         return CGSize(width: dx, height: placement == .bottom ? -dy : dy)
     }
+
+    /// A box big enough for a caption at `scale` (1 is the default text size).
+    static func captionBox(title: String, scale: CGFloat) -> CGSize {
+        let width = (CGFloat(title.count) * 10 * scale + 28) * 1.25
+        let height = (22 * scale + 16) * 1.2
+        return CGSize(width: width, height: height)
+    }
+
+    /// Caption centers in the same space as the button offsets. Each caption sits just outside its
+    /// circle, then moves further out until it no longer touches a neighbor, a circle, or the screen edge.
+    /// `outward` is -1 when the fan opens upward and +1 when it opens downward.
+    static func labelCenters(
+        buttons: [CGSize],
+        sizes: [CGSize],
+        outward: CGFloat,
+        originX: CGFloat,
+        width: CGFloat,
+        gap: CGFloat = 16
+    ) -> [CGSize] {
+        guard buttons.count == sizes.count, !buttons.isEmpty else { return [] }
+        let direction: CGFloat = outward < 0 ? -1 : 1
+        var centers: [CGSize] = []
+        for (button, size) in zip(buttons, sizes) {
+            centers.append(CGSize(
+                width: clampedX(button.width, size: size, originX: originX, width: width),
+                height: button.height + direction * (buttonSize / 2 + size.height / 2 + gap)
+            ))
+        }
+        let close = CGSize(width: 54, height: 54)
+        for _ in 0..<40 {
+            var moved = false
+            for index in centers.indices {
+                for other in (index + 1)..<centers.count {
+                    let need = verticalOverlap(centers[index], sizes[index], centers[other], sizes[other], gap: gap)
+                    guard need > 0 else { continue }
+                    if centers[index].height * direction >= centers[other].height * direction {
+                        centers[index].height += direction * (need + 1)
+                    } else {
+                        centers[other].height += direction * (need + 1)
+                    }
+                    moved = true
+                }
+                let button = buttons[index]
+                let buttonBox = CGSize(width: buttonSize, height: buttonSize)
+                let clearButton = verticalOverlap(centers[index], sizes[index], button, buttonBox, gap: gap)
+                if clearButton > 0 {
+                    centers[index].height += direction * (clearButton + 1)
+                    moved = true
+                }
+                let clearClose = verticalOverlap(centers[index], sizes[index], .zero, close, gap: gap)
+                if clearClose > 0 {
+                    centers[index].height += direction * (clearClose + 1)
+                    moved = true
+                }
+                let clamped = clampedX(centers[index].width, size: sizes[index], originX: originX, width: width)
+                if abs(clamped - centers[index].width) > 0.5 {
+                    centers[index].width = clamped
+                    moved = true
+                }
+            }
+            if !moved { break }
+        }
+        return centers
+    }
+
+    private static func clampedX(_ x: CGFloat, size: CGSize, originX: CGFloat, width: CGFloat) -> CGFloat {
+        let minX = 8 + size.width / 2 - originX
+        let maxX = width - 8 - size.width / 2 - originX
+        return min(max(x, minX), maxX)
+    }
+
+    /// How many points of vertical gap are still missing when two boxes overlap on both axes.
+    private static func verticalOverlap(
+        _ a: CGSize, _ aSize: CGSize, _ b: CGSize, _ bSize: CGSize, gap: CGFloat
+    ) -> CGFloat {
+        let dx = abs(a.width - b.width)
+        let dy = abs(a.height - b.height)
+        let needX = (aSize.width + bSize.width) / 2 + gap
+        let needY = (aSize.height + bSize.height) / 2 + gap
+        guard dx < needX, dy < needY else { return 0 }
+        return needY - dy
+    }
 }
 
 /// Pure description of what the onboarding mini preview should draw for a chrome combination.
@@ -174,7 +256,8 @@ enum CompactAddressChrome {
         if isReaderActive || hasPage {
             return pageTitle
         }
-        return "Search or enter a website"
+        // The new tab page has its own search field. The bottom pill should not repeat it.
+        return ""
     }
 
     /// Secondary host line under the Compact pill title, when a page is loaded.
