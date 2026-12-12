@@ -239,7 +239,8 @@ final class FlowTests: ZallaUITestCase {
                     session.pause(0.8)
                     session.shot("library", "\(appearance)-import-picker")
                     session.dismissSheet()
-                    if session.app.buttons["Cancel"].exists { session.app.buttons["Cancel"].tap() }
+                    let cancel = session.app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+                    if cancel.exists, cancel.isHittable { cancel.tap() }
                 }
                 session.dismissSheet()
             }
