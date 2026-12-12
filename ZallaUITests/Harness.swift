@@ -252,8 +252,9 @@ final class ZallaSession {
 
     func openMenu() -> Bool {
         if app.navigationBars["Menu"].exists { return true }
-        for _ in 0..<2 {
-            if tap("Browser menu", timeout: 4) {
+        // Safari, Classic, and Compact call it Browser menu. Quick Action calls it Menu.
+        for label in ["Browser menu", "Menu"] {
+            if tap(label, timeout: 3) {
                 pause(0.7)
                 if app.navigationBars["Menu"].waitForExistence(timeout: 6) { return true }
             }

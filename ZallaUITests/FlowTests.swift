@@ -799,8 +799,8 @@ final class FlowTests: ZallaUITestCase {
                     session.notes.line("miss layout \(layout) \(place)")
                     continue
                 }
-                session.dismissSheet()
-                session.pause(0.5)
+                leaveToBrowser()
+                session.pause(0.6)
                 guard session.openMenu() else {
                     session.notes.line("miss menu \(layout) \(place)")
                     continue
@@ -823,6 +823,28 @@ final class FlowTests: ZallaUITestCase {
             session.shot("menu", "xxx-large-open")
             session.dismissSheet()
         }
+    }
+
+    /// Pop back to the Settings root and close it, so the browser and its menu button are on screen.
+    private func leaveToBrowser() {
+        for _ in 0..<6 {
+            if session.app.navigationBars["Menu"].exists {
+                session.dismissSheet()
+                session.pause(0.3)
+            }
+            let browserMenu = session.app.buttons["Browser menu"]
+            let quickMenu = session.app.buttons["Menu"]
+            let onSettings = session.app.navigationBars["Settings"].exists
+            if browserMenu.exists && browserMenu.isHittable { return }
+            if quickMenu.exists && quickMenu.isHittable && !onSettings { return }
+            if onSettings, session.tap("Done", timeout: 2) {
+                session.pause(0.4)
+                return
+            }
+            session.back()
+            session.pause(0.35)
+        }
+        session.dismissSheet()
     }
 
     private func chooseLayout(_ layout: String, place: String) -> Bool {
