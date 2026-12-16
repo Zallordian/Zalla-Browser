@@ -187,6 +187,9 @@ struct NewTabView: View {
             .onTapGesture { searchFocused = false }
         }
         .scrollDismissesKeyboard(.interactively)
+        // A bottom content inset still lets this first screen draw under the floating buttons.
+        // Shorten the scroll view itself at the largest text size so Tabs and Menu sit below it.
+        .padding(.bottom, isLargestAccessibilityText ? 108 : 0)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear
                 .frame(height: bottomReserve)
@@ -195,12 +198,11 @@ struct NewTabView: View {
     }
 
     /// Room under the home page so the shortcut and the search field stay above the toolbar.
-    /// Accessibility XXXL needs more, because the search field is taller and the engine chip must clear Tabs and Menu.
     private var bottomReserve: CGFloat {
         let extra: CGFloat
         switch dynamicTypeSize {
         case .accessibility5:
-            extra = 156
+            extra = 24
         case .accessibility3, .accessibility4:
             extra = 72
         case .accessibility1, .accessibility2:

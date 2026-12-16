@@ -719,25 +719,27 @@ final class FlowTests: ZallaUITestCase {
             session.pause(0.4)
             _ = session.tapContains("Theme and", timeout: 4)
             _ = session.app.navigationBars["Theme and Accent"].waitForExistence(timeout: 5)
-            _ = session.reveal("Winter Holidays", swipes: 6)
+            _ = revealHittableButton(containing: "Winter Holidays,")
             session.pause(0.3)
             session.shot("polish", "winter-\(appearance)")
-            if session.tapContains("Winter Holidays", timeout: 3) {
-                session.pause(0.4)
+            if tapHittableButton(containing: "Winter Holidays,") {
+                session.pause(0.5)
                 session.shot("polish", "winter-applied-\(appearance)")
-                if session.tap("Keep current icon", timeout: 3) {
-                    session.pause(0.3)
-                }
+                _ = session.tap("Keep current icon", timeout: 3)
+                session.pause(0.3)
             }
             session.back()
             if session.reveal("Change App Icon", swipes: 4), session.tapContains("Change App Icon", timeout: 4) {
-                _ = session.reveal("Winter Holidays icon", swipes: 12)
-                session.pause(0.4)
-                session.shot("polish", "icon-\(appearance)")
+                if revealHittableButton(containing: "Winter Holidays icon", swipes: 14) {
+                    session.pause(0.4)
+                    session.shot("polish", "icon-\(appearance)")
+                } else {
+                    session.notes.line("miss Winter Holidays icon \(appearance)")
+                }
             } else {
                 session.notes.line("miss icon picker \(appearance)")
             }
-            session.dismissSheet()
+            returnToBrowser()
             if appearance == "dark" {
                 session.pause(1.0)
                 session.shot("polish", "winter-newtab")
@@ -824,6 +826,52 @@ final class FlowTests: ZallaUITestCase {
             session.shot("menu", "xxx-large-open")
             session.dismissSheet()
         }
+    }
+
+    /// Swipe the open sheet until a button with this label can actually be tapped.
+    /// An off-screen match still exists, and tapping its coordinate hits whatever is on screen.
+    private func revealHittableButton(containing text: String, swipes: Int = 10) -> Bool {
+        let predicate = NSPredicate(format: "label CONTAINS %@", text)
+        let sheet = session.app.sheets.firstMatch
+        let base: XCUIElement = sheet.exists ? sheet : session.app
+        for _ in 0...swipes {
+            let match = session.app.buttons.matching(predicate).firstMatch
+            if match.exists && match.isHittable { return true }
+            let start = base.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            let end = base.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            session.pause(0.4)
+        }
+        session.notes.line("miss hittable \(text)")
+        return false
+    }
+
+    private func tapHittableButton(containing text: String, swipes: Int = 10) -> Bool {
+        guard revealHittableButton(containing: text, swipes: swipes) else { return false }
+        let predicate = NSPredicate(format: "label CONTAINS %@", text)
+        let match = session.app.buttons.matching(predicate).firstMatch
+        guard match.exists, match.isHittable else { return false }
+        match.tap()
+        return true
+    }
+
+    /// Leave Settings, including a nested icon page, so the new tab is on screen.
+    private func returnToBrowser() {
+        for _ in 0..<6 {
+            if session.app.buttons["Browser menu"].exists && session.app.buttons["Browser menu"].isHittable { return }
+            if session.app.buttons["Menu"].exists && session.app.buttons["Menu"].isHittable
+                && !session.app.navigationBars["Settings"].exists && !session.app.navigationBars["Menu"].exists {
+                return
+            }
+            if session.app.alerts.firstMatch.exists {
+                _ = session.tap("Keep current icon", timeout: 1) || session.tap("Cancel", timeout: 1)
+                session.pause(0.3)
+                continue
+            }
+            session.back()
+            session.pause(0.35)
+        }
+        session.dismissSheet()
     }
 
     /// Pop back to the Settings root and close it, so the browser and its menu button are on screen.
