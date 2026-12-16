@@ -2542,16 +2542,7 @@ private struct BrowserMenuSheet: View {
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    sheet = .settings
-                } label: {
-                    settingsHeaderLabel
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Settings")
-                .accessibilityHint("Opens all settings")
-            }
+            settingsToolbarItem
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
         .sheet(isPresented: $showShare) {
@@ -2680,12 +2671,45 @@ private struct BrowserMenuSheet: View {
     }
 
     /// Sits in the menu header on every toolbar layout, so Settings is one tap with no scrolling.
+    /// iOS 26 otherwise clamps a leading toolbar item to a circle and the word beside the gear disappears.
     /// The word stays a comfortable size at the largest text setting so it does not crowd Menu or Done.
+    @ToolbarContentBuilder
+    private var settingsToolbarItem: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarLeading) {
+                settingsHeaderButton
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarLeading) {
+                settingsHeaderButton
+            }
+        }
+        #else
+        ToolbarItem(placement: .topBarLeading) {
+            settingsHeaderButton
+        }
+        #endif
+    }
+
+    private var settingsHeaderButton: some View {
+        Button {
+            sheet = .settings
+        } label: {
+            settingsHeaderLabel
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+        .accessibilityHint("Opens all settings")
+    }
+
     private var settingsHeaderLabel: some View {
         HStack(spacing: 6) {
             Image(systemName: "gearshape")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(theme.primary)
+                .accessibilityHidden(true)
             Text("Settings")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
@@ -2695,6 +2719,9 @@ private struct BrowserMenuSheet: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 12)
         .frame(minWidth: 44, minHeight: 44)
+        .frame(maxWidth: 180)
+        // Report the real width. Without this the bar keeps only the gear.
+        .fixedSize(horizontal: true, vertical: false)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), in: Capsule())
     }
 

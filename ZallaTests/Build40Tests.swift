@@ -75,8 +75,9 @@ final class Build40Tests: XCTestCase {
         XCTAssertLessThanOrEqual(ContentBlocker.launchWait, 3)
     }
 
-    func testVersionIsOneZero() {
-        XCTAssertEqual(Changelog.releases.first?.version, "1.0")
+    func testLatestChangelogMatchesTheShippingVersion() {
+        XCTAssertEqual(Changelog.releases.first?.version, "1.0.1")
+        XCTAssertEqual(Changelog.releases.map(\.version).last, "1.0")
         XCTAssertEqual(ZallaUnlockProduct.Copy.subtitle, "One-time purchase")
     }
 }

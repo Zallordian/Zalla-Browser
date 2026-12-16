@@ -31,8 +31,6 @@ permissions:
 jobs:
   preview:
     name: Build, test, and screenshot
-    # The version bump branch only changes the marketing version, which is already on this stack.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'cursor/bump-1.0.1' }}
     runs-on: macos-latest
     timeout-minutes: 130
     steps:
