@@ -29,6 +29,9 @@ targets:
     info:
       path: Zalla/Info.plist
       properties:
+        # XcodeGen writes literal 1.0 and 1 when these are absent, so MARKETING_VERSION never reaches the App Store.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         CFBundleDisplayName: Zalla
         UILaunchScreen: {}
@@ -258,6 +261,9 @@ targets:
     info:
       path: ZallaWidgets/Info.plist
       properties:
+        # The extension short version has to match the app, or App Store Connect rejects the upload.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDisplayName: Zalla
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
