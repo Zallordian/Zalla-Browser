@@ -187,9 +187,10 @@ struct NewTabView: View {
             .onTapGesture { searchFocused = false }
         }
         .scrollDismissesKeyboard(.interactively)
-        // A bottom content inset still lets this first screen draw under the floating buttons.
-        // Shorten the scroll view itself at the largest text size so Tabs and Menu sit below it.
-        .padding(.bottom, isLargestAccessibilityText ? 108 : 0)
+        // The clear inset alone still lets this first screen draw under the floating buttons.
+        // A little padding shortens the scroll view so the shortcut stops above Tabs and Menu.
+        // More than this, stacked on the toolbar inset, cut the search words off.
+        .padding(.bottom, isLargestAccessibilityText ? 12 : 0)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear
                 .frame(height: bottomReserve)
@@ -202,7 +203,7 @@ struct NewTabView: View {
         let extra: CGFloat
         switch dynamicTypeSize {
         case .accessibility5:
-            extra = 24
+            extra = 0
         case .accessibility3, .accessibility4:
             extra = 72
         case .accessibility1, .accessibility2:
@@ -373,7 +374,10 @@ struct NewTabView: View {
     /// The welcome card grows with the text size so the saying and the shortcut stay fully on screen.
     private var heroHeight: CGFloat {
         switch dynamicTypeSize {
-        case .accessibility3, .accessibility4, .accessibility5:
+        case .accessibility5:
+            // Leaves the search field, including both lines of the placeholder, above the toolbar.
+            return 300
+        case .accessibility3, .accessibility4:
             return 360
         case .accessibility1, .accessibility2:
             return 280
