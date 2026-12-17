@@ -828,6 +828,39 @@ final class FlowTests: ZallaUITestCase {
         }
     }
 
+    /// Loaded pages in every toolbar, at the top and the bottom, in light and dark.
+    /// A light page under a dark chrome is the case that used to show black slabs.
+    func test14_chromeClearOfEdges() {
+        executionTimeAllowance = 1200
+        session.notes.line("chrome clear of edges")
+        let cases: [(String, [String])] = [
+            ("Safari Style", ["Bottom"]),
+            ("Classic", ["Bottom", "Top"]),
+            ("Compact", ["Bottom", "Top"]),
+            ("Quick Action", ["Bottom", "Top"])
+        ]
+        for appearance in ["dark", "light"] {
+            let page = appearance == "dark" ? "fixed-light.html" : "fixed-dark.html"
+            for (layout, places) in cases {
+                for place in places {
+                    session.launch(appearance: appearance, url: Shots.fixtureBase + "/" + page)
+                    _ = session.waitForWeb(timeout: 8)
+                    guard chooseLayout(layout, place: place) else {
+                        session.notes.line("miss chrome layout \(appearance) \(layout) \(place)")
+                        continue
+                    }
+                    leaveToBrowser()
+                    session.pause(0.8)
+                    let file = layout.lowercased().replacingOccurrences(of: " ", with: "-")
+                    session.shot("chrome", "\(appearance)-\(file)-\(place.lowercased())")
+                }
+            }
+            session.launch(appearance: appearance)
+            session.pause(0.6)
+            session.shot("chrome", "\(appearance)-new-tab")
+        }
+    }
+
     /// Swipe the open sheet until a button with this label can actually be tapped.
     /// An off-screen match still exists, and tapping its coordinate hits whatever is on screen.
     private func revealHittableButton(containing text: String, swipes: Int = 10) -> Bool {

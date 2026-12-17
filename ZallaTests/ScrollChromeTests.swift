@@ -28,11 +28,13 @@ final class ScrollChromeTests: XCTestCase {
     }
 
     func testCollapsedPillRisesAboveTheHomeIndicator() {
-        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: false, immersive: true, homeIndicatorInset: 34), ImmersiveLayout.bottomGap)
-        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: false, immersive: false, homeIndicatorInset: 34), -ImmersiveLayout.solidBottomPullDown)
-        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: true, immersive: true, homeIndicatorInset: 34), 34 + ScrollChrome.pillLift)
-        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: true, immersive: true, homeIndicatorInset: 0), ScrollChrome.pillLift)
-        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: true, immersive: false, homeIndicatorInset: 34), ScrollChrome.pillLift)
+        let raised = max(34 + ImmersiveLayout.bottomGap, ScrollChrome.minimumBottomPadding)
+        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: false, immersive: true, homeIndicatorInset: 34), raised)
+        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: false, immersive: false, homeIndicatorInset: 34), raised)
+        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: true, immersive: true, homeIndicatorInset: 34), raised + ScrollChrome.pillLift)
+        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: true, immersive: true, homeIndicatorInset: 0), ScrollChrome.minimumBottomPadding + ScrollChrome.pillLift)
+        XCTAssertEqual(ScrollChrome.bottomPadding(collapsed: true, immersive: false, homeIndicatorInset: 34), raised + ScrollChrome.pillLift)
+        XCTAssertGreaterThanOrEqual(ScrollChrome.minimumBottomPadding, 24)
         XCTAssertGreaterThanOrEqual(ScrollChrome.pillLift, 12)
         XCTAssertLessThanOrEqual(ScrollChrome.pillLift, 16)
     }
@@ -89,7 +91,7 @@ final class ScrollChromeTests: XCTestCase {
         let unknown = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: nil, appearance: "System", underStatusBar: true)
         XCTAssertEqual(unknown.fill, .clear(nil))
         let clash = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: .white, appearance: "Dark", underStatusBar: true)
-        XCTAssertEqual(clash, PageColor.StatusBarPlan(fill: .clear(nil), schemeOverride: nil))
+        XCTAssertEqual(clash, PageColor.StatusBarPlan(fill: .clear(.white), schemeOverride: .light))
         let newTab = PageColor.plan(immersive: true, matchPage: true, hasPage: false, sample: .white, appearance: "System", underStatusBar: true)
         XCTAssertEqual(newTab.fill, .none)
     }

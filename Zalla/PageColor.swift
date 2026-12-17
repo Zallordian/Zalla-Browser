@@ -248,8 +248,11 @@ enum PageColor {
         }
     }
 
-    /// `appearance` is the Settings value: "System", "Light", or "Dark". An explicit choice is respected, so a page
-    /// color that would clash with it falls back to the Zalla background instead of flipping the app.
+    /// `appearance` is the Settings value: "System", "Light", or "Dark". The chrome keeps that choice.
+    /// The status bar area itself is never an opaque slab: the page runs under the clock, and the icon color
+    /// follows the page so the clock stays readable on a light site even when the rest of Zalla is dark.
+    /// `immersive` and `underStatusBar` stay in the signature so existing call sites compile; the page is clear
+    /// in every layout.
     static func plan(
         immersive: Bool,
         matchPage: Bool,
@@ -259,36 +262,20 @@ enum PageColor {
         isDark: Bool? = nil,
         underStatusBar: Bool = false
     ) -> StatusBarPlan {
-        guard immersive, hasPage else { return StatusBarPlan(fill: .none, schemeOverride: nil) }
-        if underStatusBar {
-            return clearPlan(matchPage: matchPage, sample: sample, appearance: appearance, isDark: isDark)
-        }
-        guard matchPage, let sample else { return StatusBarPlan(fill: .fallback, schemeOverride: nil) }
-        // `isDark` carries the hysteresis choice; without it the plain luminance rule applies.
-        let pageIsDark = isDark ?? sample.prefersLightText
-        switch appearance {
-        case "Dark":
-            return StatusBarPlan(fill: pageIsDark ? .page(sample) : .fallback, schemeOverride: nil)
-        case "Light":
-            return StatusBarPlan(fill: pageIsDark ? .fallback : .page(sample), schemeOverride: nil)
-        default:
-            return StatusBarPlan(fill: .page(sample), schemeOverride: pageIsDark ? .dark : .light)
-        }
+        _ = immersive
+        _ = underStatusBar
+        _ = appearance
+        guard hasPage else { return StatusBarPlan(fill: .none, schemeOverride: nil) }
+        return clearPlan(matchPage: matchPage, sample: sample, appearance: appearance, isDark: isDark)
     }
 
-    /// The page runs under a transparent status bar (Build 35). Under the system appearance the status bar text follows
-    /// the page. With an explicit Light or Dark choice, a page that would clash gets the fade in the Zalla background.
+    /// Nothing opaque is painted over the status bar. The sample is kept so the gutters match the page,
+    /// and the icon color follows that sample in every appearance.
     static func clearPlan(matchPage: Bool, sample: PageRGB?, appearance: String, isDark: Bool?) -> StatusBarPlan {
+        _ = appearance
         guard matchPage, let sample else { return StatusBarPlan(fill: .clear(nil), schemeOverride: nil) }
         let pageIsDark = isDark ?? sample.prefersLightText
-        switch appearance {
-        case "Dark":
-            return StatusBarPlan(fill: .clear(pageIsDark ? sample : nil), schemeOverride: nil)
-        case "Light":
-            return StatusBarPlan(fill: .clear(pageIsDark ? nil : sample), schemeOverride: nil)
-        default:
-            return StatusBarPlan(fill: .clear(sample), schemeOverride: pageIsDark ? .dark : .light)
-        }
+        return StatusBarPlan(fill: .clear(sample), schemeOverride: pageIsDark ? .dark : .light)
     }
 
     // MARK: - Page script
