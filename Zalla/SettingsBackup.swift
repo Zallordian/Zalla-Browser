@@ -25,7 +25,7 @@ enum SettingsBackup {
         var quickThemeFullLook: Bool
     }
 
-    enum Failure: Equatable {
+    enum Failure: Error, Equatable {
         case tooLarge
         case unreadable
         case wrongFormat
