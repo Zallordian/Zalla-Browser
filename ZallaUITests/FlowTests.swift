@@ -385,6 +385,7 @@ final class FlowTests: ZallaUITestCase {
         let themes = [
             "Zalla Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet", "Ocean", "Forest", "Space",
             "Jungle", "Volcano", "Deep Ocean", "Retro Arcade", "Neon City", "Arctic", "Cherry Blossom",
+            "Sahara", "Lantern", "Monsoon",
             "Northwoods", "Lake Superior", "Midnight Ember", "Aurora", "OLED Void",
             "New Year's", "Winter", "Valentine's Day", "Saint Patrick's Day", "Easter", "Spring",
             "Memorial Day", "Summer", "Fourth of July", "Halloween", "Fall Harvest", "Christmas", "Winter Holidays"
@@ -946,13 +947,92 @@ final class FlowTests: ZallaUITestCase {
         return true
     }
 
+    func test15_unlockUpdate() {
+        executionTimeAllowance = 420
+        session.notes.line("unlock update")
+        session.launch(appearance: "light")
+        guard session.openSettings(), session.tap("About and Support", timeout: 6) else {
+            XCTFail("Settings did not open")
+            return
+        }
+        session.pause(0.4)
+        guard session.tap("Zalla Unlock", timeout: 4) else {
+            XCTFail("Zalla Unlock did not open")
+            return
+        }
+        session.pause(0.8)
+        let buy = session.app.buttons["unlock.buy"]
+        let restore = session.app.buttons["unlock.restore"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 6), "The buy button should be on the Unlock sheet")
+        XCTAssertTrue(restore.waitForExistence(timeout: 3), "Restore Purchases should be on the Unlock sheet")
+        session.shot("unlock11", "unlock-sheet")
+        let window = session.app.windows.firstMatch.frame.height
+        let screen = window > 200 ? window : session.app.frame.height
+        XCTAssertGreaterThan(screen, 200)
+        XCTAssertGreaterThan(buy.frame.maxY, screen * 0.62, "Buy stays in the bottom of the sheet")
+        XCTAssertGreaterThan(restore.frame.maxY, screen * 0.62, "Restore stays in the bottom of the sheet")
+        XCTAssertLessThan(buy.frame.minY, screen)
+        XCTAssertLessThan(restore.frame.minY, screen)
+        XCTAssertTrue(buy.label.contains("Unlock"))
+        let preview = session.app.otherElements["unlock.preview"]
+        if !preview.exists {
+            XCTAssertTrue(session.app.staticTexts["Theme packs"].exists, "Theme pack preview is missing")
+        }
+        session.dismissSheet()
+        if !session.app.navigationBars["About and Support"].exists && !session.app.navigationBars["Settings"].exists {
+            _ = session.openSettings()
+            _ = session.tap("About and Support", timeout: 5)
+        }
+        let share = session.app.buttons["settings.shareZalla"]
+        for _ in 0..<5 where !share.exists {
+            session.app.swipeUp()
+            session.pause(0.3)
+        }
+        XCTAssertTrue(share.waitForExistence(timeout: 4), "Share Zalla is not in Settings")
+        session.shot("unlock11", "settings-share")
+        session.dismissSheet()
+
+        session.launch(appearance: "dark", unlock: true)
+        if session.openSettings(), session.tap("Appearance", timeout: 5), session.tapContains("Theme and", timeout: 5) {
+            session.pause(0.5)
+            for name in ["Sahara", "Lantern", "Monsoon"] {
+                if tapTheme(name) {
+                    session.pause(0.7)
+                    session.dismissAlerts()
+                    session.shot("unlock11", "theme-\(name.lowercased())")
+                    _ = session.tap("Keep current icon", timeout: 2)
+                } else {
+                    XCTFail("Missing theme \(name)")
+                }
+            }
+        } else {
+            XCTFail("Theme picker did not open")
+        }
+        session.dismissSheet()
+
+        session.launch(appearance: "light", url: Shots.fixtureBase + "/fixed-dark.html")
+        session.pause(1.4)
+        var openedPrivacy = false
+        if session.openMenu(), (session.tap("This site", timeout: 4) || session.reveal("This site", swipes: 3) && session.tap("This site", timeout: 3)) {
+            openedPrivacy = true
+        } else if session.app.buttons["site.privacy"].waitForExistence(timeout: 4) {
+            session.app.buttons["site.privacy"].tap()
+            openedPrivacy = true
+        }
+        XCTAssertTrue(openedPrivacy, "Per-site privacy did not open")
+        session.pause(0.6)
+        session.shot("unlock11", "site-privacy")
+        let blocking = session.app.switches["Blocking on this site"]
+        XCTAssertTrue(blocking.waitForExistence(timeout: 4) || session.app.staticTexts["Blocking on this site"].exists)
+    }
+
     private func tapTheme(_ name: String) -> Bool {
         let predicate = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
         for _ in 0..<2 {
             session.app.swipeDown()
             session.pause(0.15)
         }
-        for _ in 0..<4 {
+        for _ in 0..<8 {
             let match = session.app.buttons.matching(predicate).allElementsBoundByIndex.first { $0.isHittable }
             if let match {
                 match.tap()

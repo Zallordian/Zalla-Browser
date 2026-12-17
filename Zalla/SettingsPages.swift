@@ -106,18 +106,18 @@ extension SettingsRowID {
     /// Build 46: the page this row lives on.
     var page: SettingsPage {
         switch self {
-        case .defaultBrowser, .importBookmarks, .exportBookmarks, .iconQuickActions: return .general
+        case .defaultBrowser, .importBookmarks, .exportBookmarks, .iconQuickActions, .settingsBackup: return .general
         case .appearance, .themeAndAccent, .themePacks, .appIcon: return .appearance
         case .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .collapseToolbar,
              .statusBarColor, .pageUnderStatusBar, .sleepTabs, .edgeSwipes, .pullToRefresh,
              .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade: return .toolbarAndTabs
         case .newTabPage, .addWidgets, .widgets: return .homeAndNewTab
-        case .searchEngine, .location: return .search
+        case .searchEngine, .location, .searchShortcuts: return .search
         case .contentBlocking, .privacyShield, .privacyReport, .httpsOnly, .cookieBanners, .privateTabLock, .autoClear,
              .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
         case .websiteLocation, .pageZoom, .appBanners, .videoSaver: return .websites
         case .downloads, .networkSpeed, .howTo: return .downloadsAndTools
-        case .zallaUnlock, .supportZalla, .privacyPolicy, .support, .acknowledgements, .about: return .about
+        case .zallaUnlock, .supportZalla, .privacyPolicy, .support, .acknowledgements, .about, .shareZalla: return .about
         }
     }
 
@@ -216,6 +216,9 @@ extension SettingsRowID {
         case .support: return ["help", "contact"]
         case .acknowledgements: return ["licenses", "credits"]
         case .about: return ["version", "what's new"]
+        case .searchShortcuts: return ["bang", "shortcut", "wikipedia", "youtube"]
+        case .settingsBackup: return ["export", "import", "backup"]
+        case .shareZalla: return ["share", "app store"]
         }
     }
 

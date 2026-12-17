@@ -43,6 +43,10 @@ struct BrowserView: View {
                     if let tab = browser.selected {
                         PrivacyReportView(tab: tab)
                     }
+                case .sitePrivacy:
+                    if let tab = browser.selected {
+                        SitePrivacySheet(tab: tab)
+                    }
                 case .settings: SettingsView(browser: browser)
                 case .menu: BrowserMenuSheet(browser: browser, sheet: $sheet)
                 case .downloads: DownloadsView(browser: browser)
@@ -123,7 +127,7 @@ extension BrowserView {
 }
 
 enum BrowserSheet: String, Identifiable {
-    case tabs, library, settings, menu, downloads, pageZoom, history, privacyReport
+    case tabs, library, settings, menu, downloads, pageZoom, history, privacyReport, sitePrivacy
     var id: String { rawValue }
 }
 
@@ -1130,16 +1134,24 @@ private struct TabContent: View {
             hasOnlySecureContent: tab.hasOnlySecureContent
         )
         switch security {
-        case .secure:
-            Image(systemName: "lock.fill")
-                .font(font)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Secure connection")
-        case .notSecure:
-            Text("Not Secure")
-                .font(textFont)
-                .foregroundStyle(.orange)
-                .accessibilityLabel("Not Secure")
+        case .secure, .notSecure:
+            Button {
+                sheet = .sitePrivacy
+            } label: {
+                if security == .secure {
+                    Image(systemName: "lock.fill")
+                        .font(font)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Not Secure")
+                        .font(textFont)
+                        .foregroundStyle(.orange)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(security.accessibilityLabel ?? "Connection")
+            .accessibilityHint("Shows what Zalla did on this site and the switches for it")
+            .accessibilityIdentifier("site.privacy")
         case .none:
             EmptyView()
         }
@@ -1881,7 +1893,8 @@ private struct TabContent: View {
     private func submitAddress() {
         let engine = SearchEngine(rawValue: searchEngine) ?? SearchEngine.defaultEngine
         // Always resolve through AddressResolver so search stays inside Zalla's webview.
-        guard let url = AddressResolver.resolve(address, engine: engine, customTemplate: customSearchTemplate) else { return }
+        let shortcuts = SearchShortcuts.active(unlocked: ZallaUnlockCache.load())
+        guard let url = AddressResolver.resolve(address, engine: engine, customTemplate: customSearchTemplate, shortcuts: shortcuts) else { return }
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
         tab.load(url)
         addressFocused = false
@@ -2452,6 +2465,9 @@ private struct BrowserMenuSheet: View {
                     blockingOn: ContentBlocker.shared.settings.shouldBlock(url: tab.url),
                     secure: tab.hasOnlySecureContent && tab.hasPage
                 )
+            }
+            if tab.hasPage {
+                SitePrivacyMenuRow(sheet: $sheet)
             }
         }
     }
@@ -3026,6 +3042,15 @@ private struct TabPreviewCard: View {
     /// How far the card is dragged sideways while a swipe is in progress.
     @State private var dragX: CGFloat = 0
 
+    private var tabAccessibilityLabel: String {
+        var parts = [tab.title]
+        if let host = tab.url?.host, !host.isEmpty { parts.append(host) }
+        if tab.isPrivate { parts.append("Private") }
+        if tab.isSleeping { parts.append("Sleeping") }
+        if selected { parts.append("Selected") }
+        return parts.joined(separator: ", ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topTrailing) {
@@ -3087,6 +3112,11 @@ private struct TabPreviewCard: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 11)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(tabAccessibilityLabel)
+            .accessibilityHint("Opens this tab")
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
+            .accessibilityAction { select() }
         }
         .background(Color(uiColor: .secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -3560,6 +3590,7 @@ private struct SettingsView: View {
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
+    @State private var showThemeReminder = false
     @State private var confirmClear = false
     @State private var confirmReset = false
     @State private var iconMessage: String?
@@ -3893,6 +3924,8 @@ private struct SettingsView: View {
                 .buttonStyle(.plain)
         case .iconQuickActions:
             Toggle(isOn: $quickActionsOn) { label(.iconQuickActions) }
+        case .settingsBackup:
+            NavigationLink { SettingsBackupView() } label: { label(.settingsBackup) }
         case .exportBookmarks:
             Button { act(from: origin) { exportBookmarks() } } label: { label(.exportBookmarks).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
@@ -3999,6 +4032,8 @@ private struct SettingsView: View {
             SearchEngineSettingsRows()
         case .location:
             NavigationLink { LocationSettingsView() } label: { label(.location) }
+        case .searchShortcuts:
+            NavigationLink { SearchShortcutsView() } label: { label(.searchShortcuts) }
         default:
             EmptyView()
         }
@@ -4106,6 +4141,8 @@ private struct SettingsView: View {
             NavigationLink { AcknowledgementsView() } label: { label(.acknowledgements) }
         case .about:
             NavigationLink { AboutView() } label: { label(.about) }
+        case .shareZalla:
+            ShareZallaButton { label(.shareZalla) }
         default:
             EmptyView()
         }
@@ -4142,6 +4179,9 @@ private struct SettingsView: View {
                         theme: theme
                     )
                     .padding(.vertical, 6)
+                    if showThemeReminder {
+                        UnlockReminderBanner(surface: .themePicker, onDismiss: { showThemeReminder = false })
+                    }
                     themeRow(title: "Quick theme", ids: ZallaThemeID.featured)
                     seasonalRow
                     NavigationLink {
@@ -4185,8 +4225,13 @@ private struct SettingsView: View {
                 } header: {
                     Text("Theme and accent")
                 } footer: {
-                    Text("Tap a theme to apply it: the accent, and for a theme pack also its app icon, new tab background, and refresh transition. Jungle, Volcano, Deep Ocean, Retro Arcade, Neon City, Arctic, Cherry Blossom, Northwoods, Lake Superior, Midnight Ember, Aurora, and OLED Void need Zalla Unlock, and so does the full Space look. Seasonal themes are free and show up during their season. Themes are optional, and turning off Themes apply the full look makes a tap set the accent only. Zalla Red remains the default. Custom colors map to the closest matching accent icon.")
+                    Text("Tap a theme to apply it: the accent, and for a theme pack also its app icon, new tab background, and refresh transition. Jungle, Volcano, Deep Ocean, Retro Arcade, Neon City, Arctic, Cherry Blossom, Sahara, Lantern, Monsoon, Northwoods, Lake Superior, Midnight Ember, Aurora, and OLED Void need Zalla Unlock, and so does the full Space look. Seasonal themes are free and show up during their season. Themes are optional, and turning off Themes apply the full look makes a tap set the accent only. Zalla Red remains the default. Custom colors map to the closest matching accent icon.")
                 }
+            }
+            .onAppear {
+                showThemeReminder = UnlockReminder.shouldShow(
+                    surface: .themePicker, record: UnlockReminder.load(), unlocked: unlock.isUnlocked
+                )
             }
             .motion(.bar, value: useCustomAccent)
             .navigationTitle("Theme and Accent")

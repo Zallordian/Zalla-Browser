@@ -82,10 +82,15 @@ final class PremiumFeaturesTests: XCTestCase {
     }
 
     func testUnlockCopyListsEveryPremiumFeature() {
-        let note = ZallaUnlockProduct.Copy.note.lowercased()
-        for word in ["stronger blocking", "face id", "tab groups", "listen", "css", "auto-clear", "background packs", "theme packs"] {
-            XCTAssertTrue(note.contains(word), word)
+        let note = ZallaUnlockProduct.Copy.note
+        XCTAssertLessThan(note.count, 80, "The header stays a short line. The benefits carry the list.")
+        XCTAssertFalse(note.contains(","))
+        let listed = (ZallaUnlockBenefits.unlockItems(manifest: nil).flatMap { [$0.title, $0.detail] } + [note])
+            .joined(separator: " ")
+            .lowercased()
+        for word in ["stronger blocking", "face id", "tab groups", "listen", "css", "auto-clear", "background packs", "theme packs", "edit pdfs", "search shortcuts", "settings backup"] {
+            XCTAssertTrue(listed.contains(word), word)
         }
-        XCTAssertFalse(note.contains("\u{2014}"))
+        XCTAssertFalse(listed.contains("\u{2014}"))
     }
 }
