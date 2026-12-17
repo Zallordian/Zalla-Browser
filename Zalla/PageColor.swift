@@ -160,12 +160,12 @@ enum PageColor {
         return PageRGB(red: theme.red, green: theme.green, blue: theme.blue)
     }
 
-    /// The color for the status bar area, in order: what is actually painted at the top edge of the viewport, the
-    /// page's theme-color (the script already picks the one that matches dark mode), the body background, the html
-    /// background, and finally white (a page that paints nothing shows the white canvas).
+    /// The color behind the clock and the bottom bar. The pixels at the top of the page win. Otherwise the
+    /// body or html background, which is the canvas the page actually paints. theme-color is only a hint for
+    /// the browser chrome, and a dark hint must not cover a light page.
     static func sample(from info: PageInfo) -> PageRGB {
-        opaque(info.edgeBackground) ?? opaque(info.themeColor) ?? opaque(info.bodyBackground)
-            ?? opaque(info.htmlBackground) ?? canvas
+        opaque(info.edgeBackground) ?? opaque(info.bodyBackground) ?? opaque(info.htmlBackground)
+            ?? opaque(info.themeColor) ?? canvas
     }
 
     /// True when the page gave nothing usable: no top edge color, no theme-color, no body or html background.

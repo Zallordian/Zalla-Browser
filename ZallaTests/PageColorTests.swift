@@ -168,11 +168,13 @@ final class PageColorTests: XCTestCase {
         XCTAssertNil(PageColor.backdrop(sample: nil, theme: nil))
     }
 
-    func testSamplePrefersTheTopEdgeThenThemeThenBodyThenHtmlThenCanvas() {
+    func testSamplePrefersTheTopEdgeThenThePageCanvas() {
         let all = info(edge: "rgb(0, 0, 0)", theme: "#111111", body: "#222222", html: "#333333")
         XCTAssertEqual(PageColor.sample(from: all), PageRGB.black)
-        let noEdge = info(edge: "rgba(0, 0, 0, 0)", theme: "#ff0000", body: "#222222")
-        XCTAssertEqual(PageColor.sample(from: noEdge), PageRGB(red: 1, green: 0, blue: 0))
+        // A dark theme-color does not cover a light page when the top edge was not painted.
+        let noEdge = info(edge: "rgba(0, 0, 0, 0)", theme: "#202124", body: "#ffffff")
+        XCTAssertEqual(PageColor.sample(from: noEdge), PageRGB.white)
+        XCTAssertEqual(PageColor.sample(from: info(theme: "#ff0000")), PageRGB(red: 1, green: 0, blue: 0))
         XCTAssertEqual(PageColor.sample(from: info(html: "#00ff00")), PageRGB(red: 0, green: 1, blue: 0))
         XCTAssertEqual(PageColor.sample(from: info()), PageColor.canvas)
     }
