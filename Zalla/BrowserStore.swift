@@ -1931,7 +1931,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     }
 
     /// Reads the pixels just under the status bar and paints the gap that color. A background photo has no CSS
-    /// color, so the stylesheet's black body would otherwise show as a band above the picture.
+    /// color, so the stylesheet's black body would otherwise show as a band above the picture. Retries cover a
+    /// photo that finishes loading after the first read.
     func refreshVisibleEdge() {
         guard hasPage, webView.bounds.width > 2 else { return }
         let token = webView.url
