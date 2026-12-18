@@ -93,6 +93,21 @@ final class UnlockUpdateTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0.contains("\u{2014}") || $0.localizedCaseInsensitiveContains("no account") })
     }
 
+    func testZallaCopyDoesNotClaimNoAccount() {
+        let safety = SafetyOverview.items(unlocked: false, defaults: scratch("UnlockUpdate.promise"))
+            .first { $0.title == "Your data stays here" }?.detail ?? ""
+        let lines = [
+            SettingsCopy.libraryStaysHere, safety, SearchEnginePrivacy.Copy.zallaPromise,
+            ZallaUnlockBenefits.Copy.title, ZallaUnlockBenefits.Copy.subtitle
+        ] + ZallaUnlockBenefits.unlockItems(manifest: nil).flatMap { [$0.title, $0.detail] }
+        for line in lines {
+            XCTAssertFalse(line.localizedCaseInsensitiveContains("no account"), line)
+            XCTAssertFalse(line.contains("\u{2014}"), line)
+        }
+        XCTAssertTrue(ZallaUnlockBenefits.unlockItems(manifest: nil).map(\.title).contains("Search shortcuts"))
+        XCTAssertTrue(ZallaUnlockBenefits.unlockItems(manifest: nil).map(\.title).contains("Settings backup"))
+    }
+
     // MARK: Search shortcuts
 
     func testBuiltInShortcutsResolveOnlyWhenProvided() {

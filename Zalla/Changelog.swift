@@ -150,7 +150,7 @@ enum SafetyOverview {
             ),
             SafetyItem(
                 title: "Your data stays here",
-                detail: "Bookmarks, history, and settings are saved on this device. No account, no analytics, no advertising SDKs.",
+                detail: "Bookmarks, history, and settings are saved on this device. No analytics and no advertising SDKs.",
                 status: "On this device", isOn: true
             )
         ]

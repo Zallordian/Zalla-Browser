@@ -4180,7 +4180,7 @@ private struct SettingsView: View {
 
     private var promiseSection: some View {
         Section("Our promise") {
-            Label("No Zalla account required", systemImage: "person.crop.circle.badge.checkmark")
+            Label(SettingsCopy.libraryStaysHere, systemImage: "person.crop.circle.badge.checkmark")
             Label("No built-in analytics or advertising SDKs", systemImage: "hand.raised")
             Label("Bookmarks and history saved on this device", systemImage: "iphone")
             Text("Websites and your chosen search engine receive the requests you send them. Zalla does not provide a VPN or anonymity service.")

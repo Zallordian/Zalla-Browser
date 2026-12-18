@@ -1032,6 +1032,27 @@ final class FlowTests: ZallaUITestCase {
         XCTAssertTrue(blocking.waitForExistence(timeout: 4) || session.app.staticTexts["Blocking on this site"].exists)
     }
 
+    /// Dark mode shots of four search homepages. The chrome is the same for every engine; only the page changes.
+    func test16_searchEngineChrome() {
+        executionTimeAllowance = 500
+        let sites = [
+            ("google", "https://www.google.com"),
+            ("duckduckgo", "https://duckduckgo.com"),
+            ("brave", "https://search.brave.com/search?q=zalla"),
+            ("bing", "https://www.bing.com")
+        ]
+        for (name, url) in sites {
+            session.notes.line("engine \(name)")
+            session.launch(appearance: "dark", url: url)
+            _ = session.waitForWeb(timeout: 16)
+            session.pause(2.5)
+            session.shot("engines", "dark-\(name)-top")
+            session.swipePage(up: true, times: 2)
+            session.pause(0.6)
+            session.shot("engines", "dark-\(name)-bottom")
+        }
+    }
+
     /// Taps a control whose label contains `text` and whose frame is on screen.
     /// Checking `isHittable` on an off-screen settings row fails the test outright.
     private func tapVisible(containing text: String) -> Bool {
