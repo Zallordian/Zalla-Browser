@@ -9,14 +9,23 @@ final class AboutTests: XCTestCase {
     }
 
     func testChangelogOrderAndContent() {
-        // The public release shows one human 1.0 entry. Build history lives in docs/CHANGELOG_HISTORY.md.
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0"])
-        XCTAssertEqual(Changelog.releases.first?.name, "Private by Default")
+        // Newest first. Build history lives in docs/CHANGELOG_HISTORY.md.
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.1", "1.0"])
+        XCTAssertEqual(Changelog.releases.first?.name, "Closer to Hand")
+        XCTAssertEqual(Changelog.releases.last?.name, "Private by Default")
         XCTAssertTrue(Changelog.beta.isEmpty)
         let text = Changelog.releases.flatMap { $0.highlights + [$0.improvements, $0.fixes] }.joined(separator: " ")
         XCTAssertFalse(text.contains("Build "), "No internal build numbers in user-facing notes")
         XCTAssertFalse(text.lowercased().contains("encrypted dns"), "DNS scope is explained in Settings, not claimed here")
         XCTAssertTrue(text.contains("not a VPN"))
+        let latest = (Changelog.releases[0].highlights + [Changelog.releases[0].improvements, Changelog.releases[0].fixes]).joined(separator: " ")
+        XCTAssertTrue(latest.contains("Settings"))
+        XCTAssertTrue(latest.contains("Winter Holidays"))
+        XCTAssertTrue(latest.contains("Santa hat"))
+        XCTAssertTrue(latest.contains("suggestions"))
+        XCTAssertTrue(latest.contains("header stays below the clock"))
+        XCTAssertFalse(latest.contains("\u{2014}"))
+        XCTAssertFalse(latest.contains("\u{2013}"))
     }
 
     func testChangelogHasNoEmDashes() {

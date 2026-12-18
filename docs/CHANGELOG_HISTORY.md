@@ -1,6 +1,6 @@
 # Zalla build history
 
-The in-app What's new shows only the public 1.0 entry. This is the full TestFlight history it replaced, kept for reference.
+The in-app What's new shows the public releases, newest first. This file keeps the older TestFlight history for reference.
 
 ## Build 52: New Settings and Setup
 - Settings has a new look that matches your theme, with a header card, four quick toggles, short summaries under each page, and a red Danger zone for Clear Browsing Data and Reset the App

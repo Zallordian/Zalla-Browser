@@ -1162,9 +1162,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         // Swiping down on the page drags the keyboard away, like Safari.
         webView.scrollView.keyboardDismissMode = .interactive
         setPullToRefresh(PullToRefresh.isEnabled)
-        // No page color yet, so the gutters use the system canvas (white in Light, black in Dark) instead of a
-        // fixed black layer. The web view stays opaque. Once the page reports a color, BrowserView paints that
-        // into the same places and the system scroll-edge bands stay hidden.
+        // No page color yet. Leave the gutters clear so a light page is not covered by the dark system
+        // canvas. Once a color arrives, BrowserView paints it and the system scroll-edge bands stay hidden.
         PageBackdrop.apply(sample: nil, to: webView)
         observations = [
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in self?.refresh() },
@@ -1907,8 +1906,27 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         }
     }
 
+    /// The injected color script misses some live sites. Read the page's own background directly so the
+    /// gap behind the clock matches the page instead of the dark system canvas.
+    func refreshPageCanvas() {
+        guard hasPage, let url, ["http", "https"].contains(url.scheme ?? "") else { return }
+        webView.evaluateJavaScript(PageColor.canvasProbe) { [weak self] result, _ in
+            guard let text = result as? String, let color = PageColor.opaque(text) else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                guard PageColor.differs(color, self.pageColor) else { return }
+                self.pageColorIsDark = PageColor.isDark(color, previous: self.pageColorIsDark)
+                self.pageColor = color
+            }
+        }
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         endPullRefresh()
+        refreshPageCanvas()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            self?.refreshPageCanvas()
+        }
         // The blank page a sleeping tab shows is not worth a preview, a history entry, or a session save.
         guard pendingRestore == nil else { return }
         refresh()

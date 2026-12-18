@@ -371,8 +371,6 @@ private struct TabContent: View {
                 .allowsHitTesting(false)
             }
 
-            statusBarStrip
-
             #if DEBUG
             if DebugLaunch.forcesPrivateLock, tab.isPrivate, !browser.privateLocked {
                 VStack {
@@ -487,8 +485,9 @@ private struct TabContent: View {
         }
         .background(pageGutter.ignoresSafeArea())
         // Light or dark status bar text to suit the page color. Only while Appearance is System; an explicit
-        // Light or Dark choice is never overridden.
+        // Light or Dark choice is never overridden for the chrome. The clock icons follow the page on their own.
         .preferredColorScheme(appliedStatusBarScheme)
+        .background(StatusBarStyleHost(style: statusBarIconStyle))
         .task(id: statusBarScheme) { await applyStatusBarScheme() }
         .onAppear { syncUnderPageColor() }
         .onChange(of: statusBarPlan.fill) { _, _ in syncUnderPageColor() }
@@ -633,19 +632,6 @@ private struct TabContent: View {
     /// Floating chrome over the page. Empty space between the bars passes touches through to the page.
     private var chromeLayer: some View {
         VStack(spacing: 0) {
-            if addressBarPlacement == .top {
-                if immersiveLayout, !tab.hasPage {
-                    // Light fade over the status bar only, above the floating capsule.
-                    Color.clear
-                        .frame(height: 0)
-                        .background { statusBarScrim }
-                }
-            } else {
-                // Keeps the status bar legible over full-screen pages when no bar sits at the top.
-                Color.clear
-                    .frame(height: 0)
-                    .background { statusBarBackdrop }
-            }
             // Everything stacked at the top: the app banner, then a top address bar. Its height is what content
             // insets measure.
             VStack(spacing: 0) {
@@ -692,14 +678,7 @@ private struct TabContent: View {
                     classicNavOnly
                 }
             }
-            // The gap under a floating bar uses the page color, not the system black or white.
-            .background {
-                if tab.hasPage {
-                    pageGutter.ignoresSafeArea(edges: .bottom)
-                }
-            }
-            // Immersive: a slim gap under the floating capsule. Solid: the bar is pulled a little into the
-            // home indicator area so the bezel under it is not so tall.
+            // The controls sit above the home indicator, clear of the rounded corners.
             // Build 37: while collapsed the pill also rises clear of the home indicator, in the same spring.
             .padding(.bottom, bottomBarPadding)
             // Solid bars own their whole band. Floating controls only catch touches on themselves,
@@ -857,16 +836,13 @@ private struct TabContent: View {
         switch toolbarStyle {
         case .classic:
             classicAddressBlock(includeNav: false)
-                .padding(.horizontal, immersiveLayout ? 12 : 18)
+                .padding(.horizontal, ImmersiveLayout.controlSideInset)
                 .padding(.top, immersiveLayout ? 0 : 8)
                 .padding(.bottom, immersiveLayout ? 6 : 8)
-                .background { chromeScrim(edge: .top) }
         case .compact:
             compactToolbar
-                .background { chromeScrim(edge: .top) }
         case .quickAction:
             quickActionToolbar
-                .background { chromeScrim(edge: .top) }
         }
     }
 
@@ -886,10 +862,8 @@ private struct TabContent: View {
             classicToolbar
         case .compact:
             compactToolbar
-                .background { chromeScrim(edge: .bottom) }
         case .quickAction:
             quickActionToolbar
-                .background { chromeScrim(edge: .bottom) }
         }
     }
 
@@ -897,109 +871,18 @@ private struct TabContent: View {
         VStack(spacing: 10) {
             classicAddressBlock(includeNav: true)
         }
-        .padding(.horizontal, immersiveLayout ? 12 : 18)
+        .padding(.horizontal, ImmersiveLayout.controlSideInset)
         .padding(.top, immersiveLayout ? 0 : 10)
         .padding(.bottom, immersiveLayout ? 0 : 6)
-        .background { chromeScrim(edge: .bottom) }
     }
 
     private var classicNavOnly: some View {
         VStack(spacing: 0) {
             classicNavRow
         }
-        .padding(.horizontal, immersiveLayout ? 12 : 18)
+        .padding(.horizontal, ImmersiveLayout.controlSideInset)
         .padding(.top, immersiveLayout ? 0 : 8)
         .padding(.bottom, immersiveLayout ? 0 : 6)
-        .background { chromeScrim(edge: .bottom) }
-    }
-
-    /// Live translucent band behind the chrome. It is one plain, unmasked material running full-bleed into
-    /// the safe area, so the page keeps scrolling visibly underneath and the blur keeps updating.
-    /// Earlier builds masked the material with a gradient and faded its opacity. Both force the system to
-    /// render the blur in a separate pass that no longer follows the page, which made the bar look like a
-    /// frozen picture. A light color wash (color only, no blur) keeps controls legible, and a hairline
-    /// marks the edge. `extent` lets the band start a little beyond the controls.
-    @ViewBuilder
-    private func chromeScrim(edge: VerticalEdge, extent: CGFloat = 0) -> some View {
-        if !immersiveLayout {
-            // Build 38: the band fades out with the collapse, so only the pill floats over the page.
-            solidChromeScrim(edge: edge, extent: extent)
-                .opacity(ScrollChrome.barBackgroundOpacity(collapsed: showsCollapsedToolbar))
-        }
-    }
-
-    /// Status bar backdrop when no bar sits at the top. Immersive: a very light fade so status bar text
-    /// stays readable over any page. Solid: the usual material band.
-    @ViewBuilder
-    private var statusBarBackdrop: some View {
-        if immersiveLayout {
-            // A page gets the painted strip instead (statusBarStrip). The new tab page keeps its wallpaper and
-            // only gets the light fade.
-            if !tab.hasPage {
-                statusBarScrim
-            }
-        } else {
-            // Build 38: while the bottom bar is collapsed the page runs clear under the status bar too, with only
-            // the light legibility fade. Expanded keeps the Build 36 band.
-            ZStack {
-                statusBarScrim
-                    .opacity(1 - ScrollChrome.barBackgroundOpacity(collapsed: showsCollapsedToolbar))
-                solidChromeScrim(edge: .top, extent: 0)
-                    .opacity(ScrollChrome.barBackgroundOpacity(collapsed: showsCollapsedToolbar))
-            }
-        }
-    }
-
-    /// The status bar area in the immersive layout, painted with the page's own color so the clock sits on what
-    /// looks like part of the page. Page content stops below it. The color change eases in.
-    @ViewBuilder
-    private var statusBarStrip: some View {
-        switch statusBarPlan.fill {
-        case .none:
-            EmptyView()
-        case .page(let color):
-            statusStrip(fill: Color(red: color.red, green: color.green, blue: color.blue))
-        case .fallback:
-            statusStrip(fill: Color(uiColor: .systemBackground))
-        case .clear(let color):
-            statusFade(color)
-        }
-    }
-
-    /// Build 35: the status bar stays transparent over the page. A light fade in the page's own color (nearly invisible
-    /// at the top of the page) keeps the clock legible over whatever scrolls underneath.
-    private func statusFade(_ sample: PageRGB?) -> some View {
-        let base: Color
-        if let sample {
-            base = Color(red: sample.red, green: sample.green, blue: sample.blue)
-        } else {
-            base = Color(uiColor: .systemBackground)
-        }
-        let fade = LinearGradient(
-            colors: [base.opacity(0.7), base.opacity(0)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        return VStack(spacing: 0) {
-            Color.clear
-                .frame(height: 0)
-                .background { fade.ignoresSafeArea(.container, edges: .top) }
-            Spacer(minLength: 0)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func statusStrip(fill: Color) -> some View {
-        VStack(spacing: 0) {
-            Color.clear
-                .frame(height: 0)
-                .background { fill.ignoresSafeArea(.container, edges: .top) }
-            Spacer(minLength: 0)
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: statusBarPlan.fill)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private var statusBarScheme: ColorScheme? {
@@ -1044,42 +927,13 @@ private struct TabContent: View {
         PageBackdrop.apply(sample: sample, to: tab.webView)
     }
 
-    /// Light gradient over the status bar area only. It follows light and dark so the clock and battery
-    /// keep their contrast, and it fades to nothing so the page still shows through.
-    private var statusBarScrim: some View {
-        let base: Color = colorScheme == .dark ? .black : .white
-        return LinearGradient(
-            colors: [base.opacity(colorScheme == .dark ? 0.45 : 0.50), base.opacity(0)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea(.container, edges: .top)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func solidChromeScrim(edge: VerticalEdge, extent: CGFloat = 0) -> some View {
-        let isDark = colorScheme == .dark
-        let towardEdge = edge == .bottom
-        let wash = LinearGradient(
-            colors: [
-                (isDark ? Color.black : Color.white).opacity(isDark ? 0.10 : 0.16),
-                (isDark ? Color.black : Color.white).opacity(isDark ? 0.24 : 0.34)
-            ],
-            startPoint: towardEdge ? .top : .bottom,
-            endPoint: towardEdge ? .bottom : .top
-        )
-        return ZStack(alignment: towardEdge ? .top : .bottom) {
-            Rectangle().fill(.thinMaterial)
-            wash
-            Rectangle()
-                .fill(Color.primary.opacity(0.10))
-                .frame(height: 0.5)
+    /// Clock and battery glyphs. `.dark` means a dark page, so the glyphs are light.
+    private var statusBarIconStyle: UIStatusBarStyle {
+        switch statusBarPlan.schemeOverride {
+        case .dark: return .lightContent
+        case .light: return .darkContent
+        case nil: return appearance == "Light" ? .darkContent : .lightContent
         }
-        .padding(towardEdge ? .top : .bottom, -extent)
-        .ignoresSafeArea(.container, edges: towardEdge ? .bottom : .top)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -1167,7 +1021,7 @@ private struct TabContent: View {
                 classicItem(kind)
                     .modifier(FloatingCircle(
                         size: barSize(48),
-                        active: immersiveLayout,
+                        active: true,
                         isDark: colorScheme == .dark
                     ))
             }
@@ -1369,7 +1223,7 @@ private struct TabContent: View {
                 // The matched geometry lets the search pill grow into the full-width editor.
                 compactPill
                     .matchedGeometryEffect(id: "quickActionAddress", in: addressNamespace)
-                    .padding(.horizontal, immersiveLayout ? 12 : 16)
+                    .padding(.horizontal, ImmersiveLayout.controlSideInset)
             } else {
                 HStack(spacing: 12) {
                     quickActionSearchPill
@@ -1385,7 +1239,7 @@ private struct TabContent: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, immersiveLayout ? 12 : 16)
+                .padding(.horizontal, ImmersiveLayout.controlSideInset)
             }
         }
         .padding(.top, immersiveLayout ? 0 : 6)
@@ -1858,7 +1712,7 @@ private struct TabContent: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .padding(.horizontal, immersiveLayout ? 12 : 16)
+            .padding(.horizontal, ImmersiveLayout.controlSideInset)
             .padding(.bottom, immersiveLayout ? 0 : 8)
         }
         .background(Color.clear)
@@ -2195,6 +2049,72 @@ private struct TabContent: View {
     private func control(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: icon).frame(minWidth: barSize(44), minHeight: barSize(44)) }
             .accessibilityLabel(label)
+    }
+}
+
+/// Sets only the clock and battery style. The toolbar keeps the appearance the person chose.
+/// Clock and battery glyphs, independent of the toolbar's appearance.
+/// SwiftUI's preferred color scheme would restyle the whole bar, so the root controller is asked directly.
+private enum StatusBarBridge {
+    static var style: UIStatusBarStyle = .default
+    private static var installed = false
+
+    static func apply(_ style: UIStatusBarStyle, from controller: UIViewController) {
+        self.style = style
+        var root: UIViewController = controller
+        while let parent = root.parent { root = parent }
+        // The style host is not in the hierarchy yet. Wait until it has a parent to restyle.
+        guard root !== controller else { return }
+        install(on: type(of: root))
+        root.setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private static func install(on rootClass: UIViewController.Type) {
+        guard !installed else { return }
+        let selector = #selector(getter: UIViewController.preferredStatusBarStyle)
+        guard let method = class_getInstanceMethod(rootClass, selector) else { return }
+        let superclass = class_getSuperclass(rootClass)
+        let inherited = superclass.flatMap { class_getInstanceMethod($0, selector) }
+        let implementation: @convention(block) (AnyObject) -> UIStatusBarStyle = { _ in
+            StatusBarBridge.style
+        }
+        let imp = imp_implementationWithBlock(implementation)
+        if method == inherited {
+            class_addMethod(rootClass, selector, imp, "q@:")
+        } else {
+            method_setImplementation(method, imp)
+        }
+        installed = true
+    }
+}
+
+private struct StatusBarStyleHost: UIViewControllerRepresentable {
+    var style: UIStatusBarStyle
+
+    func makeUIViewController(context: Context) -> StatusBarStyleController {
+        StatusBarStyleController()
+    }
+
+    func updateUIViewController(_ controller: StatusBarStyleController, context: Context) {
+        controller.style = style
+        StatusBarBridge.apply(style, from: controller)
+    }
+}
+
+private final class StatusBarStyleController: UIViewController {
+    var style: UIStatusBarStyle = .default
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { StatusBarBridge.style }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        StatusBarBridge.apply(style, from: self)
     }
 }
 
@@ -2542,16 +2462,7 @@ private struct BrowserMenuSheet: View {
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    sheet = .settings
-                } label: {
-                    settingsHeaderLabel
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Settings")
-                .accessibilityHint("Opens all settings")
-            }
+            settingsToolbarItem
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
         .sheet(isPresented: $showShare) {
@@ -2680,12 +2591,45 @@ private struct BrowserMenuSheet: View {
     }
 
     /// Sits in the menu header on every toolbar layout, so Settings is one tap with no scrolling.
+    /// iOS 26 otherwise clamps a leading toolbar item to a circle and the word beside the gear disappears.
     /// The word stays a comfortable size at the largest text setting so it does not crowd Menu or Done.
+    @ToolbarContentBuilder
+    private var settingsToolbarItem: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarLeading) {
+                settingsHeaderButton
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarLeading) {
+                settingsHeaderButton
+            }
+        }
+        #else
+        ToolbarItem(placement: .topBarLeading) {
+            settingsHeaderButton
+        }
+        #endif
+    }
+
+    private var settingsHeaderButton: some View {
+        Button {
+            sheet = .settings
+        } label: {
+            settingsHeaderLabel
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+        .accessibilityHint("Opens all settings")
+    }
+
     private var settingsHeaderLabel: some View {
         HStack(spacing: 6) {
             Image(systemName: "gearshape")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(theme.primary)
+                .accessibilityHidden(true)
             Text("Settings")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
@@ -2695,6 +2639,9 @@ private struct BrowserMenuSheet: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 12)
         .frame(minWidth: 44, minHeight: 44)
+        .frame(maxWidth: 180)
+        // Report the real width. Without this the bar keeps only the gear.
+        .fixedSize(horizontal: true, vertical: false)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), in: Capsule())
     }
 

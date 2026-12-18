@@ -196,9 +196,19 @@ final class SafariBarInsetTests: XCTestCase {
         XCTAssertEqual(SafariBarMetrics.height, 48)
         XCTAssertEqual(SafariBarMetrics.spacing, 8)
         XCTAssertEqual(SafariBarMetrics.navCapsuleWidth, 92)
-        XCTAssertEqual(SafariBarMetrics.bottomInset(collapsed: false, homeIndicatorInset: 34), 19)
-        XCTAssertEqual(SafariBarMetrics.bottomInset(collapsed: false, homeIndicatorInset: 0), 19)
-        XCTAssertEqual(SafariBarMetrics.bottomInset(collapsed: true, homeIndicatorInset: 34), 34 + ScrollChrome.pillLift)
+        XCTAssertEqual(
+            SafariBarMetrics.bottomInset(collapsed: false, homeIndicatorInset: 34),
+            ScrollChrome.bottomPadding(collapsed: false, immersive: true, homeIndicatorInset: 34)
+        )
+        XCTAssertEqual(
+            SafariBarMetrics.bottomInset(collapsed: false, homeIndicatorInset: 0),
+            ScrollChrome.bottomPadding(collapsed: false, immersive: true, homeIndicatorInset: 0)
+        )
+        XCTAssertEqual(
+            SafariBarMetrics.bottomInset(collapsed: true, homeIndicatorInset: 34),
+            ScrollChrome.bottomPadding(collapsed: true, immersive: true, homeIndicatorInset: 34)
+        )
+        XCTAssertGreaterThan(SafariBarMetrics.bottomInset(collapsed: false, homeIndicatorInset: 34), 34)
     }
 }
 

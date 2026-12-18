@@ -15,6 +15,8 @@ enum ImmersiveLayout {
     static let topGap: CGFloat = 4
     /// Side margin that insets the capsule from the screen edges.
     static let sideMargin: CGFloat = 8
+    /// Horizontal inset for every toolbar so the outer controls clear the screen edge and the corner curve.
+    static let controlSideInset: CGFloat = 20
     /// Corner radius for the capsule. A single row bar clamps this to a full capsule.
     static let cornerRadius: CGFloat = 30
     /// How far the solid (non immersive) bottom bar is pulled down into the home indicator area.
