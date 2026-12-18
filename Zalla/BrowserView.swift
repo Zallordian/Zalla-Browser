@@ -2194,9 +2194,8 @@ private struct CollapsingAddressBar: ViewModifier {
     let reduceMotion: Bool
 
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(collapsed && !reduceMotion ? 0.94 : 1, anchor: .bottom)
-            .frame(maxWidth: collapsed ? ScrollChrome.collapsedPillWidth : .infinity)
+        // The pill keeps its width. Shrinking it while the side buttons stay makes the address wrap.
+        content.scaleEffect((collapsed && reduceMotion) ? 1 : 1)
     }
 }
 

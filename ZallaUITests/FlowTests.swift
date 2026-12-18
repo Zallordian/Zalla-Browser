@@ -1053,7 +1053,7 @@ final class FlowTests: ZallaUITestCase {
             session.pause(3.0)
             session.shot("engines", "dark-\(name)-top")
             session.swipePage(up: true, times: 2)
-            session.pause(0.6)
+            session.pause(1.2)
             session.shot("engines", "dark-\(name)-bottom")
         }
         let layouts: [(String, [String])] = [

@@ -1805,6 +1805,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             if let info = PageInfo.from(message.body) {
                 pageInfoHost = AppBanner.hostKey(webView.url?.host)
                 if pageInfo != info { pageInfo = info }
+                // A scroll can move a photo away and leave a light page. Read the pixels again.
+                scheduleVisibleEdge()
                 // Pixels already read from the screen win. A black stylesheet color must not cover a photo.
                 guard pageColorSource != .pixels else { return }
                 if let edge = PageColor.opaque(info.edgeBackground) {
@@ -1928,6 +1930,16 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
                 self.applyPageColor(color)
             }
         }
+    }
+
+    private var visibleEdgeWork: DispatchWorkItem?
+
+    /// Waits for a scroll to settle, then reads the pixels under the clock again.
+    private func scheduleVisibleEdge() {
+        visibleEdgeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refreshVisibleEdge() }
+        visibleEdgeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
     }
 
     /// Reads the pixels just under the status bar and paints the gap that color. A background photo has no CSS

@@ -479,6 +479,7 @@ enum PageColor {
       window.addEventListener('load', function() { soon(50); setTimeout(send, 900); });
       window.addEventListener('pageshow', function() { soon(50); });
       window.addEventListener('scroll', onScroll, { passive: true });
+      document.addEventListener('scroll', onScroll, true);
       window.addEventListener('resize', function() { soon(100); });
       window.addEventListener('orientationchange', function() { soon(200); });
       document.addEventListener('transitionend', function() { soon(80); }, true);
