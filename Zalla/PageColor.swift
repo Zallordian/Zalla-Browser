@@ -282,6 +282,44 @@ enum PageColor {
 
     static let messageName = "zallaPageInfo"
 
+    /// Reads the color the page actually paints, for pages whose injected script never reports one.
+    /// The body and html backgrounds come first. A point near the top is only a backup, so a dark bar
+    /// drawn over a light page does not win. Returns a CSS color or an empty string.
+    static let canvasProbe = """
+    (function() {
+      function opaque(c) {
+        if (!c) return '';
+        var m = String(c).match(/[0-9.]+/g);
+        if (!m || m.length < 3) return '';
+        var a = 1;
+        if (m.length > 3) {
+          a = parseFloat(m[3]);
+          if (a > 1) a = a / 100;
+        }
+        if (!(a >= 0.9)) return '';
+        return 'rgb(' + Math.round(m[0]) + ',' + Math.round(m[1]) + ',' + Math.round(m[2]) + ')';
+      }
+      function painted(el) {
+        if (!el) return '';
+        try { return opaque(getComputedStyle(el).backgroundColor); } catch (e) { return ''; }
+      }
+      var body = painted(document.body);
+      if (body) return body;
+      var html = painted(document.documentElement);
+      if (html) return html;
+      try {
+        var w = window.innerWidth || 1;
+        var node = document.elementFromPoint(Math.round(w * 0.5), 8);
+        while (node) {
+          var c = painted(node);
+          if (c) return c;
+          node = node.parentElement;
+        }
+      } catch (e) {}
+      return '';
+    })()
+    """
+
     /// Reads what is painted at the top edge of the viewport (the elements at a few points just below y = 0, walking
     /// up to the first background that paints), the theme-color meta tag (honoring its media query), the body and html
     /// backgrounds, and the apple-itunes-app meta tag, then posts them to Zalla. It re-reads after load, on scroll

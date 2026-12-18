@@ -134,16 +134,13 @@ final class PageInsetsTests: XCTestCase {
         XCTAssertEqual(Double(blue), page.blue, accuracy: 0.02)
     }
 
-    /// With no page color yet, the filler follows the system (white in Light) instead of a hardcoded black.
+    /// With no page color yet, the gutter stays clear. A dark system fill there is the band behind the clock.
     @MainActor
-    func testBackdropWithoutAPageColorFollowsTheSystemCanvas() {
+    func testBackdropWithoutAPageColorStaysClear() {
         let tab = BrowserTab(isPrivate: true)
         PageBackdrop.apply(sample: nil, to: tab.webView)
-        let light = tab.webView.underPageBackgroundColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
-        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-        XCTAssertTrue(light.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-        XCTAssertGreaterThan(red, 0.9)
-        XCTAssertGreaterThan(green, 0.9)
-        XCTAssertGreaterThan(blue, 0.9)
+        XCTAssertFalse(tab.webView.isOpaque)
+        XCTAssertEqual(tab.webView.backgroundColor?.cgColor.alpha ?? 1, 0, accuracy: 0.01)
+        XCTAssertEqual(tab.webView.underPageBackgroundColor.cgColor.alpha, 0, accuracy: 0.01)
     }
 }

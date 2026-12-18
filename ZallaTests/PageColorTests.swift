@@ -123,6 +123,9 @@ final class PageColorTests: XCTestCase {
 
     func testScriptAsksOnlyForColorsAndTheBannerTag() {
         XCTAssertTrue(PageColor.script.contains("zallaPageInfo"))
+        XCTAssertTrue(PageColor.canvasProbe.contains("backgroundColor"))
+        XCTAssertTrue(PageColor.canvasProbe.contains("elementFromPoint"))
+        XCTAssertFalse(PageColor.canvasProbe.contains("fetch("))
         XCTAssertTrue(PageColor.script.contains("theme-color"))
         XCTAssertTrue(PageColor.script.contains("apple-itunes-app"))
         XCTAssertFalse(PageColor.script.contains("fetch("))
