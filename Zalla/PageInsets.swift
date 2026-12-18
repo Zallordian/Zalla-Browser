@@ -81,8 +81,10 @@ enum PageInsets {
         }
         if ObscuredInsets.isSupported {
             var obscured = target
+            // A floating bar sits on the page. A bottom inset here is a solid band of the
+            // under-page color behind the home indicator, so the page paints to the bottom edge.
             if floatingBottom {
-                obscured.bottom = max(webView.safeAreaInsets.bottom, 0)
+                obscured.bottom = 0
             }
             ObscuredInsets.apply(obscured, to: webView)
         }

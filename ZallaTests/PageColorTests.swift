@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Zalla
 
@@ -246,5 +247,18 @@ final class PageColorTests: XCTestCase {
         XCTAssertTrue(PageColor.script.contains("prefers-color-scheme"))
         XCTAssertTrue(PageColor.script.contains("readyState"))
         XCTAssertFalse(PageColor.script.contains("\u{2013}"))
+    }
+
+    func testAverageColorReadsThePixelsOnScreen() {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 4))
+        let image = renderer.image { context in
+            UIColor(red: 34.0 / 255, green: 47.0 / 255, blue: 75.0 / 255, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 20, height: 4))
+        }
+        let color = PageColor.averageColor(of: image)
+        XCTAssertNotNil(color)
+        XCTAssertEqual(color?.red ?? 0, 34.0 / 255, accuracy: 0.02)
+        XCTAssertEqual(color?.green ?? 0, 47.0 / 255, accuracy: 0.02)
+        XCTAssertEqual(color?.blue ?? 0, 75.0 / 255, accuracy: 0.02)
     }
 }

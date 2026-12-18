@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// A color read from a web page, as plain numbers from 0 to 1.
 struct PageRGB: Equatable {
@@ -62,6 +63,51 @@ enum PageColor {
     static let defaultEnabled = true
     /// Used when the page was read but paints no background of its own: browsers show white.
     static let canvas = PageRGB.white
+
+    /// Average of the opaque pixels in a snapshot of the page, skipping the side edges.
+    /// This is the color actually on screen, including a photo a stylesheet calls transparent.
+    static func averageColor(of image: UIImage) -> PageRGB? {
+        guard let cgImage = image.cgImage else { return nil }
+        let width = cgImage.width
+        let height = cgImage.height
+        guard width > 0, height > 0 else { return nil }
+        let bytesPerRow = width * 4
+        var data = [UInt8](repeating: 0, count: height * bytesPerRow)
+        let drew = data.withUnsafeMutableBytes { raw -> Bool in
+            guard let base = raw.baseAddress,
+                  let context = CGContext(
+                    data: base,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: bytesPerRow,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  ) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drew else { return nil }
+        let startX = width / 5
+        let endX = max(startX + 1, width - startX)
+        var red = 0
+        var green = 0
+        var blue = 0
+        var count = 0
+        for y in 0..<height {
+            for x in startX..<endX {
+                let index = y * bytesPerRow + x * 4
+                guard data[index + 3] >= 230 else { continue }
+                red += Int(data[index])
+                green += Int(data[index + 1])
+                blue += Int(data[index + 2])
+                count += 1
+            }
+        }
+        guard count > 0 else { return nil }
+        let scale = 255.0 * Double(count)
+        return PageRGB(red: Double(red) / scale, green: Double(green) / scale, blue: Double(blue) / scale)
+    }
 
     static func isEnabled(_ stored: Bool?) -> Bool {
         stored ?? defaultEnabled

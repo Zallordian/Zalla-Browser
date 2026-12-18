@@ -336,7 +336,8 @@ private struct TabContent: View {
                     floatingBottom: bottomBarFloats,
                     canCollapse: canCollapseToolbar,
                     isCollapsed: toolbarCollapsed,
-                    onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) }
+                    onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) },
+                    onScrollSettle: { tab.refreshVisibleEdge() }
                 )
                 // Container only: the keyboard still resizes the page like before. While the status bar strip is
                 // painted the page frame starts below the clock (top safe area respected), so a site's fixed
@@ -1573,10 +1574,10 @@ private struct TabContent: View {
     /// The pill's content is `SafariPillView`; only the editing field stays here because it owns the focus state.
     private var safariPill: some View {
         SafariPillView(
-            title: showsCollapsedToolbar ? AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage) : compactTitle,
+            title: compactTitle,
             hasPage: tab.hasPage,
             isLoading: tab.isLoading,
-            collapsed: showsCollapsedToolbar,
+            collapsed: false,
             editing: isEditingCompactAddress,
             showsTabsInPill: !toolbarLayout.compact.contains(.tabs),
             reduceMotion: reduceMotion,
@@ -2317,6 +2318,7 @@ private struct WebSurface: UIViewRepresentable {
     var canCollapse = false
     var isCollapsed = false
     var onCollapseChange: (Bool) -> Void = { _ in }
+    var onScrollSettle: () -> Void = {}
 
     func makeCoordinator() -> ScrollCollapseCoordinator {
         ScrollCollapseCoordinator()
@@ -2339,6 +2341,7 @@ private struct WebSurface: UIViewRepresentable {
     private func sync(_ coordinator: ScrollCollapseCoordinator) {
         coordinator.canCollapse = canCollapse
         coordinator.onCollapseChange = onCollapseChange
+        coordinator.onSettled = onScrollSettle
         coordinator.follow(isCollapsed)
     }
 
@@ -2382,13 +2385,22 @@ enum ObscuredInsets {
 final class ScrollCollapseCoordinator {
     var canCollapse = false
     var onCollapseChange: (Bool) -> Void = { _ in }
+    var onSettled: () -> Void = {}
     private var tracker = ScrollChrome.Tracker()
     private var observation: NSKeyValueObservation?
+    private var settleItem: DispatchWorkItem?
 
     func observe(_ scrollView: UIScrollView) {
         observation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
             self?.scrolled(scrollView)
         }
+    }
+
+    private func scheduleSettle() {
+        settleItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.onSettled() }
+        settleItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
     /// Takes on the state SwiftUI shows, for example after a tap on the pill or a new page.
@@ -2399,6 +2411,7 @@ final class ScrollCollapseCoordinator {
     }
 
     private func scrolled(_ scrollView: UIScrollView) {
+        scheduleSettle()
         let inset = scrollView.adjustedContentInset
         let offset = scrollView.contentOffset.y + inset.top
         let visibleHeight = scrollView.bounds.height - inset.top - inset.bottom
