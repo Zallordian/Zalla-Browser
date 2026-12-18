@@ -965,10 +965,12 @@ final class FlowTests: ZallaUITestCase {
             return
         }
         session.pause(0.8)
-        let buy = session.app.buttons["unlock.buy"]
-        let restore = session.app.buttons["unlock.restore"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 6), "The buy button should be on the Unlock sheet")
-        XCTAssertTrue(restore.waitForExistence(timeout: 3), "Restore Purchases should be on the Unlock sheet")
+        let buy = session.app.buttons["Unlock for $1.99"]
+        let restore = session.app.buttons["Restore Purchases"]
+        guard buy.waitForExistence(timeout: 6), restore.waitForExistence(timeout: 3) else {
+            XCTFail("The buy and restore buttons should be on the Unlock sheet")
+            return
+        }
         session.shot("unlock11", "unlock-sheet")
         let window = session.app.windows.firstMatch.frame.height
         let screen = window > 200 ? window : session.app.frame.height

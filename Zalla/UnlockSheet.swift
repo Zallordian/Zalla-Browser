@@ -49,7 +49,6 @@ struct ZallaUnlockSheet: View {
             }
             .task { await unlock.loadProduct() }
             .task { await cycle() }
-            .accessibilityIdentifier("unlock.sheet")
         }
     }
 
