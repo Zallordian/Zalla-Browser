@@ -1764,7 +1764,9 @@ private struct TabContent: View {
     }
 
     private var compactPill: some View {
-        HStack(spacing: showsCollapsedToolbar ? 0 : 10) {
+        // Keep the resting pill. The collapsed layout wrapped the address once the side buttons stayed.
+        let collapsedPill = false
+        HStack(spacing: collapsedPill ? 0 : 10) {
             if isEditingCompactAddress {
                 Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
                     .foregroundStyle(.secondary)
@@ -1795,32 +1797,32 @@ private struct TabContent: View {
                 // Tabs sits beside the pill when it is one of the bar buttons, so the pill does not repeat it.
                 if !toolbarLayout.compact.contains(.tabs) {
                     tabsButtonCompact
-                        .modifier(CollapsingControls(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion, zeroWidth: true))
+                        .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: true))
                 }
                 // Grows only while collapsed, so the domain sits in the middle of the small pill.
                 Spacer(minLength: 0)
-                    .frame(maxWidth: showsCollapsedToolbar ? .infinity : 0)
+                    .frame(maxWidth: collapsedPill ? .infinity : 0)
                 VStack(alignment: .leading, spacing: 1) {
                     // One Text for both states; the words cross-fade from the page title to the domain.
-                    Text(showsCollapsedToolbar ? AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage) : compactTitle)
+                    Text(collapsedPill ? AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage) : compactTitle)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
                     if tab.hasPage {
                         compactSubtitle
-                            .modifier(CollapsingControls(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion, zeroWidth: false))
+                            .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
                     }
                 }
                 Spacer(minLength: 0)
                 if tab.hasPage {
                     compactReloadButton
-                        .modifier(CollapsingControls(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion, zeroWidth: true))
+                        .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: true))
                 }
             }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: showsCollapsedToolbar ? barSize(38) : barSize(48))
+        .frame(minHeight: collapsedPill ? barSize(38) : barSize(48))
         .background(.ultraThinMaterial, in: Capsule(style: .continuous))
         .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)

@@ -449,7 +449,7 @@ enum PageColor {
         if (!a || !b) return a === b;
         return Math.abs(a[0] - b[0]) < 6 && Math.abs(a[1] - b[1]) < 6 && Math.abs(a[2] - b[2]) < 6;
       }
-      function send() {
+      function send(force) {
         var e = edge();
         var ec = channels(e);
         var payload = {
@@ -457,7 +457,7 @@ enum PageColor {
           banner: banner(), title: document.title || '', ready: document.readyState === 'complete'
         };
         var rest = JSON.stringify([payload.theme, payload.body, payload.html, payload.banner, payload.title, payload.ready]);
-        if (rest === last && same(ec, lastEdge)) return;
+        if (!force && rest === last && same(ec, lastEdge)) return;
         last = rest;
         lastEdge = ec;
         try { window.webkit.messageHandlers.zallaPageInfo.postMessage(payload); } catch (x) {}
@@ -472,7 +472,7 @@ enum PageColor {
           frame = requestAnimationFrame(function() { frame = 0; lastRun = Date.now(); send(); });
         }
         if (trailing) clearTimeout(trailing);
-        trailing = setTimeout(function() { trailing = null; lastRun = Date.now(); send(); }, 120);
+        trailing = setTimeout(function() { trailing = null; lastRun = Date.now(); send(true); }, 120);
       }
       send();
       document.addEventListener('DOMContentLoaded', function() { soon(30); });
@@ -491,7 +491,7 @@ enum PageColor {
       } catch (e) {}
       try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() { soon(100); }); } catch (e) {}
       // Single page apps move headers around without any event we can rely on, so check now and then while visible.
-      setInterval(function() { if (document.visibilityState === 'visible') send(); }, 1000);
+      setInterval(function() { if (document.visibilityState === 'visible') send(true); }, 1000);
     })();
     """#
 }
