@@ -999,7 +999,7 @@ final class FlowTests: ZallaUITestCase {
         session.dismissSheet()
 
         session.launch(appearance: "dark", unlock: true)
-        if session.openSettings(), openSettingsPage("Appearance"), session.tapContains("Theme and", timeout: 5) {
+        if session.openSettings(), openSettingsPage("Appearance"), tapVisible(containing: "Theme and Accent") {
             session.pause(0.5)
             for name in ["Sahara", "Lantern", "Monsoon"] {
                 if tapTheme(name) {
@@ -1030,6 +1030,32 @@ final class FlowTests: ZallaUITestCase {
         session.shot("unlock11", "site-privacy")
         let blocking = session.app.switches["Blocking on this site"]
         XCTAssertTrue(blocking.waitForExistence(timeout: 4) || session.app.staticTexts["Blocking on this site"].exists)
+    }
+
+    /// Taps a control whose label contains `text` and whose frame is on screen.
+    /// Checking `isHittable` on an off-screen settings row fails the test outright.
+    private func tapVisible(containing text: String) -> Bool {
+        let predicate = NSPredicate(format: "label CONTAINS %@", text)
+        let window = session.app.windows.firstMatch.frame
+        for _ in 0..<6 {
+            for query in [session.app.buttons, session.app.cells, session.app.staticTexts] {
+                let matches = query.matching(predicate)
+                let count = min(matches.count, 6)
+                for index in 0..<count {
+                    let match = matches.element(boundBy: index)
+                    guard match.exists else { continue }
+                    let frame = match.frame
+                    guard frame.width > 8, frame.height > 8,
+                          frame.minY > window.minY + 8, frame.maxY < window.maxY - 8 else { continue }
+                    match.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return true
+                }
+            }
+            session.app.swipeUp()
+            session.pause(0.3)
+        }
+        session.notes.line("miss visible \(text)")
+        return false
     }
 
     /// Settings rows near the bottom are off screen until the list moves.
