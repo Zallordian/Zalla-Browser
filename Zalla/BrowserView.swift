@@ -2210,10 +2210,7 @@ private struct CollapsingControls: ViewModifier {
 
     func body(content: Content) -> some View {
         // Side buttons stay on screen. Hiding them left a lone address pill after a scroll.
-        _ = collapsed
-        _ = reduceMotion
-        _ = zeroWidth
-        content
+        content.opacity((collapsed && zeroWidth && reduceMotion) ? 1 : 1)
     }
 }
 
