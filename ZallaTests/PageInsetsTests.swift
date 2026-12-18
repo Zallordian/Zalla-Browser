@@ -133,13 +133,13 @@ final class PageInsetsTests: XCTestCase {
         XCTAssertEqual(Double(blue), page.blue, accuracy: 0.02)
     }
 
-    /// With no page color yet, the gutter stays clear. A dark system fill there is the band behind the clock.
+    /// With no page color yet, the gutter is the white canvas. A dark system fill there is the band behind the clock.
     @MainActor
-    func testBackdropWithoutAPageColorStaysClear() {
+    func testBackdropWithoutAPageColorUsesTheWhiteCanvas() {
         let tab = BrowserTab(isPrivate: true)
         PageBackdrop.apply(sample: nil, to: tab.webView)
-        XCTAssertFalse(tab.webView.isOpaque)
-        XCTAssertEqual(tab.webView.backgroundColor?.cgColor.alpha ?? 1, 0, accuracy: 0.01)
-        XCTAssertEqual(tab.webView.underPageBackgroundColor.cgColor.alpha, 0, accuracy: 0.01)
+        XCTAssertTrue(tab.webView.isOpaque)
+        assertMatches(PageColor.canvas, tab.webView.backgroundColor)
+        assertMatches(PageColor.canvas, tab.webView.underPageBackgroundColor)
     }
 }

@@ -199,9 +199,12 @@ final class PageColorTests: XCTestCase {
         XCTAssertNil(PageColor.next(current: nil, info: info(ready: false)))
         // A loaded page that paints nothing really shows the white canvas.
         XCTAssertEqual(PageColor.next(current: current, info: info(ready: true)), PageColor.canvas)
+        // theme-color is not the page, so it does not replace the color we already have.
+        XCTAssertTrue(PageColor.isWeak(info(theme: "#000000", ready: false)))
+        XCTAssertEqual(PageColor.next(current: current, info: info(theme: "#000000", ready: false)), current)
         // A real sample is taken even before the load finishes.
-        XCTAssertFalse(PageColor.isWeak(info(theme: "#000000", ready: false)))
-        XCTAssertEqual(PageColor.next(current: current, info: info(theme: "#000000", ready: false)), PageRGB.black)
+        XCTAssertFalse(PageColor.isWeak(info(body: "#000000", ready: false)))
+        XCTAssertEqual(PageColor.next(current: current, info: info(body: "#000000", ready: false)), PageRGB.black)
     }
 
     func testDiffersIgnoresTinyShifts() {

@@ -210,9 +210,10 @@ enum PageColor {
         opaque(info.edgeBackground) ?? opaque(info.bodyBackground) ?? opaque(info.htmlBackground) ?? canvas
     }
 
-    /// True when the page gave nothing usable: no top edge color, no theme-color, no body or html background.
+    /// True when the page gave nothing usable: no top edge color and no body or html background.
+    /// theme-color is not the page, so it does not count.
     static func isWeak(_ info: PageInfo) -> Bool {
-        opaque(info.edgeBackground) == nil && opaque(info.themeColor) == nil
+        opaque(info.edgeBackground) == nil
             && opaque(info.bodyBackground) == nil && opaque(info.htmlBackground) == nil
     }
 
