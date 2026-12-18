@@ -1050,7 +1050,7 @@ final class FlowTests: ZallaUITestCase {
             session.notes.line("engine \(name)")
             session.launch(appearance: "dark", url: url)
             _ = session.waitForWeb(timeout: 16)
-            session.pause(2.2)
+            session.pause(3.0)
             session.shot("engines", "dark-\(name)-top")
             session.swipePage(up: true, times: 2)
             session.pause(0.6)

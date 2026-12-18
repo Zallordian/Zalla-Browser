@@ -1805,13 +1805,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             if let info = PageInfo.from(message.body) {
                 pageInfoHost = AppBanner.hostKey(webView.url?.host)
                 if pageInfo != info { pageInfo = info }
-                // A real color at the top of the page wins. A photo reports no color, and the body's black
-                // must not paint a band over it once the pixels have been read.
+                // Pixels already read from the screen win. A black stylesheet color must not cover a photo.
+                guard pageColorSource != .pixels else { return }
                 if let edge = PageColor.opaque(info.edgeBackground) {
                     pageColorSource = .edge
                     applyPageColor(edge)
-                } else if pageColorSource != .pixels && pageColorSource != .edge,
-                          let updated = PageColor.next(current: pageColor, info: info) {
+                } else if let updated = PageColor.next(current: pageColor, info: info) {
                     pageColorSource = .body
                     applyPageColor(updated)
                 }
@@ -1934,15 +1933,15 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// Reads the pixels just under the status bar and paints the gap that color. A background photo has no CSS
     /// color, so the stylesheet's black body would otherwise show as a band above the picture.
     func refreshVisibleEdge() {
-        guard hasPage, webView.bounds.width > 2, pageColorSource != .edge else { return }
+        guard hasPage, webView.bounds.width > 2 else { return }
         let token = webView.url
         let config = WKSnapshotConfiguration()
-        config.rect = CGRect(x: 0, y: 0, width: webView.bounds.width, height: 6)
-        config.afterScreenUpdates = false
+        config.rect = CGRect(x: 0, y: 0, width: webView.bounds.width, height: 8)
+        config.afterScreenUpdates = true
         webView.takeSnapshot(with: config) { [weak self] image, _ in
             guard let image, let color = PageColor.averageColor(of: image) else { return }
             Task { @MainActor in
-                guard let self, self.webView.url == token, self.pageColorSource != .edge else { return }
+                guard let self, self.webView.url == token else { return }
                 self.pageColorSource = .pixels
                 self.applyPageColor(color)
             }
@@ -1958,12 +1957,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         endPullRefresh()
         refreshPageCanvas()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
-            self?.refreshVisibleEdge()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            self?.refreshPageCanvas()
-            self?.refreshVisibleEdge()
+        for delay in [0.4, 1.1, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.refreshVisibleEdge()
+            }
         }
         // The blank page a sleeping tab shows is not worth a preview, a history entry, or a session save.
         guard pendingRestore == nil else { return }
