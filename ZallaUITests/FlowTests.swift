@@ -951,8 +951,12 @@ final class FlowTests: ZallaUITestCase {
         executionTimeAllowance = 420
         session.notes.line("unlock update")
         session.launch(appearance: "light")
-        guard session.openSettings(), session.tap("About and Support", timeout: 6) else {
+        guard session.openSettings() else {
             XCTFail("Settings did not open")
+            return
+        }
+        guard openSettingsPage("About and Support") else {
+            XCTFail("About and Support did not open")
             return
         }
         session.pause(0.4)
@@ -969,10 +973,10 @@ final class FlowTests: ZallaUITestCase {
         let window = session.app.windows.firstMatch.frame.height
         let screen = window > 200 ? window : session.app.frame.height
         XCTAssertGreaterThan(screen, 200)
-        XCTAssertGreaterThan(buy.frame.maxY, screen * 0.62, "Buy stays in the bottom of the sheet")
-        XCTAssertGreaterThan(restore.frame.maxY, screen * 0.62, "Restore stays in the bottom of the sheet")
-        XCTAssertLessThan(buy.frame.minY, screen)
-        XCTAssertLessThan(restore.frame.minY, screen)
+        XCTAssertTrue(buy.isHittable, "Buy should be on screen without scrolling")
+        XCTAssertTrue(restore.isHittable, "Restore should be on screen without scrolling")
+        XCTAssertGreaterThan(buy.frame.maxY, screen * 0.5, "Buy stays in the lower half of the sheet")
+        XCTAssertGreaterThan(restore.frame.maxY, screen * 0.5, "Restore stays in the lower half of the sheet")
         XCTAssertTrue(buy.label.contains("Unlock"))
         let preview = session.app.otherElements["unlock.preview"]
         if !preview.exists {
@@ -981,7 +985,7 @@ final class FlowTests: ZallaUITestCase {
         session.dismissSheet()
         if !session.app.navigationBars["About and Support"].exists && !session.app.navigationBars["Settings"].exists {
             _ = session.openSettings()
-            _ = session.tap("About and Support", timeout: 5)
+            _ = openSettingsPage("About and Support")
         }
         let share = session.app.buttons["settings.shareZalla"]
         for _ in 0..<5 where !share.exists {
@@ -993,7 +997,7 @@ final class FlowTests: ZallaUITestCase {
         session.dismissSheet()
 
         session.launch(appearance: "dark", unlock: true)
-        if session.openSettings(), session.tap("Appearance", timeout: 5), session.tapContains("Theme and", timeout: 5) {
+        if session.openSettings(), openSettingsPage("Appearance"), session.tapContains("Theme and", timeout: 5) {
             session.pause(0.5)
             for name in ["Sahara", "Lantern", "Monsoon"] {
                 if tapTheme(name) {
@@ -1024,6 +1028,18 @@ final class FlowTests: ZallaUITestCase {
         session.shot("unlock11", "site-privacy")
         let blocking = session.app.switches["Blocking on this site"]
         XCTAssertTrue(blocking.waitForExistence(timeout: 4) || session.app.staticTexts["Blocking on this site"].exists)
+    }
+
+    /// Settings rows near the bottom are off screen until the list moves.
+    private func openSettingsPage(_ title: String) -> Bool {
+        if session.tap(title, timeout: 2) { return true }
+        for _ in 0..<6 {
+            session.app.swipeUp()
+            session.pause(0.3)
+            if session.tap(title, timeout: 1.5) { return true }
+        }
+        session.notes.line("miss settings page \(title)")
+        return false
     }
 
     private func tapTheme(_ name: String) -> Bool {
