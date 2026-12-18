@@ -1032,24 +1032,53 @@ final class FlowTests: ZallaUITestCase {
         XCTAssertTrue(blocking.waitForExistence(timeout: 4) || session.app.staticTexts["Blocking on this site"].exists)
     }
 
-    /// Dark mode shots of four search homepages. The chrome is the same for every engine; only the page changes.
+    /// Dark mode, top and scrolled, for every search engine, then every toolbar layout.
     func test16_searchEngineChrome() {
-        executionTimeAllowance = 500
+        executionTimeAllowance = 900
         let sites = [
             ("google", "https://www.google.com"),
             ("duckduckgo", "https://duckduckgo.com"),
             ("brave", "https://search.brave.com/search?q=zalla"),
-            ("bing", "https://www.bing.com")
+            ("bing", "https://www.bing.com"),
+            ("bing-results", "https://www.bing.com/search?q=zalla"),
+            ("startpage", "https://www.startpage.com/search?q=zalla"),
+            ("ecosia", "https://www.ecosia.org/search?q=zalla"),
+            ("kagi", "https://kagi.com/search?q=zalla"),
+            ("custom", "https://en.wikipedia.org/w/index.php?search=zalla")
         ]
         for (name, url) in sites {
             session.notes.line("engine \(name)")
             session.launch(appearance: "dark", url: url)
             _ = session.waitForWeb(timeout: 16)
-            session.pause(2.5)
+            session.pause(2.2)
             session.shot("engines", "dark-\(name)-top")
             session.swipePage(up: true, times: 2)
             session.pause(0.6)
             session.shot("engines", "dark-\(name)-bottom")
+        }
+        let layouts: [(String, [String])] = [
+            ("Safari Style", ["Bottom"]),
+            ("Classic", ["Bottom", "Top"]),
+            ("Compact", ["Bottom", "Top"]),
+            ("Quick Action", ["Bottom", "Top"])
+        ]
+        let page = Shots.fixtureBase + "/fixed-dark.html"
+        for (layout, places) in layouts {
+            for place in places {
+                session.launch(appearance: "dark", url: page)
+                _ = session.waitForWeb(timeout: 8)
+                guard chooseLayout(layout, place: place) else {
+                    session.notes.line("miss engine layout \(layout) \(place)")
+                    continue
+                }
+                leaveToBrowser()
+                session.pause(0.6)
+                let file = layout.lowercased().replacingOccurrences(of: " ", with: "-")
+                session.shot("engines", "layout-\(file)-\(place.lowercased())-top")
+                session.swipePage(up: true, times: 1)
+                session.pause(0.4)
+                session.shot("engines", "layout-\(file)-\(place.lowercased())-bottom")
+            }
         }
     }
 

@@ -149,23 +149,19 @@ enum PageColor {
         return PageRGB(red: color.red, green: color.green, blue: color.blue)
     }
 
-    /// Color for the regions the page itself does not paint: rubber banding, and the gutters under the status bar
-    /// and the bottom bar. The sampled page color wins, then an opaque theme color. Nil means the system canvas,
-    /// which follows Light and Dark, so the filler is never a fixed black.
+    /// Color for the regions the page itself does not paint. Only the sampled page canvas. theme-color is ignored
+    /// so a dark hint cannot lay a gray band over a light page. Nil means no sample yet.
     static func backdrop(sample: PageRGB?, theme: PageRGB?) -> PageRGB? {
-        if let sample {
-            return PageRGB(red: sample.red, green: sample.green, blue: sample.blue)
-        }
-        guard let theme, theme.alpha >= 0.9 else { return nil }
-        return PageRGB(red: theme.red, green: theme.green, blue: theme.blue)
+        _ = theme
+        guard let sample else { return nil }
+        return PageRGB(red: sample.red, green: sample.green, blue: sample.blue)
     }
 
-    /// The color behind the clock and the bottom bar. The pixels at the top of the page win. Otherwise the
-    /// body or html background, which is the canvas the page actually paints. theme-color is only a hint for
-    /// the browser chrome, and a dark hint must not cover a light page.
+    /// The color behind the clock and below the floating toolbar. The pixels at the top of the page win,
+    /// then the body or html background. theme-color is only a hint for browser chrome, so it never paints
+    /// these gutters. A page that reports nothing uses the white canvas, not a dark system band.
     static func sample(from info: PageInfo) -> PageRGB {
-        opaque(info.edgeBackground) ?? opaque(info.bodyBackground) ?? opaque(info.htmlBackground)
-            ?? opaque(info.themeColor) ?? canvas
+        opaque(info.edgeBackground) ?? opaque(info.bodyBackground) ?? opaque(info.htmlBackground) ?? canvas
     }
 
     /// True when the page gave nothing usable: no top edge color, no theme-color, no body or html background.
@@ -221,8 +217,7 @@ enum PageColor {
             case page(PageRGB)
             /// Paint the Zalla background (page color unknown, the setting is off, or it would not be legible).
             case fallback
-            /// Build 35: nothing painted, the page runs under the status bar like Safari. Only a light fade in this
-            /// color (the page's own color, or the Zalla background when nil) softens what scrolls under the clock.
+            /// No extra slab. The status bar area is this color, the page's own color, and the page starts below it.
             case clear(PageRGB?)
 
             /// The page color in play, if any. Used for the overscroll area.
@@ -238,19 +233,19 @@ enum PageColor {
         /// Set while the system appearance is in use and the page color calls for light or dark status bar text.
         var schemeOverride: SchemeChoice?
 
-        /// True when the web view must start below the status bar, so fixed and sticky page elements (a site's
-        /// header) sit under the clock instead of beneath the painted strip. Exactly when a strip is painted.
+        /// True when the web view must start below the status bar. A loaded page always does, so its content
+        /// cannot scroll up beside the clock. The new tab page does not.
         var startsBelowStatusBar: Bool {
             switch fill {
-            case .none, .clear: return false
-            case .page, .fallback: return true
+            case .none: return false
+            case .page, .fallback, .clear: return true
             }
         }
     }
 
     /// `appearance` is the Settings value: "System", "Light", or "Dark". The chrome keeps that choice.
-    /// The status bar area itself is never an opaque slab: the page runs under the clock, and the icon color
-    /// follows the page so the clock stays readable on a light site even when the rest of Zalla is dark.
+    /// The status bar area uses the page color and the page starts below the clock, so content cannot slide under
+    /// the time. The icon color follows the page so the clock stays readable on a light site in a dark Zalla.
     /// `immersive` and `underStatusBar` stay in the signature so existing call sites compile; the page is clear
     /// in every layout.
     static func plan(
@@ -282,9 +277,8 @@ enum PageColor {
 
     static let messageName = "zallaPageInfo"
 
-    /// Reads the color the page actually paints, for pages whose injected script never reports one.
-    /// The body and html backgrounds come first. A point near the top is only a backup, so a dark bar
-    /// drawn over a light page does not win. Returns a CSS color or an empty string.
+    /// Reads the color actually visible just under the status bar. That point wins, then its parents, then the
+    /// body and html. A hidden dark body must not paint a band over a light page. Returns a CSS color or empty.
     static let canvasProbe = """
     (function() {
       function opaque(c) {
@@ -303,20 +297,18 @@ enum PageColor {
         if (!el) return '';
         try { return opaque(getComputedStyle(el).backgroundColor); } catch (e) { return ''; }
       }
-      var body = painted(document.body);
-      if (body) return body;
-      var html = painted(document.documentElement);
-      if (html) return html;
       try {
         var w = window.innerWidth || 1;
-        var node = document.elementFromPoint(Math.round(w * 0.5), 8);
-        while (node) {
+        var node = document.elementFromPoint(Math.round(w * 0.5), 24);
+        while (node && node !== document.documentElement) {
           var c = painted(node);
           if (c) return c;
           node = node.parentElement;
         }
       } catch (e) {}
-      return '';
+      var body = painted(document.body);
+      if (body) return body;
+      return painted(document.documentElement);
     })()
     """
 
@@ -353,14 +345,7 @@ enum PageColor {
         return cs ? cs.backgroundColor : '';
       }
       function htmlBg() {
-        var c = bg(document.documentElement);
-        var ch = channels(c);
-        if (!ch || ch[3] < 0.9) {
-          var cs = style(document.documentElement);
-          var scheme = cs && cs.colorScheme ? cs.colorScheme : '';
-          if (scheme.indexOf('dark') >= 0 && scheme.indexOf('light') < 0) return 'rgb(18, 18, 18)';
-        }
-        return c;
+        return bg(document.documentElement);
       }
       function banner() {
         var m = document.querySelector('meta[name="apple-itunes-app"]');
@@ -405,7 +390,7 @@ enum PageColor {
           var best = null;
           var bestCount = 0;
           for (var i = 0; i < fractions.length; i++) {
-            var c = paintAt(Math.round(w * fractions[i]), 1);
+            var c = paintAt(Math.round(w * fractions[i]), 24);
             if (!c) continue;
             counts[c] = (counts[c] || 0) + 1;
             if (counts[c] > bestCount) { best = c; bestCount = counts[c]; }

@@ -91,14 +91,14 @@ final class PageColorTests: XCTestCase {
         let clear = PageColor.StatusBarPlan(fill: .clear(nil), schemeOverride: nil)
         XCTAssertEqual(PageColor.plan(immersive: true, matchPage: false, hasPage: true, sample: .black, appearance: "System"), clear)
         XCTAssertEqual(PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: nil, appearance: "System"), clear)
-        XCTAssertFalse(clear.startsBelowStatusBar)
+        XCTAssertTrue(clear.startsBelowStatusBar, "A loaded page stays below the clock")
     }
 
     func testPlanFollowsThePageWithoutPaintingAStrip() {
         let dark = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: .black, appearance: "System")
         XCTAssertEqual(dark.fill, .clear(.black))
         XCTAssertEqual(dark.schemeOverride, .dark)
-        XCTAssertFalse(dark.startsBelowStatusBar)
+        XCTAssertTrue(dark.startsBelowStatusBar)
         let light = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: .white, appearance: "System")
         XCTAssertEqual(light.fill, .clear(.white))
         XCTAssertEqual(light.schemeOverride, .light)
@@ -137,10 +137,10 @@ final class PageColorTests: XCTestCase {
         func plan(immersive: Bool, match: Bool, page: Bool, sample: PageRGB?) -> PageColor.StatusBarPlan {
             PageColor.plan(immersive: immersive, matchPage: match, hasPage: page, sample: sample, appearance: "System")
         }
-        XCTAssertFalse(plan(immersive: true, match: true, page: true, sample: .white).startsBelowStatusBar)
-        XCTAssertFalse(plan(immersive: true, match: true, page: true, sample: nil).startsBelowStatusBar)
-        XCTAssertFalse(plan(immersive: true, match: false, page: true, sample: .white).startsBelowStatusBar)
-        XCTAssertFalse(plan(immersive: false, match: true, page: true, sample: .white).startsBelowStatusBar)
+        XCTAssertTrue(plan(immersive: true, match: true, page: true, sample: .white).startsBelowStatusBar)
+        XCTAssertTrue(plan(immersive: true, match: true, page: true, sample: nil).startsBelowStatusBar)
+        XCTAssertTrue(plan(immersive: true, match: false, page: true, sample: .white).startsBelowStatusBar)
+        XCTAssertTrue(plan(immersive: false, match: true, page: true, sample: .white).startsBelowStatusBar)
         XCTAssertFalse(plan(immersive: true, match: true, page: false, sample: .white).startsBelowStatusBar, "New tab page keeps its wallpaper")
     }
 
@@ -166,7 +166,7 @@ final class PageColorTests: XCTestCase {
         let page = PageRGB(red: 0.2, green: 0.3, blue: 0.4)
         let theme = PageRGB(red: 1, green: 0, blue: 0)
         XCTAssertEqual(PageColor.backdrop(sample: page, theme: theme), page)
-        XCTAssertEqual(PageColor.backdrop(sample: nil, theme: theme), PageRGB(red: 1, green: 0, blue: 0))
+        XCTAssertNil(PageColor.backdrop(sample: nil, theme: theme), "theme-color does not paint the gutters")
         XCTAssertNil(PageColor.backdrop(sample: nil, theme: PageRGB(red: 1, green: 0, blue: 0, alpha: 0.4)))
         XCTAssertNil(PageColor.backdrop(sample: nil, theme: nil))
     }
@@ -177,7 +177,7 @@ final class PageColorTests: XCTestCase {
         // A dark theme-color does not cover a light page when the top edge was not painted.
         let noEdge = info(edge: "rgba(0, 0, 0, 0)", theme: "#202124", body: "#ffffff")
         XCTAssertEqual(PageColor.sample(from: noEdge), PageRGB.white)
-        XCTAssertEqual(PageColor.sample(from: info(theme: "#ff0000")), PageRGB(red: 1, green: 0, blue: 0))
+        XCTAssertEqual(PageColor.sample(from: info(theme: "#ff0000")), PageColor.canvas, "theme-color alone is not the page")
         XCTAssertEqual(PageColor.sample(from: info(html: "#00ff00")), PageRGB(red: 0, green: 1, blue: 0))
         XCTAssertEqual(PageColor.sample(from: info()), PageColor.canvas)
     }

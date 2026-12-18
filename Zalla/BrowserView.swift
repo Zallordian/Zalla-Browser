@@ -300,10 +300,8 @@ private struct TabContent: View {
             beginCompactAddressEditing()
         }
     }
-    /// Safe-area edges the page layer extends into. The top stays out while the status bar strip is painted, and on
-    /// systems before iOS 26 where WebKit cannot be told the clock covers the page. Otherwise the page runs under the
-    /// transparent status bar and `PageInsets` reports that area as covered, so a site's fixed header still lands
-    /// below the clock.
+    /// Safe-area edges the page layer extends into. A loaded page stays below the status bar, so its content cannot
+    /// reach the clock. The bottom stays open so the page shows behind the floating controls.
     private var webSurfaceIgnoredEdges: Edge.Set {
         PageInsets.frameStartsBelowStatusBar(
             stripPainted: statusBarPlan.startsBelowStatusBar,
@@ -335,6 +333,7 @@ private struct TabContent: View {
                 WebSurface(
                     webView: tab.webView,
                     chromeInsets: UIEdgeInsets(top: topChromeHeight, left: 0, bottom: bottomContentInset, right: 0),
+                    floatingBottom: bottomBarFloats,
                     canCollapse: canCollapseToolbar,
                     isCollapsed: toolbarCollapsed,
                     onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) }
@@ -912,12 +911,9 @@ private struct TabContent: View {
         appliedStatusBarScheme = target
     }
 
-    /// Past the edge of the page (rubber banding), and in the gutters under the status bar and the bottom bar, the
-    /// web view shows this color. While a strip is painted it matches the strip, so rubber banding does not open a
-    /// gap. Otherwise it is the page's own color, so those areas are never a fixed black.
-    /// Color behind the page and under the floating toolbar: the sampled page color, otherwise the system canvas.
+    /// Color behind the page, in the status bar gap, and under the floating toolbar. The sampled page color, otherwise white.
     private var pageGutter: Color {
-        guard let sample = tab.pageColor else { return Color(uiColor: .secondarySystemBackground) }
+        guard let sample = tab.pageColor else { return Color.white }
         return Color(red: sample.red, green: sample.green, blue: sample.blue)
     }
 
@@ -1501,14 +1497,13 @@ private struct TabContent: View {
                 SafariBarMetrics.visibleItems(toolbarLayout.compactTrailing, canGoBack: tab.canGoBack, canGoForward: tab.canGoForward)
             ),
             sideInset: SafariBarMetrics.sideInset(screenWidth: UIScreen.main.bounds.width),
-            collapsed: showsCollapsedToolbar,
+            collapsed: false,
             editing: isEditingCompactAddress,
             reduceMotion: reduceMotion,
             item: { segment in safariSegment(segment) },
             pill: {
                 safariPill
                     .searchBarWidth(isEditingCompactAddress ? SearchBarWidth.full : searchBarWidthValue)
-                    .modifier(CollapsingAddressBar(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion))
             }
         )
     }
@@ -2315,6 +2310,8 @@ private struct WebSurface: UIViewRepresentable {
     let webView: WKWebView
     /// Heights of the floating chrome over the page, not counting the device safe area.
     var chromeInsets: UIEdgeInsets = .zero
+    /// Glass controls over the page, rather than a solid band the page must not paint through.
+    var floatingBottom = false
     /// Build 35: whether scrolling may collapse the bottom toolbar, the collapsed state SwiftUI shows, and where
     /// a change from scrolling is reported.
     var canCollapse = false
@@ -2328,14 +2325,14 @@ private struct WebSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         // Every time a tab is shown, make sure its edge swipes are in place and match the Settings switch.
         EdgeNavigation.install(on: webView, enabled: SwipeNavigation.isEnabled)
-        Self.apply(chromeInsets, to: webView)
+        Self.apply(chromeInsets, floatingBottom: floatingBottom, to: webView)
         context.coordinator.observe(webView.scrollView)
         sync(context.coordinator)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        Self.apply(chromeInsets, to: uiView)
+        Self.apply(chromeInsets, floatingBottom: floatingBottom, to: uiView)
         sync(context.coordinator)
     }
 
@@ -2347,12 +2344,13 @@ private struct WebSurface: UIViewRepresentable {
 
     /// Lets pages scroll fully clear of the translucent chrome, and keeps a site's fixed header below the status bar
     /// and the bars. The work is in `PageInsets`; the tab's own web view also redoes it when its safe area changes.
-    private static func apply(_ insets: UIEdgeInsets, to webView: WKWebView) {
+    private static func apply(_ insets: UIEdgeInsets, floatingBottom: Bool, to webView: WKWebView) {
         if let zallaWebView = webView as? ZallaWebView {
+            zallaWebView.floatingBottom = floatingBottom
             zallaWebView.chromeInsets = insets
-            PageInsets.apply(chrome: insets, to: zallaWebView)
+            PageInsets.apply(chrome: insets, to: zallaWebView, floatingBottom: floatingBottom)
         } else {
-            PageInsets.apply(chrome: insets, to: webView)
+            PageInsets.apply(chrome: insets, to: webView, floatingBottom: floatingBottom)
         }
     }
 }

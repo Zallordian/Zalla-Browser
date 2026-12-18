@@ -79,8 +79,7 @@ final class PageInsetsTests: XCTestCase {
         }
     }
 
-    /// Kurt's case: Safari style bar at the bottom, page under a transparent status bar. The page still runs under
-    /// the clock (frame starts at 0) but its fixed header starts right below the status bar.
+    /// Geometry when no strip is painted (the new tab page). A loaded page paints the strip and starts below the clock.
     func testBottomBarUnderStatusBarKeepsTopTransparentAndHeaderTappable() {
         let startsBelow = PageInsets.frameStartsBelowStatusBar(stripPainted: false, obscuredInsetsSupported: true)
         XCTAssertFalse(startsBelow, "The page still draws under the transparent status bar")

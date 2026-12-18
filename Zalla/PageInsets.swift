@@ -47,11 +47,11 @@ enum PageInsets {
     }
 
     /// Applies the insets to a web view. On iOS 26 and later Zalla owns the insets outright: the automatic
-    /// adjustment is turned off (so WebKit cannot flip it per site) and the full insets go to both the scroll view and
-    /// `obscuredContentInsets`. Earlier systems keep the automatic adjustment, which already keeps fixed headers clear
-    /// of the safe area for ordinary sites, and only the chrome heights are added.
+    /// adjustment is turned off (so WebKit cannot flip it per site). The scroll inset always clears the chrome.
+    /// When the bottom bar floats, the obscured bottom is only the home indicator, so the page keeps painting
+    /// under the controls instead of a solid band. Earlier systems keep the automatic adjustment.
     @MainActor
-    static func apply(chrome: UIEdgeInsets, to webView: WKWebView) {
+    static func apply(chrome: UIEdgeInsets, to webView: WKWebView, floatingBottom: Bool = false) {
         // Inset changes make WebKit repaint the system bands. Put the page color back afterwards, including when
         // pull to refresh is holding the top inset and this function returns early.
         defer { PageBackdrop.restore(on: webView) }
@@ -80,7 +80,11 @@ enum PageInsets {
             }
         }
         if ObscuredInsets.isSupported {
-            ObscuredInsets.apply(target, to: webView)
+            var obscured = target
+            if floatingBottom {
+                obscured.bottom = max(webView.safeAreaInsets.bottom, 0)
+            }
+            ObscuredInsets.apply(obscured, to: webView)
         }
     }
 }
@@ -91,7 +95,14 @@ enum PageInsets {
 final class ZallaWebView: WKWebView {
     var chromeInsets: UIEdgeInsets = .zero {
         didSet {
-            if chromeInsets != oldValue { PageInsets.apply(chrome: chromeInsets, to: self) }
+            if chromeInsets != oldValue { PageInsets.apply(chrome: chromeInsets, to: self, floatingBottom: floatingBottom) }
+        }
+    }
+
+    /// The bottom bar is glass controls over the page, not a solid band. The page keeps drawing behind them.
+    var floatingBottom = false {
+        didSet {
+            if floatingBottom != oldValue { PageInsets.apply(chrome: chromeInsets, to: self, floatingBottom: floatingBottom) }
         }
     }
 
@@ -100,7 +111,7 @@ final class ZallaWebView: WKWebView {
 
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
-        PageInsets.apply(chrome: chromeInsets, to: self)
+        PageInsets.apply(chrome: chromeInsets, to: self, floatingBottom: floatingBottom)
     }
 
     override func layoutSubviews() {
@@ -137,17 +148,10 @@ enum PageBackdrop {
     }
 
     private static func paint(sample: PageRGB?, on webView: WKWebView) {
-        let chosen = PageColor.backdrop(sample: sample, theme: themeSample(from: webView))
+        // theme-color is not used. A missing sample is the white canvas, never the dark system background.
+        let chosen = PageColor.backdrop(sample: sample, theme: nil) ?? PageColor.canvas
         hideEdgeEffects(on: webView.scrollView)
-        // No sample yet: stay clear. An opaque dark canvas here is the gray band behind the clock
-        // on a light page that has not reported a color.
-        guard let color = chosen.map(uiColor(for:)) else {
-            webView.isOpaque = false
-            webView.underPageBackgroundColor = .clear
-            assign(.clear, to: webView)
-            assign(.clear, to: webView.scrollView)
-            return
-        }
+        let color = uiColor(for: chosen)
         if webView.underPageBackgroundColor?.isEqual(color) != true {
             webView.underPageBackgroundColor = color
         }
@@ -166,15 +170,6 @@ enum PageBackdrop {
 
     private static func uiColor(for color: PageRGB) -> UIColor {
         UIColor(red: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue), alpha: 1)
-    }
-
-    /// `WKWebView.themeColor` when the page has published one and it can be read as a plain color.
-    private static func themeSample(from webView: WKWebView) -> PageRGB? {
-        guard let theme = webView.themeColor else { return nil }
-        let resolved = theme.resolvedColor(with: .current)
-        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-        guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
-        return PageRGB(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
     }
 
     private static func hideEdgeEffects(on scrollView: UIScrollView) {
