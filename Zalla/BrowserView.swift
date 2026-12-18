@@ -1766,7 +1766,7 @@ private struct TabContent: View {
     private var compactPill: some View {
         // Keep the resting pill. The collapsed layout wrapped the address once the side buttons stayed.
         let collapsedPill = false
-        HStack(spacing: collapsedPill ? 0 : 10) {
+        return HStack(spacing: collapsedPill ? 0 : 10) {
             if isEditingCompactAddress {
                 Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
                     .foregroundStyle(.secondary)
