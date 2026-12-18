@@ -47,9 +47,9 @@ final class PageColorTests: XCTestCase {
         XCTAssertTrue(PageColor.parse("#1a1a2e")!.prefersLightText)
     }
 
-    func testSamplePrefersThemeColorThenBodyThenHtml() {
+    func testSamplePrefersThePageCanvasOverThemeColor() {
         let theme = PageInfo(themeColor: "#112233", bodyBackground: "rgb(255, 0, 0)", htmlBackground: "rgb(0, 255, 0)", banner: nil, title: "")
-        XCTAssertEqual(PageColor.sample(from: theme), PageColor.parse("#112233"))
+        XCTAssertEqual(PageColor.sample(from: theme), PageRGB(red: 1, green: 0, blue: 0))
         let body = PageInfo(themeColor: nil, bodyBackground: "rgb(255, 0, 0)", htmlBackground: "rgb(0, 255, 0)", banner: nil, title: "")
         XCTAssertEqual(PageColor.sample(from: body), PageRGB(red: 1, green: 0, blue: 0))
         let html = PageInfo(themeColor: nil, bodyBackground: "rgba(0, 0, 0, 0)", htmlBackground: "rgb(0, 255, 0)", banner: nil, title: "")
