@@ -47,9 +47,9 @@ final class PageColorTests: XCTestCase {
         XCTAssertTrue(PageColor.parse("#1a1a2e")!.prefersLightText)
     }
 
-    func testSamplePrefersThemeColorThenBodyThenHtml() {
+    func testSamplePrefersThePageCanvasOverThemeColor() {
         let theme = PageInfo(themeColor: "#112233", bodyBackground: "rgb(255, 0, 0)", htmlBackground: "rgb(0, 255, 0)", banner: nil, title: "")
-        XCTAssertEqual(PageColor.sample(from: theme), PageColor.parse("#112233"))
+        XCTAssertEqual(PageColor.sample(from: theme), PageRGB(red: 1, green: 0, blue: 0))
         let body = PageInfo(themeColor: nil, bodyBackground: "rgb(255, 0, 0)", htmlBackground: "rgb(0, 255, 0)", banner: nil, title: "")
         XCTAssertEqual(PageColor.sample(from: body), PageRGB(red: 1, green: 0, blue: 0))
         let html = PageInfo(themeColor: nil, bodyBackground: "rgba(0, 0, 0, 0)", htmlBackground: "rgb(0, 255, 0)", banner: nil, title: "")
@@ -123,6 +123,9 @@ final class PageColorTests: XCTestCase {
 
     func testScriptAsksOnlyForColorsAndTheBannerTag() {
         XCTAssertTrue(PageColor.script.contains("zallaPageInfo"))
+        XCTAssertTrue(PageColor.canvasProbe.contains("backgroundColor"))
+        XCTAssertTrue(PageColor.canvasProbe.contains("elementFromPoint"))
+        XCTAssertFalse(PageColor.canvasProbe.contains("fetch("))
         XCTAssertTrue(PageColor.script.contains("theme-color"))
         XCTAssertTrue(PageColor.script.contains("apple-itunes-app"))
         XCTAssertFalse(PageColor.script.contains("fetch("))
@@ -168,11 +171,13 @@ final class PageColorTests: XCTestCase {
         XCTAssertNil(PageColor.backdrop(sample: nil, theme: nil))
     }
 
-    func testSamplePrefersTheTopEdgeThenThemeThenBodyThenHtmlThenCanvas() {
+    func testSamplePrefersTheTopEdgeThenThePageCanvas() {
         let all = info(edge: "rgb(0, 0, 0)", theme: "#111111", body: "#222222", html: "#333333")
         XCTAssertEqual(PageColor.sample(from: all), PageRGB.black)
-        let noEdge = info(edge: "rgba(0, 0, 0, 0)", theme: "#ff0000", body: "#222222")
-        XCTAssertEqual(PageColor.sample(from: noEdge), PageRGB(red: 1, green: 0, blue: 0))
+        // A dark theme-color does not cover a light page when the top edge was not painted.
+        let noEdge = info(edge: "rgba(0, 0, 0, 0)", theme: "#202124", body: "#ffffff")
+        XCTAssertEqual(PageColor.sample(from: noEdge), PageRGB.white)
+        XCTAssertEqual(PageColor.sample(from: info(theme: "#ff0000")), PageRGB(red: 1, green: 0, blue: 0))
         XCTAssertEqual(PageColor.sample(from: info(html: "#00ff00")), PageRGB(red: 0, green: 1, blue: 0))
         XCTAssertEqual(PageColor.sample(from: info()), PageColor.canvas)
     }

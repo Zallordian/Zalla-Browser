@@ -2066,6 +2066,41 @@ private struct TabContent: View {
 }
 
 /// Sets only the clock and battery style. The toolbar keeps the appearance the person chose.
+/// Clock and battery glyphs, independent of the toolbar's appearance.
+/// SwiftUI's preferred color scheme would restyle the whole bar, so the root controller is asked directly.
+private enum StatusBarBridge {
+    static var style: UIStatusBarStyle = .default
+    private static var installed = false
+
+    static func apply(_ style: UIStatusBarStyle, from controller: UIViewController) {
+        self.style = style
+        var root: UIViewController = controller
+        while let parent = root.parent { root = parent }
+        // The style host is not in the hierarchy yet. Wait until it has a parent to restyle.
+        guard root !== controller else { return }
+        install(on: type(of: root))
+        root.setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private static func install(on rootClass: UIViewController.Type) {
+        guard !installed else { return }
+        let selector = #selector(getter: UIViewController.preferredStatusBarStyle)
+        guard let method = class_getInstanceMethod(rootClass, selector) else { return }
+        let superclass = class_getSuperclass(rootClass)
+        let inherited = superclass.flatMap { class_getInstanceMethod($0, selector) }
+        let implementation: @convention(block) (AnyObject) -> UIStatusBarStyle = { _ in
+            StatusBarBridge.style
+        }
+        let imp = imp_implementationWithBlock(implementation)
+        if method == inherited {
+            class_addMethod(rootClass, selector, imp, "q@:")
+        } else {
+            method_setImplementation(method, imp)
+        }
+        installed = true
+    }
+}
+
 private struct StatusBarStyleHost: UIViewControllerRepresentable {
     var style: UIStatusBarStyle
 
@@ -2075,19 +2110,14 @@ private struct StatusBarStyleHost: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: StatusBarStyleController, context: Context) {
         controller.style = style
+        StatusBarBridge.apply(style, from: controller)
     }
 }
 
 private final class StatusBarStyleController: UIViewController {
-    var style: UIStatusBarStyle = .default {
-        didSet {
-            guard style != oldValue else { return }
-            setNeedsStatusBarAppearanceUpdate()
-            parent?.setNeedsStatusBarAppearanceUpdate()
-        }
-    }
+    var style: UIStatusBarStyle = .default
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { style }
+    override var preferredStatusBarStyle: UIStatusBarStyle { StatusBarBridge.style }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -2095,9 +2125,9 @@ private final class StatusBarStyleController: UIViewController {
         view.backgroundColor = .clear
     }
 
-    override func didMove(toParent parent: UIViewController?) {
-        super.didMove(toParent: parent)
-        parent?.setNeedsStatusBarAppearanceUpdate()
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        StatusBarBridge.apply(style, from: self)
     }
 }
 
