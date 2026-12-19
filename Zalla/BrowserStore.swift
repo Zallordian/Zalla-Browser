@@ -1805,16 +1805,23 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             if let info = PageInfo.from(message.body) {
                 pageInfoHost = AppBanner.hostKey(webView.url?.host)
                 if pageInfo != info { pageInfo = info }
-                // A scroll can move a photo away and leave a light page. Read the pixels again.
-                scheduleVisibleEdge()
-                // Pixels already read from the screen win. A black stylesheet color must not cover a photo.
-                guard pageColorSource != .pixels else { return }
                 if let edge = PageColor.opaque(info.edgeBackground) {
-                    pageColorSource = .edge
-                    applyPageColor(edge)
-                } else if let updated = PageColor.next(current: pageColor, info: info) {
+                    // A photo's black stylesheet color must not cover the sky. A light page after a
+                    // scroll does replace that sky, so the status bar does not stay dark over white.
+                    let photoBeatsBlack = pageColorSource == .pixels
+                        && edge.luminance < 0.08
+                        && (pageColor?.luminance ?? 0) > 0.08
+                    if !photoBeatsBlack {
+                        pageColorSource = .edge
+                        applyPageColor(edge)
+                    }
+                } else if pageColorSource != .pixels && pageColorSource != .edge,
+                          let updated = PageColor.next(current: pageColor, info: info) {
                     pageColorSource = .body
                     applyPageColor(updated)
+                }
+                if pageColorSource != .edge {
+                    scheduleVisibleEdge()
                 }
             }
             return
@@ -1946,7 +1953,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// color, so the stylesheet's black body would otherwise show as a band above the picture. Retries cover a
     /// photo that finishes loading after the first read.
     func refreshVisibleEdge() {
-        guard hasPage, webView.bounds.width > 2 else { return }
+        // A real edge color from the visible page already won. A snapshot of the old photo must not put it back.
+        guard hasPage, webView.bounds.width > 2, pageColorSource != .edge else { return }
         let token = webView.url
         let config = WKSnapshotConfiguration()
         config.rect = CGRect(x: 0, y: 0, width: webView.bounds.width, height: 8)
