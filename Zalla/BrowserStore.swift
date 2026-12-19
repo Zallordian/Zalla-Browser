@@ -1805,24 +1805,21 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             if let info = PageInfo.from(message.body) {
                 pageInfoHost = AppBanner.hostKey(webView.url?.host)
                 if pageInfo != info { pageInfo = info }
-                if let edge = PageColor.opaque(info.edgeBackground) {
-                    // A photo's black stylesheet color must not cover the sky. A light page after a
-                    // scroll does replace that sky, so the status bar does not stay dark over white.
-                    let photoBeatsBlack = pageColorSource == .pixels
-                        && edge.luminance < 0.08
-                        && (pageColor?.luminance ?? 0) > 0.08
-                    if !photoBeatsBlack {
+                lastEdgeBackground = info.edgeBackground
+                // A screen sample wins. A hidden black body, or any stylesheet color, must not paint
+                // over it. Bing's sky is only about 0.03 luminance, so a threshold of 0.08 was letting
+                // that black body replace the sky and then blocking the next sample.
+                if pageColorSource != .pixels {
+                    if let edge = PageColor.opaque(info.edgeBackground), edge.luminance >= 0.08 {
                         pageColorSource = .edge
                         applyPageColor(edge)
+                    } else if let updated = PageColor.next(current: pageColor, info: info), updated.luminance >= 0.08 {
+                        pageColorSource = .body
+                        applyPageColor(updated)
                     }
-                } else if pageColorSource != .pixels && pageColorSource != .edge,
-                          let updated = PageColor.next(current: pageColor, info: info) {
-                    pageColorSource = .body
-                    applyPageColor(updated)
                 }
-                if pageColorSource != .edge {
-                    scheduleVisibleEdge()
-                }
+                logPageColor(event: "script", sampled: nil, sampleY: nil, afterUpdates: nil)
+                scheduleVisibleEdge()
             }
             return
         }
@@ -1940,33 +1937,65 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     }
 
     private var visibleEdgeWork: DispatchWorkItem?
+    private var visibleEdgeToken = 0
+    /// Last stylesheet edge string, kept so the scroll sample log can show it.
+    private var lastEdgeBackground: String?
 
     /// Waits for a scroll to settle, then reads the pixels under the clock again.
-    private func scheduleVisibleEdge() {
+    /// Called from the page script and from the web view's scroll delegate.
+    func scheduleVisibleEdge() {
         visibleEdgeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.refreshVisibleEdge() }
+        let work = DispatchWorkItem { [weak self] in self?.refreshVisibleEdge(afterScreenUpdates: false) }
         visibleEdgeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
-    /// Reads the pixels just under the status bar and paints the gap that color. A background photo has no CSS
-    /// color, so the stylesheet's black body would otherwise show as a band above the picture. Retries cover a
-    /// photo that finishes loading after the first read.
-    func refreshVisibleEdge() {
-        // A real edge color from the visible page already won. A snapshot of the old photo must not put it back.
-        guard hasPage, webView.bounds.width > 2, pageColorSource != .edge else { return }
-        let token = webView.url
+    /// Reads the pixels of the page just under the clock and paints the gap that color.
+    /// The sample is authoritative after load and after every scroll. A stylesheet color cannot block it.
+    /// `afterScreenUpdates` is for the first paint only. After a scroll it is false, so WebKit does not
+    /// hand back a stale frame of the page from before the scroll.
+    func refreshVisibleEdge(afterScreenUpdates: Bool = false) {
+        guard hasPage, webView.bounds.width > 2, webView.bounds.height > 16 else { return }
+        let safeTop = webView.safeAreaInsets.top
+        let insetTop = webView.scrollView.adjustedContentInset.top
+        // y = 0 of the web view is the inset gutter, painted with the previous page color, whenever
+        // the scroll inset is taller than the safe area already outside the view. The page itself
+        // starts at the bottom of that gutter.
+        let gutter = max(0, insetTop - safeTop)
+        let sampleY = min(gutter, webView.bounds.height - 12)
+        visibleEdgeToken += 1
+        let token = visibleEdgeToken
+        let pageURL = webView.url
         let config = WKSnapshotConfiguration()
-        config.rect = CGRect(x: 0, y: 0, width: webView.bounds.width, height: 8)
-        config.afterScreenUpdates = true
+        config.rect = CGRect(x: 0, y: sampleY, width: webView.bounds.width, height: 8)
+        config.afterScreenUpdates = afterScreenUpdates
+        logPageColor(event: "snapshot-request", sampled: nil, sampleY: sampleY, afterUpdates: afterScreenUpdates)
         webView.takeSnapshot(with: config) { [weak self] image, _ in
             guard let image, let color = PageColor.averageColor(of: image) else { return }
             Task { @MainActor in
-                guard let self, self.webView.url == token else { return }
+                guard let self, self.webView.url == pageURL, self.visibleEdgeToken == token else { return }
                 self.pageColorSource = .pixels
                 self.applyPageColor(color)
+                self.logPageColor(event: "snapshot", sampled: color, sampleY: sampleY, afterUpdates: afterScreenUpdates)
             }
         }
+    }
+
+    private func logPageColor(event: String, sampled: PageRGB?, sampleY: CGFloat?, afterUpdates: Bool?) {
+        let color = pageColor.map(Self.rgbText) ?? "nil"
+        let sampledText = sampled.map(Self.rgbText) ?? "-"
+        let edge = lastEdgeBackground ?? "-"
+        let host = webView.url?.host ?? "-"
+        let y = sampleY.map { String(format: "%.1f", $0) } ?? "-"
+        let updates = afterUpdates.map { $0 ? "true" : "false" } ?? "-"
+        print("ZALLA PAGECOLOR event=\(event) host=\(host) source=\(pageColorSource) color=\(color) edge=\(edge) safeTop=\(String(format: "%.1f", webView.safeAreaInsets.top)) insetTop=\(String(format: "%.1f", webView.scrollView.adjustedContentInset.top)) offsetY=\(String(format: "%.1f", webView.scrollView.contentOffset.y)) bounds=\(String(format: "%.0fx%.0f", webView.bounds.width, webView.bounds.height)) sampleY=\(y) afterUpdates=\(updates) sampled=\(sampledText)")
+    }
+
+    private static func rgbText(_ color: PageRGB) -> String {
+        let red = Int((color.red * 255).rounded())
+        let green = Int((color.green * 255).rounded())
+        let blue = Int((color.blue * 255).rounded())
+        return "\(red),\(green),\(blue)"
     }
 
     private func applyPageColor(_ color: PageRGB) {
@@ -1980,7 +2009,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         refreshPageCanvas()
         for delay in [0.4, 1.1, 2.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                self?.refreshVisibleEdge()
+                self?.refreshVisibleEdge(afterScreenUpdates: true)
             }
         }
         // The blank page a sleeping tab shows is not worth a preview, a history entry, or a session save.

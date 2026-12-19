@@ -337,7 +337,7 @@ private struct TabContent: View {
                     canCollapse: canCollapseToolbar,
                     isCollapsed: toolbarCollapsed,
                     onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) },
-                    onScrollSettle: { tab.refreshVisibleEdge() }
+                    onScrollSettle: { tab.scheduleVisibleEdge() }
                 )
                 // Container only: the keyboard still resizes the page like before. While the status bar strip is
                 // painted the page frame starts below the clock (top safe area respected), so a site's fixed
@@ -2325,7 +2325,7 @@ private struct WebSurface: UIViewRepresentable {
         // Every time a tab is shown, make sure its edge swipes are in place and match the Settings switch.
         EdgeNavigation.install(on: webView, enabled: SwipeNavigation.isEnabled)
         Self.apply(chromeInsets, floatingBottom: floatingBottom, to: webView)
-        context.coordinator.observe(webView.scrollView)
+        context.coordinator.attach(webView.scrollView)
         sync(context.coordinator)
         return webView
     }
@@ -2376,28 +2376,53 @@ enum ObscuredInsets {
     }
 }
 
-/// Watches the page scroll and decides when the bottom toolbar collapses (`ScrollChrome`). Only scrolling the
-/// person does counts, so inset changes and page jumps never flip the bar.
+/// WebSurface's coordinator. It watches the page scroll for toolbar collapse, and it asks Zalla to
+/// re-read the pixels under the clock when the scroll settles. WebKit keeps its own scroll delegate;
+/// these methods forward to it.
 @MainActor
-final class ScrollCollapseCoordinator {
+final class ScrollCollapseCoordinator: NSObject, UIScrollViewDelegate {
     var canCollapse = false
     var onCollapseChange: (Bool) -> Void = { _ in }
     var onSettled: () -> Void = {}
     private var tracker = ScrollChrome.Tracker()
-    private var observation: NSKeyValueObservation?
-    private var settleItem: DispatchWorkItem?
+    private weak var forwarded: UIScrollViewDelegate?
+    private var lastSample: TimeInterval = 0
 
-    func observe(_ scrollView: UIScrollView) {
-        observation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
-            self?.scrolled(scrollView)
-        }
+    func attach(_ scrollView: UIScrollView) {
+        guard scrollView.delegate !== self else { return }
+        forwarded = scrollView.delegate
+        scrollView.delegate = self
     }
 
-    private func scheduleSettle() {
-        settleItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.onSettled() }
-        settleItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        forwarded?.scrollViewDidScroll?(scrollView)
+        track(scrollView)
+        // While the finger is down, sample at most a few times a second. The settle calls below
+        // read the pixels once the page has stopped.
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastSample > 0.35 else { return }
+        lastSample = now
+        onSettled()
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        forwarded?.scrollViewDidEndDragging?(scrollView, willDecelerate: decelerate)
+        if !decelerate { onSettled() }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        forwarded?.scrollViewDidEndDecelerating?(scrollView)
+        onSettled()
+    }
+
+    override func responds(to aSelector: Selector!) -> Bool {
+        if super.responds(to: aSelector) { return true }
+        return forwarded?.responds(to: aSelector) ?? false
+    }
+
+    override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        if forwarded?.responds(to: aSelector) == true { return forwarded }
+        return super.forwardingTarget(for: aSelector)
     }
 
     /// Takes on the state SwiftUI shows, for example after a tap on the pill or a new page.
@@ -2407,8 +2432,7 @@ final class ScrollCollapseCoordinator {
         tracker.anchor = tracker.lastOffset
     }
 
-    private func scrolled(_ scrollView: UIScrollView) {
-        scheduleSettle()
+    private func track(_ scrollView: UIScrollView) {
         let inset = scrollView.adjustedContentInset
         let offset = scrollView.contentOffset.y + inset.top
         let visibleHeight = scrollView.bounds.height - inset.top - inset.bottom
