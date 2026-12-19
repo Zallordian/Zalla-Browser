@@ -53,7 +53,8 @@ final class NewTabTests: XCTestCase {
 
 final class ThemePackTests: XCTestCase {
     func testPacksPointAtRealThingsAndNeedUnlock() {
-        XCTAssertEqual(ThemePacks.all.map(\.id), ["space", "jungle", "volcano", "deepocean", "arcade", "neoncity", "arctic", "cherryblossom"])
+        XCTAssertEqual(Array(ThemePacks.all.prefix(8).map(\.id)), ["space", "jungle", "volcano", "deepocean", "arcade", "neoncity", "arctic", "cherryblossom"])
+        XCTAssertEqual(ThemePacks.all.suffix(3).map(\.id), ["sahara", "lantern", "monsoon"])
         for pack in ThemePacks.all {
             let preset = NewTabCatalog.preset(id: pack.backgroundPresetID)
             XCTAssertNotNil(preset, pack.id)

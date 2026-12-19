@@ -73,9 +73,13 @@ enum SearchEngine: String, CaseIterable, Codable {
 enum AddressResolver {
     /// Resolves typed input to an https/http URL suitable for in-app WKWebView loading.
     /// Search queries become engine result pages. Never returns app-scheme or file URLs.
-    static func resolve(_ input: String, engine: SearchEngine, customTemplate: String? = nil) -> URL? {
+    static func resolve(_ input: String, engine: SearchEngine, customTemplate: String? = nil, shortcuts: [SearchShortcut] = []) -> URL? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
+        // A known code such as !w opens that site. Anything else, including when Unlock is off, keeps the old rules.
+        if let shortcut = SearchShortcuts.resolve(text, shortcuts: shortcuts) {
+            return shortcut
+        }
 
         if let url = URL(string: text), let scheme = url.scheme?.lowercased(),
            ["https", "http"].contains(scheme), url.host != nil {

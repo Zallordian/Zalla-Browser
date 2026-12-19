@@ -25,6 +25,8 @@ enum DebugLaunch {
     private(set) static var forcesPrivateLock = false
     /// Preview runs pass a -zalla flag. The rating prompt stays quiet so it cannot cover a screenshot.
     private(set) static var suppressesReview = false
+    /// Preview runs show the shelf price on the Unlock sheet when the App Store has not answered.
+    private(set) static var showsSamplePrice = false
 
     private static var pendingURL: URL?
     private static var pendingPrivate = false
@@ -54,6 +56,7 @@ enum DebugLaunch {
         showsAllThemes = args.contains(showAllThemes)
         forcesPrivateLock = args.contains(forcePrivateLockFlag)
         suppressesReview = args.contains { $0.hasPrefix("-zalla") }
+        showsSamplePrice = suppressesReview
         if forcesPrivateLock {
             forcesUnlock = true
             defaults.set(true, forKey: "zallaUnlockEntitled")

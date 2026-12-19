@@ -79,8 +79,7 @@ final class PageInsetsTests: XCTestCase {
         }
     }
 
-    /// Kurt's case: Safari style bar at the bottom, page under a transparent status bar. The page still runs under
-    /// the clock (frame starts at 0) but its fixed header starts right below the status bar.
+    /// Geometry when no strip is painted (the new tab page). A loaded page paints the strip and starts below the clock.
     func testBottomBarUnderStatusBarKeepsTopTransparentAndHeaderTappable() {
         let startsBelow = PageInsets.frameStartsBelowStatusBar(stripPainted: false, obscuredInsetsSupported: true)
         XCTAssertFalse(startsBelow, "The page still draws under the transparent status bar")
@@ -134,13 +133,13 @@ final class PageInsetsTests: XCTestCase {
         XCTAssertEqual(Double(blue), page.blue, accuracy: 0.02)
     }
 
-    /// With no page color yet, the gutter stays clear. A dark system fill there is the band behind the clock.
+    /// With no page color yet, the gutter is the white canvas. A dark system fill there is the band behind the clock.
     @MainActor
-    func testBackdropWithoutAPageColorStaysClear() {
+    func testBackdropWithoutAPageColorUsesTheWhiteCanvas() {
         let tab = BrowserTab(isPrivate: true)
         PageBackdrop.apply(sample: nil, to: tab.webView)
-        XCTAssertFalse(tab.webView.isOpaque)
-        XCTAssertEqual(tab.webView.backgroundColor?.cgColor.alpha ?? 1, 0, accuracy: 0.01)
-        XCTAssertEqual(tab.webView.underPageBackgroundColor.cgColor.alpha, 0, accuracy: 0.01)
+        XCTAssertTrue(tab.webView.isOpaque)
+        assertMatches(PageColor.canvas, tab.webView.backgroundColor)
+        assertMatches(PageColor.canvas, tab.webView.underPageBackgroundColor)
     }
 }

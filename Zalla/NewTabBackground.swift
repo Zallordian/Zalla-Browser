@@ -18,6 +18,9 @@ struct NewTabPreset: Identifiable, Equatable {
         case neon
         case frost
         case petals
+        case dunes
+        case lanterns
+        case rain
     }
 
     let id: String
@@ -57,7 +60,10 @@ enum NewTabCatalog {
         NewTabPack(id: "arcade", name: "Arcade Pack"),
         NewTabPack(id: "neoncity", name: "Neon City Pack"),
         NewTabPack(id: "arctic", name: "Arctic Pack"),
-        NewTabPack(id: "cherryblossom", name: "Cherry Blossom Pack")
+        NewTabPack(id: "cherryblossom", name: "Cherry Blossom Pack"),
+        NewTabPack(id: "sahara", name: "Sahara Pack"),
+        NewTabPack(id: "lantern", name: "Lantern Pack"),
+        NewTabPack(id: "monsoon", name: "Monsoon Pack")
     ]
 
     static let packed: [NewTabPreset] = [
@@ -97,7 +103,16 @@ enum NewTabCatalog {
         NewTabPreset(id: "polar", name: "Polar Night", colors: ["12456E", "03111E"], style: .radial, isDark: true, pack: "arctic", decor: .frost),
         NewTabPreset(id: "sakura", name: "Sakura", colors: ["FFE2EB", "F7A8C2"], style: .linear, isDark: false, pack: "cherryblossom", decor: .petals),
         NewTabPreset(id: "hanami", name: "Hanami", colors: ["F27AA5", "7A2D5C", "2A0F2A"], style: .linear, isDark: true, pack: "cherryblossom", decor: .petals),
-        NewTabPreset(id: "blossomdusk", name: "Blossom Dusk", colors: ["6A2F68", "1C0B26"], style: .radial, isDark: true, pack: "cherryblossom", decor: .petals)
+        NewTabPreset(id: "blossomdusk", name: "Blossom Dusk", colors: ["6A2F68", "1C0B26"], style: .radial, isDark: true, pack: "cherryblossom", decor: .petals),
+        NewTabPreset(id: "saharaSun", name: "Sahara Sun", colors: ["F3C56E", "D4783A", "6B3A1E"], style: .linear, isDark: true, pack: "sahara", decor: .dunes),
+        NewTabPreset(id: "saharaDusk", name: "Sahara Dusk", colors: ["E2A04A", "8C4A28", "2A160E"], style: .linear, isDark: true, pack: "sahara", decor: .dunes),
+        NewTabPreset(id: "saharaNight", name: "Sahara Night", colors: ["3A2418", "120C09"], style: .radial, isDark: true, pack: "sahara", decor: .dunes),
+        NewTabPreset(id: "lanternGlow", name: "Lantern Glow", colors: ["F5A15A", "C4483A", "3A140E"], style: .radial, isDark: true, pack: "lantern", decor: .lanterns),
+        NewTabPreset(id: "lanternStreet", name: "Lantern Street", colors: ["E07A3D", "6A2418", "1A0C0A"], style: .linear, isDark: true, pack: "lantern", decor: .lanterns),
+        NewTabPreset(id: "lanternDusk", name: "Lantern Dusk", colors: ["8C3A22", "2A120E"], style: .linear, isDark: true, pack: "lantern", decor: .lanterns),
+        NewTabPreset(id: "monsoonCloud", name: "Monsoon Cloud", colors: ["6E86C4", "2A3E78", "101828"], style: .linear, isDark: true, pack: "monsoon", decor: .rain),
+        NewTabPreset(id: "monsoonStreet", name: "Monsoon Street", colors: ["3D5A99", "1C2C55", "0A1020"], style: .linear, isDark: true, pack: "monsoon", decor: .rain),
+        NewTabPreset(id: "monsoonNight", name: "Monsoon Night", colors: ["1C2C55", "070B16"], style: .radial, isDark: true, pack: "monsoon", decor: .rain)
     ]
 
     static var all: [NewTabPreset] { free + packed }

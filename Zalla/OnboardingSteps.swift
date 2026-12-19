@@ -370,7 +370,10 @@ struct OnboardingUnlockStep: View {
                     .buttonStyle(.bordered)
                     .disabled(unlock.isBusy)
 
-                    Button(action: onContinue) {
+                    Button {
+                        UnlockReminder.markSkipped()
+                        onContinue()
+                    } label: {
                         Text(ZallaUnlockBenefits.Copy.notNow)
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)

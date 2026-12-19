@@ -58,8 +58,8 @@ final class QuickThemeTests: XCTestCase {
     }
 
     func testTheFeaturedSwatchGridHasElevenThemes() {
-        XCTAssertEqual(ZallaThemeID.featured.count, 16)
-        XCTAssertEqual(Set(ZallaThemeID.featured).count, 16, "No swatch is listed twice")
+        XCTAssertEqual(ZallaThemeID.featured.count, 19)
+        XCTAssertEqual(Set(ZallaThemeID.featured).count, 19, "No swatch is listed twice")
         XCTAssertEqual(ZallaThemeID.featured.suffix(5), [.northwoods, .lakeSuperior, .midnightEmber, .aurora, .oledVoid])
         XCTAssertTrue(Set(ZallaThemeID.featured).isDisjoint(with: ZallaThemeID.secondary))
         // Every pack theme is reachable from the grid.

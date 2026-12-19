@@ -125,7 +125,7 @@ enum SearchEnginePrivacy {
         static let title = "Choose how you search"
         static let enginesNote = "Your searches go to the engine you pick, and each one handles them differently."
         static let zallaPromiseTitle = "Zalla collects nothing"
-        static let zallaPromise = "No account and no analytics. A search only leaves your iPhone when you tap Go."
+        static let zallaPromise = "A search only leaves your iPhone when you tap Go. Zalla does not add its own analytics."
         static let footer = "Based on each company's public privacy policy as of \(SearchEnginePrivacy.ratedOn). A guide, not a guarantee."
     }
 }

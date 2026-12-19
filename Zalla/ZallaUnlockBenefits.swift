@@ -56,20 +56,21 @@ enum ZallaUnlockBenefits {
         var items = [
             Item(
                 title: "Full ad blocking",
-                detail: (rules.map { "\($0.prefix(1).uppercased() + $0.dropFirst()) more rules. " } ?? "")
-                    + "They catch the ads the free list misses, hide leftover ad boxes, and hide cookie notices, newsletter popups, and social widgets.",
+                detail: (rules.map { "Stronger blocking, \($0) more rules." } ?? "Stronger blocking for the ads the free list misses."),
                 symbolName: "shield.checkered"
             ),
-            Item(title: "Your own blocking rules", detail: "Hide any element on a page, and keep your own block and allow lists.", symbolName: "eye.slash.circle"),
+            Item(title: "Your own blocking rules", detail: "Hide any element, and keep your own block and allow lists.", symbolName: "eye.slash.circle"),
             Item(title: "Face ID for private tabs", detail: "Private tabs stay locked until you unlock them.", symbolName: "faceid"),
-            Item(title: "Scheduled auto-clear", detail: "Clear history and website data on launch, daily, or weekly.", symbolName: "clock.arrow.circlepath"),
-            Item(title: "Tab groups", detail: "Sort your tabs into named, colored groups.", symbolName: "rectangle.stack"),
-            Item(title: "Listen to page", detail: "Have articles read aloud to you.", symbolName: "speaker.wave.2"),
+            Item(title: "Scheduled auto-clear", detail: "Clear history and website data on a schedule you pick.", symbolName: "clock.arrow.circlepath"),
+            Item(title: "Tab groups", detail: "Sort tabs into named, colored groups.", symbolName: "rectangle.stack"),
+            Item(title: "Listen to page", detail: "Have an article read aloud.", symbolName: "speaker.wave.2"),
             Item(title: "Edit PDFs", detail: "Fill forms, add text, sign, and highlight.", symbolName: "signature"),
-            Item(title: "Per-site CSS", detail: "Restyle any site your way.", symbolName: "paintbrush"),
+            Item(title: "Per-site CSS", detail: "Restyle any site with your own CSS.", symbolName: "paintbrush"),
+            Item(title: "Search shortcuts", detail: "Jump to a site from the address bar with a short code.", symbolName: "textformat.abc"),
+            Item(title: "Settings backup", detail: "Export and import your layout, shortcuts, rules, and theme.", symbolName: "arrow.up.arrow.down"),
             Item(
                 title: "Theme packs and extra accents",
-                detail: "The Space, Jungle, Volcano, Deep Ocean, Retro Arcade, Neon City, Arctic, and Cherry Blossom packs with matching icons and transitions, extra new tab backgrounds, and \(ZallaThemeID.pro.count) more accents.",
+                detail: "Theme packs and background packs, with matching icons and transitions.",
                 symbolName: "sparkles"
             )
         ]

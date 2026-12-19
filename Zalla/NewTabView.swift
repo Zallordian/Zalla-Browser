@@ -36,6 +36,7 @@ struct NewTabView: View {
     @State private var isEditing = false
     @State private var editingShortcut: HomeShortcut?
     @State private var showAddShortcut = false
+    @State private var showLaterReminder = false
     @FocusState private var searchFocused: Bool
 
     private var theme: ZallaTheme {
@@ -113,7 +114,12 @@ struct NewTabView: View {
                 HolidayBackdrop()
             }
         }
-        .onAppear { shortcuts = HomeShortcuts.load() }
+        .onAppear {
+            shortcuts = HomeShortcuts.load()
+            showLaterReminder = UnlockReminder.shouldShow(
+                surface: .later, record: UnlockReminder.load(), unlocked: unlock.isUnlocked
+            )
+        }
         // Settings can reset the list while this page is still showing underneath.
         .onChange(of: storedShortcuts) { _, _ in shortcuts = HomeShortcuts.load() }
         .sheet(isPresented: $showBackgroundPicker) {
@@ -148,6 +154,9 @@ struct NewTabView: View {
         ScrollView {
             VStack(spacing: 22) {
                 header
+                if showLaterReminder {
+                    UnlockReminderBanner(surface: .later, onDismiss: { showLaterReminder = false })
+                }
                 Spacer(minLength: 12)
                 homeHero
                 searchField
@@ -659,7 +668,8 @@ struct NewTabView: View {
     }
 
     private func submitAddress() {
-        if let url = AddressResolver.resolve(address, engine: currentEngine, customTemplate: customSearchTemplate) {
+        let shortcuts = SearchShortcuts.active(unlocked: ZallaUnlockCache.load())
+        if let url = AddressResolver.resolve(address, engine: currentEngine, customTemplate: customSearchTemplate, shortcuts: shortcuts) {
             tab.load(url)
             searchFocused = false
         }

@@ -73,7 +73,7 @@ struct ImageExportSheet: View {
         busy = true
         defer { busy = false }
         do {
-            shareURL = try ImageExporter.writeTemporary(data: request.data, format: selected)
+            shareURL = try await ImageExporter.writeTemporary(data: request.data, format: selected)
             showShare = true
         } catch {
             status = error.localizedDescription
