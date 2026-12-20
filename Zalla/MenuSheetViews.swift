@@ -150,5 +150,6 @@ struct MenuActionTile: View {
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(title)
+        .accessibilityHint(enabled ? "" : "Unavailable on this page")
     }
 }

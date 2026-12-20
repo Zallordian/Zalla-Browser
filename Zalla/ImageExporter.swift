@@ -45,11 +45,18 @@ enum ImageExportFormat: String, CaseIterable, Identifiable {
 }
 
 enum ImageExporter {
-    static func convert(data: Data, to format: ImageExportFormat, jpegQuality: CGFloat = 0.92) throws -> Data {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            throw ExportError.invalidImage
-        }
+    /// Longest side we decode. Larger photos are scaled down during decode so a huge image never stalls the UI.
+    static let maxPixelLength = 4096
+
+    /// Runs the decode and encode off the main actor. Call this from the export sheet.
+    static func convertOffMain(data: Data, to format: ImageExportFormat, jpegQuality: CGFloat = 0.92) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            try convert(data: data, to: format, jpegQuality: jpegQuality)
+        }.value
+    }
+
+    nonisolated static func convert(data: Data, to format: ImageExportFormat, jpegQuality: CGFloat = 0.92) throws -> Data {
+        let cgImage = try decodedImage(from: data)
         let mutable = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             mutable, format.utType.identifier as CFString, 1, nil
@@ -67,16 +74,18 @@ enum ImageExporter {
         return mutable as Data
     }
 
-    static func writeTemporary(data: Data, format: ImageExportFormat, baseName: String = "zalla-image") throws -> URL {
-        let converted = try convert(data: data, to: format)
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(baseName).\(format.fileExtension)")
-        try converted.write(to: url, options: .atomic)
-        return url
+    static func writeTemporary(data: Data, format: ImageExportFormat, baseName: String = "zalla-image") async throws -> URL {
+        try await Task.detached(priority: .userInitiated) {
+            let converted = try convert(data: data, to: format)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(baseName).\(format.fileExtension)")
+            try converted.write(to: url, options: .atomic)
+            return url
+        }.value
     }
 
     static func saveToPhotos(data: Data, format: ImageExportFormat) async throws {
-        let converted = try convert(data: data, to: format)
+        let converted = try await convertOffMain(data: data, to: format)
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
             throw ExportError.photosDenied
@@ -101,5 +110,27 @@ enum ImageExporter {
             case .photosDenied: return "Photos access is needed to save images."
             }
         }
+    }
+
+    /// Decodes with a thumbnail cap so the full bitmap of a very large photo is never built.
+    nonisolated static func decodedImage(from data: Data) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            throw ExportError.invalidImage
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelLength,
+            kCGImageSourceShouldCacheImmediately: false
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            throw ExportError.invalidImage
+        }
+        return image
+    }
+
+    nonisolated static func pixelSize(of data: Data) throws -> (width: Int, height: Int) {
+        let image = try decodedImage(from: data)
+        return (image.width, image.height)
     }
 }

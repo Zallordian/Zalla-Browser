@@ -18,6 +18,12 @@ enum ThemeTransitionKind: Equatable {
     case arctic
     /// A swirl of petals sweeps across the screen.
     case blossom
+    /// A soft heat shimmer. Sahara. A few dots, then it is gone.
+    case heat
+    /// A few lanterns rise. Lantern.
+    case lanterns
+    /// A few rain streaks. Monsoon.
+    case rain
     // Build 48: light seasonal flair for the free seasonal themes. One shared particle Canvas draws them all.
     /// Snow drifts down. Winter and Christmas.
     case snowfall

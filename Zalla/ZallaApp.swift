@@ -108,6 +108,9 @@ struct ZallaApp: App {
                 await ZallaUnlock.shared.refreshEntitlements()
                 fallBackIfLocked()
                 await browser.runAutoClearIfDue()
+                if hasCompletedOnboarding {
+                    UnlockReminder.noteSession()
+                }
                 ReviewPrompt.noteSession()
             }
             .onChange(of: unlock.isUnlocked) { _, _ in

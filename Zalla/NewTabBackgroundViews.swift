@@ -509,6 +509,41 @@ struct NewTabDecorView: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        case .dunes:
+            Canvas { context, size in
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: size.height * 0.72))
+                path.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.64), control: CGPoint(x: size.width * 0.45, y: size.height * 0.48))
+                path.addLine(to: CGPoint(x: size.width, y: size.height))
+                path.addLine(to: CGPoint(x: 0, y: size.height))
+                path.closeSubpath()
+                context.fill(path, with: .color(Color.white.opacity(0.14)))
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        case .lanterns:
+            Canvas { context, size in
+                let spots: [(CGFloat, CGFloat)] = [(0.22, 0.28), (0.7, 0.22), (0.48, 0.62)]
+                for spot in spots {
+                    let rect = CGRect(x: size.width * spot.0, y: size.height * spot.1, width: 14, height: 22)
+                    context.fill(Path(roundedRect: rect, cornerRadius: 6), with: .color(Color.white.opacity(0.22)))
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        case .rain:
+            Canvas { context, size in
+                for index in 0..<10 {
+                    let x = size.width * (0.08 + CGFloat(index) * 0.09)
+                    let y = size.height * (0.12 + CGFloat(index % 4) * 0.16)
+                    var line = Path()
+                    line.move(to: CGPoint(x: x, y: y))
+                    line.addLine(to: CGPoint(x: x + 6, y: y + 18))
+                    context.stroke(line, with: .color(Color.white.opacity(0.28)), lineWidth: 1.5)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 

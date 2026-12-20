@@ -49,6 +49,8 @@ enum AboutLinks {
     static let privacy = URL(string: "https://zalla.gg/privacy")!
     static let support = URL(string: "https://zalla.gg/support")!
     static let feedbackEmail = "ZallaBrowser@pm.me"
+    /// The App Store page. Shared from Settings. No request is made until the person taps Share.
+    static let appStore = URL(string: "https://apps.apple.com/app/id6814680880")!
     static var feedbackURL: URL { URL(string: "mailto:\(feedbackEmail)?subject=Zalla%20feedback")! }
     /// Flip to true once the real story copy replaces the placeholder below.
     static let showsStory = false
@@ -148,7 +150,7 @@ enum SafetyOverview {
             ),
             SafetyItem(
                 title: "Your data stays here",
-                detail: "Bookmarks, history, and settings are saved on this device. No account, no analytics, no advertising SDKs.",
+                detail: "Bookmarks, history, and settings are saved on this device. No analytics and no advertising SDKs.",
                 status: "On this device", isOn: true
             )
         ]

@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 enum SettingsCopy {
     /// Shown in the Reset the App confirmation. BrowserStore.resetApp also clears downloads, so this says so.
     static let resetMessage = "Every setting goes back to its default. Your tabs, history, downloads, cookies, and website data are deleted too. Bookmarks are kept."
+    /// Our promise. Says where the library lives, without a claim about accounts.
+    static let libraryStaysHere = "Your library stays on this iPhone"
 }
 
 extension BookmarkHTML {

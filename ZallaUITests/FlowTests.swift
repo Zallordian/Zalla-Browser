@@ -385,6 +385,7 @@ final class FlowTests: ZallaUITestCase {
         let themes = [
             "Zalla Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet", "Ocean", "Forest", "Space",
             "Jungle", "Volcano", "Deep Ocean", "Retro Arcade", "Neon City", "Arctic", "Cherry Blossom",
+            "Sahara", "Lantern", "Monsoon",
             "Northwoods", "Lake Superior", "Midnight Ember", "Aurora", "OLED Void",
             "New Year's", "Winter", "Valentine's Day", "Saint Patrick's Day", "Easter", "Spring",
             "Memorial Day", "Summer", "Fourth of July", "Halloween", "Fall Harvest", "Christmas", "Winter Holidays"
@@ -946,13 +947,186 @@ final class FlowTests: ZallaUITestCase {
         return true
     }
 
+    func test15_unlockUpdate() {
+        executionTimeAllowance = 420
+        session.notes.line("unlock update")
+        session.launch(appearance: "light")
+        guard session.openSettings() else {
+            XCTFail("Settings did not open")
+            return
+        }
+        guard openSettingsPage("About and Support") else {
+            XCTFail("About and Support did not open")
+            return
+        }
+        session.pause(0.4)
+        guard session.tap("Zalla Unlock", timeout: 4) else {
+            XCTFail("Zalla Unlock did not open")
+            return
+        }
+        session.pause(0.8)
+        let buy = session.app.buttons["Unlock for $1.99"]
+        let restore = session.app.buttons["Restore Purchases"]
+        guard buy.waitForExistence(timeout: 6), restore.waitForExistence(timeout: 3) else {
+            XCTFail("The buy and restore buttons should be on the Unlock sheet")
+            return
+        }
+        session.shot("unlock11", "unlock-sheet")
+        let window = session.app.windows.firstMatch.frame.height
+        let screen = window > 200 ? window : session.app.frame.height
+        XCTAssertGreaterThan(screen, 200)
+        XCTAssertTrue(buy.isHittable, "Buy should be on screen without scrolling")
+        XCTAssertTrue(restore.isHittable, "Restore should be on screen without scrolling")
+        XCTAssertGreaterThan(buy.frame.maxY, screen * 0.5, "Buy stays in the lower half of the sheet")
+        XCTAssertGreaterThan(restore.frame.maxY, screen * 0.5, "Restore stays in the lower half of the sheet")
+        XCTAssertTrue(buy.label.contains("Unlock"))
+        let preview = session.app.otherElements["unlock.preview"]
+        if !preview.exists {
+            XCTAssertTrue(session.app.staticTexts["Theme packs"].exists, "Theme pack preview is missing")
+        }
+        session.dismissSheet()
+        if !session.app.navigationBars["About and Support"].exists && !session.app.navigationBars["Settings"].exists {
+            _ = session.openSettings()
+            _ = openSettingsPage("About and Support")
+        }
+        let share = session.app.buttons["settings.shareZalla"]
+        for _ in 0..<5 where !share.exists {
+            session.app.swipeUp()
+            session.pause(0.3)
+        }
+        XCTAssertTrue(share.waitForExistence(timeout: 4), "Share Zalla is not in Settings")
+        session.shot("unlock11", "settings-share")
+        session.dismissSheet()
+
+        session.launch(appearance: "dark", unlock: true)
+        if session.openSettings(), openSettingsPage("Appearance"), tapVisible(containing: "Theme and Accent") {
+            session.pause(0.5)
+            for name in ["Sahara", "Lantern", "Monsoon"] {
+                if tapTheme(name) {
+                    session.pause(0.7)
+                    session.dismissAlerts()
+                    session.shot("unlock11", "theme-\(name.lowercased())")
+                    _ = session.tap("Keep current icon", timeout: 2)
+                } else {
+                    XCTFail("Missing theme \(name)")
+                }
+            }
+        } else {
+            XCTFail("Theme picker did not open")
+        }
+        session.dismissSheet()
+
+        session.launch(appearance: "light", url: Shots.fixtureBase + "/fixed-dark.html")
+        session.pause(1.4)
+        var openedPrivacy = false
+        if session.openMenu(), (session.tap("This site", timeout: 4) || session.reveal("This site", swipes: 3) && session.tap("This site", timeout: 3)) {
+            openedPrivacy = true
+        } else if session.app.buttons["site.privacy"].waitForExistence(timeout: 4) {
+            session.app.buttons["site.privacy"].tap()
+            openedPrivacy = true
+        }
+        XCTAssertTrue(openedPrivacy, "Per-site privacy did not open")
+        session.pause(0.6)
+        session.shot("unlock11", "site-privacy")
+        let blocking = session.app.switches["Blocking on this site"]
+        XCTAssertTrue(blocking.waitForExistence(timeout: 4) || session.app.staticTexts["Blocking on this site"].exists)
+    }
+
+    /// Dark mode, top and scrolled, for every search engine, then every toolbar layout.
+    func test16_searchEngineChrome() {
+        executionTimeAllowance = 900
+        let sites = [
+            ("google", "https://www.google.com"),
+            ("duckduckgo", "https://duckduckgo.com"),
+            ("brave", "https://search.brave.com/search?q=zalla"),
+            ("bing", "https://www.bing.com"),
+            ("bing-results", "https://www.bing.com/search?q=zalla"),
+            ("startpage", "https://www.startpage.com/search?q=zalla"),
+            ("ecosia", "https://www.ecosia.org/search?q=zalla"),
+            ("kagi", "https://kagi.com/search?q=zalla"),
+            ("custom", "https://en.wikipedia.org/w/index.php?search=zalla")
+        ]
+        for (name, url) in sites {
+            session.notes.line("engine \(name)")
+            session.launch(appearance: "dark", url: url)
+            _ = session.waitForWeb(timeout: 16)
+            session.pause(3.0)
+            session.shot("engines", "dark-\(name)-top")
+            session.swipePage(up: true, times: 2)
+            session.pause(2.0)
+            session.shot("engines", "dark-\(name)-bottom")
+        }
+        let layouts: [(String, [String])] = [
+            ("Safari Style", ["Bottom"]),
+            ("Classic", ["Bottom", "Top"]),
+            ("Compact", ["Bottom", "Top"]),
+            ("Quick Action", ["Bottom", "Top"])
+        ]
+        let page = Shots.fixtureBase + "/fixed-dark.html"
+        for (layout, places) in layouts {
+            for place in places {
+                session.launch(appearance: "dark", url: page)
+                _ = session.waitForWeb(timeout: 8)
+                guard chooseLayout(layout, place: place) else {
+                    session.notes.line("miss engine layout \(layout) \(place)")
+                    continue
+                }
+                leaveToBrowser()
+                session.pause(0.6)
+                let file = layout.lowercased().replacingOccurrences(of: " ", with: "-")
+                session.shot("engines", "layout-\(file)-\(place.lowercased())-top")
+                session.swipePage(up: true, times: 1)
+                session.pause(0.4)
+                session.shot("engines", "layout-\(file)-\(place.lowercased())-bottom")
+            }
+        }
+    }
+
+    /// Taps a control whose label contains `text` and whose frame is on screen.
+    /// Checking `isHittable` on an off-screen settings row fails the test outright.
+    private func tapVisible(containing text: String) -> Bool {
+        let predicate = NSPredicate(format: "label CONTAINS %@", text)
+        let window = session.app.windows.firstMatch.frame
+        for _ in 0..<6 {
+            for query in [session.app.buttons, session.app.cells, session.app.staticTexts] {
+                let matches = query.matching(predicate)
+                let count = min(matches.count, 6)
+                for index in 0..<count {
+                    let match = matches.element(boundBy: index)
+                    guard match.exists else { continue }
+                    let frame = match.frame
+                    guard frame.width > 8, frame.height > 8,
+                          frame.minY > window.minY + 8, frame.maxY < window.maxY - 8 else { continue }
+                    match.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return true
+                }
+            }
+            session.app.swipeUp()
+            session.pause(0.3)
+        }
+        session.notes.line("miss visible \(text)")
+        return false
+    }
+
+    /// Settings rows near the bottom are off screen until the list moves.
+    private func openSettingsPage(_ title: String) -> Bool {
+        if session.tap(title, timeout: 2) { return true }
+        for _ in 0..<6 {
+            session.app.swipeUp()
+            session.pause(0.3)
+            if session.tap(title, timeout: 1.5) { return true }
+        }
+        session.notes.line("miss settings page \(title)")
+        return false
+    }
+
     private func tapTheme(_ name: String) -> Bool {
         let predicate = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
         for _ in 0..<2 {
             session.app.swipeDown()
             session.pause(0.15)
         }
-        for _ in 0..<4 {
+        for _ in 0..<8 {
             let match = session.app.buttons.matching(predicate).allElementsBoundByIndex.first { $0.isHittable }
             if let match {
                 match.tap()

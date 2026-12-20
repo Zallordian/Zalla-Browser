@@ -122,6 +122,36 @@ enum ThemePacks {
             backgroundPresetID: "hanami",
             transition: .blossom,
             symbolName: "leaf.circle"
+        ),
+        ThemePack(
+            id: "sahara",
+            name: "Sahara",
+            tagline: "Warm sand, a low sun, and a soft heat shimmer on refresh.",
+            themeID: .sahara,
+            icon: .sahara,
+            backgroundPresetID: "saharaSun",
+            transition: .heat,
+            symbolName: "sun.max"
+        ),
+        ThemePack(
+            id: "lantern",
+            name: "Lantern",
+            tagline: "Amber light, paper lanterns, and a slow rise of glow on refresh.",
+            themeID: .lantern,
+            icon: .lantern,
+            backgroundPresetID: "lanternGlow",
+            transition: .lanterns,
+            symbolName: "lightbulb.fill"
+        ),
+        ThemePack(
+            id: "monsoon",
+            name: "Monsoon",
+            tagline: "Storm blue, a few rain streaks, and a quiet wash on refresh.",
+            themeID: .monsoon,
+            icon: .monsoon,
+            backgroundPresetID: "monsoonCloud",
+            transition: .rain,
+            symbolName: "cloud.rain"
         )
     ]
 

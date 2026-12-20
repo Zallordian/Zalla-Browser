@@ -51,6 +51,9 @@ struct ThemeTransitionOverlay: View {
             case .neon: NeonCanvas(progress: progress)
             case .arctic: ArcticCanvas(progress: progress)
             case .blossom: BlossomCanvas(progress: progress)
+            case .heat: GentlePackCanvas(style: .heat, progress: progress)
+            case .lanterns: GentlePackCanvas(style: .lanterns, progress: progress)
+            case .rain: GentlePackCanvas(style: .rain, progress: progress)
             case .snowfall, .holiday, .bats, .leaves, .fireworks, .hearts, .shamrocks, .petals, .sunShimmer, .stars:
                 SeasonalCanvas(kind: playing.kind, progress: progress)
             }
@@ -68,6 +71,9 @@ struct ThemeTransitionOverlay: View {
         case .neon: return Color(red: 0.12, green: 0.03, blue: 0.24)
         case .arctic: return Color(red: 0.55, green: 0.8, blue: 0.93)
         case .blossom: return Color(red: 0.93, green: 0.55, blue: 0.7)
+        case .heat: return Color(red: 0.89, green: 0.63, blue: 0.29)
+        case .lanterns: return Color(red: 0.88, green: 0.48, blue: 0.24)
+        case .rain: return Color(red: 0.24, green: 0.35, blue: 0.60)
         case .snowfall: return Color(red: 0.85, green: 0.92, blue: 1.0)
         case .holiday: return Color(red: 0.95, green: 0.72, blue: 0.35)
         case .bats: return Color(red: 0.2, green: 0.08, blue: 0.24)

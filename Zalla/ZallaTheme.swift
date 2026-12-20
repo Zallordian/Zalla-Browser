@@ -19,6 +19,10 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
     case neonCity
     case arctic
     case cherryBlossom
+    // Unlock update Pro packs. Existing packs above are unchanged.
+    case sahara
+    case lantern
+    case monsoon
     // Build 47 Pro accents (Zalla Unlock), each with its own icon.
     case northwoods
     case lakeSuperior
@@ -46,6 +50,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
     var requiresUnlock: Bool {
         switch self {
         case .jungle, .volcano, .deepOcean, .arcade, .neonCity, .arctic, .cherryBlossom: return true
+        case .sahara, .lantern, .monsoon: return true
         case .northwoods, .lakeSuperior, .midnightEmber, .aurora, .oledVoid: return true
         default: return false
         }
@@ -79,6 +84,9 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
         case .neonCity: return "Neon City"
         case .arctic: return "Arctic"
         case .cherryBlossom: return "Cherry Blossom"
+        case .sahara: return "Sahara"
+        case .lantern: return "Lantern"
+        case .monsoon: return "Monsoon"
         case .northwoods: return "Northwoods"
         case .lakeSuperior: return "Lake Superior"
         case .midnightEmber: return "Midnight Ember"
@@ -101,7 +109,7 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
     }
 
     /// Featured accents shown first in Settings (refined, not a wall of chips).
-    static var featured: [ZallaThemeID] { [.zallaRed, .ocean, .forest, .space, .jungle, .volcano, .deepOcean, .arcade, .neonCity, .arctic, .cherryBlossom, .northwoods, .lakeSuperior, .midnightEmber, .aurora, .oledVoid] }
+    static var featured: [ZallaThemeID] { [.zallaRed, .ocean, .forest, .space, .jungle, .volcano, .deepOcean, .arcade, .neonCity, .arctic, .cherryBlossom, .sahara, .lantern, .monsoon, .northwoods, .lakeSuperior, .midnightEmber, .aurora, .oledVoid] }
 
     /// Secondary rainbow accents, presented more quietly.
     static var secondary: [ZallaThemeID] {
@@ -128,6 +136,9 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
         case .neonCity: return .neonCity
         case .arctic: return .arctic
         case .cherryBlossom: return .cherryBlossom
+        case .sahara: return .sahara
+        case .lantern: return .lantern
+        case .monsoon: return .monsoon
         case .northwoods: return .northwoods
         case .lakeSuperior: return .lakeSuperior
         case .midnightEmber: return .midnightEmber
@@ -169,6 +180,9 @@ enum ZallaThemeID: String, CaseIterable, Identifiable, Codable {
         case .neonCity: return "E83CFF"
         case .arctic: return "5AB8E8"
         case .cherryBlossom: return "F0709C"
+        case .sahara: return "E2A04A"
+        case .lantern: return "E07A3D"
+        case .monsoon: return "3D5A99"
         case .northwoods: return "2E6B4F"
         case .lakeSuperior: return "4A6F8F"
         case .midnightEmber: return "C2361F"
@@ -300,6 +314,12 @@ struct ZallaTheme: Equatable {
             return ZallaTheme(id: id, primary: hex("5AB8E8"), bright: hex("8AD2F5"), deep: hex("2A7BAF"), highlight: hex("CBEFFF"), gradientEnd: hex("7FA8F5"))
         case .cherryBlossom:
             return ZallaTheme(id: id, primary: hex("F0709C"), bright: hex("FF92B8"), deep: hex("B03F68"), highlight: hex("FFC2D6"), gradientEnd: hex("E86FB8"))
+        case .sahara:
+            return ZallaTheme(id: id, primary: hex("E2A04A"), bright: hex("F3C56E"), deep: hex("A86B28"), highlight: hex("FFE1A3"), gradientEnd: hex("D4783A"))
+        case .lantern:
+            return ZallaTheme(id: id, primary: hex("E07A3D"), bright: hex("F5A15A"), deep: hex("8C3A22"), highlight: hex("FFD0A1"), gradientEnd: hex("C4483A"))
+        case .monsoon:
+            return ZallaTheme(id: id, primary: hex("3D5A99"), bright: hex("6E86C4"), deep: hex("1C2C55"), highlight: hex("A9C4E8"), gradientEnd: hex("2A3E78"))
         case .northwoods:
             return ZallaTheme(id: id, primary: hex("2E6B4F"), bright: hex("4A8F6C"), deep: hex("173D2C"), highlight: hex("F2B84B"), gradientEnd: hex("D49A3A"))
         case .lakeSuperior:
@@ -432,6 +452,9 @@ enum AppIconPreference: String, CaseIterable, Identifiable {
     case neonCity = "NeonCity"
     case arctic = "Arctic"
     case cherryBlossom = "CherryBlossom"
+    case sahara = "Sahara"
+    case lantern = "Lantern"
+    case monsoon = "Monsoon"
     case northwoods = "Northwoods"
     case lakeSuperior = "LakeSuperior"
     case midnightEmber = "MidnightEmber"
@@ -478,6 +501,7 @@ enum AppIconPreference: String, CaseIterable, Identifiable {
     var requiresUnlock: Bool {
         switch self {
         case .jungle, .volcano, .deepOcean, .arcade, .neonCity, .arctic, .cherryBlossom: return true
+        case .sahara, .lantern, .monsoon: return true
         case .northwoods, .lakeSuperior, .midnightEmber, .aurora, .oledVoid: return true
         default: return false
         }

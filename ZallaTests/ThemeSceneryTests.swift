@@ -273,7 +273,7 @@ final class ThemeScenerySecondBatchTests: XCTestCase {
         XCTAssertEqual(ThemePacks.pack(for: "neonCity")?.transition, .neon)
         XCTAssertEqual(ThemePacks.pack(for: "arctic")?.transition, .arctic)
         XCTAssertEqual(ThemePacks.pack(for: "cherryBlossom")?.transition, .blossom)
-        XCTAssertEqual(ThemePacks.all.count, 8)
+        XCTAssertEqual(ThemePacks.all.count, 11)
         for id in ["neoncity", "arctic", "cherryblossom"] {
             let presets = NewTabCatalog.presets(inPack: id)
             XCTAssertEqual(presets.count, 3, id)

@@ -152,6 +152,11 @@ struct HTTPSOnlyExceptions {
         hosts.insert(key)
     }
 
+    mutating func remove(_ host: String) {
+        guard let key = HTTPSOnly.normalizedHost(host) else { return }
+        hosts.remove(key)
+    }
+
     mutating func removeAll() {
         hosts.removeAll()
     }

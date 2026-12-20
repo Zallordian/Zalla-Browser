@@ -58,6 +58,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     case downloads, networkSpeed, widgets, exportBookmarks, howTo
     // Support and About
     case supportZalla, privacyPolicy, support, acknowledgements, about
+    case searchShortcuts, settingsBackup, shareZalla
 
     var id: String { rawValue }
 
@@ -65,14 +66,14 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         switch self {
         case .defaultBrowser, .addWidgets, .importBookmarks: return .top
         case .contentBlocking, .privacyShield, .privacyReport, .zallaUnlock, .themePacks, .videoSaver: return .features
-        case .searchEngine, .location, .websiteLocation, .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions: return .general
+        case .searchEngine, .location, .websiteLocation, .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .searchShortcuts: return .general
         case .privateTabLock, .autoClear, .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
         case .appearance, .themeAndAccent, .appIcon, .newTabPage, .pageZoom: return .display
         case .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .statusBarColor,
              .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
              .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade: return .toolbarAndTabs
-        case .downloads, .networkSpeed, .widgets, .exportBookmarks, .howTo: return .tools
-        case .supportZalla, .privacyPolicy, .support, .acknowledgements, .about: return .support
+        case .downloads, .networkSpeed, .widgets, .exportBookmarks, .howTo, .settingsBackup: return .tools
+        case .supportZalla, .privacyPolicy, .support, .acknowledgements, .about, .shareZalla: return .support
         }
     }
 
@@ -132,6 +133,9 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .support: return "Support"
         case .acknowledgements: return "Acknowledgements"
         case .about: return "About Zalla"
+        case .searchShortcuts: return "Search Shortcuts"
+        case .settingsBackup: return "Settings Backup"
+        case .shareZalla: return "Share Zalla"
         }
     }
 
@@ -191,6 +195,9 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .support: return "questionmark.circle"
         case .acknowledgements: return "text.book.closed"
         case .about: return "info.circle"
+        case .searchShortcuts: return "textformat.abc"
+        case .settingsBackup: return "arrow.up.arrow.down"
+        case .shareZalla: return "square.and.arrow.up"
         }
     }
 
@@ -202,7 +209,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
             return .toggle
         case .searchEngine, .websiteLocation, .appearance, .addressBar, .barLayout, .toolbarStyle:
             return .picker
-        case .importBookmarks, .exportBookmarks, .zallaUnlock:
+        case .importBookmarks, .exportBookmarks, .zallaUnlock, .settingsBackup, .shareZalla:
             return .action
         case .clearData, .resetApp:
             return .destructive
@@ -226,6 +233,9 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .pageSnapshots: return "Kept in memory, never for private tabs"
         case .browsingHaptics: return "Tab switch, pull to refresh, and Back"
         case .quietAccent: return "Gray icons, accent when pressed"
+        case .searchShortcuts: return "Short codes like !w and !yt"
+        case .settingsBackup: return "A file on this iPhone"
+        case .shareZalla: return "Send the App Store page"
         default: return nil
         }
     }
@@ -233,7 +243,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     /// Needs Zalla Unlock to use.
     var needsUnlock: Bool {
         switch self {
-        case .privateTabLock, .autoClear: return true
+        case .privateTabLock, .autoClear, .searchShortcuts, .settingsBackup: return true
         default: return false
         }
     }
@@ -283,6 +293,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .quietAccent: return ["safariBarQuietAccent"]
         case .titleCrossfade: return ["pillTitleCrossfade"]
         case .widgets, .addWidgets: return ["widgetsShareData", "searchKeyboardReady"]
+        case .searchShortcuts: return [SearchShortcuts.storageKey]
         default: return []
         }
     }

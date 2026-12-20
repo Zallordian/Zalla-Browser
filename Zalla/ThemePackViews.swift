@@ -14,6 +14,7 @@ struct ThemePacksView: View {
     @State private var message: String?
     @State private var previewKind: ThemeTransitionKind = .jungle
     @State private var previewPulse = 0
+    @State private var showReminder = false
 
     private var previewPlan: ThemeTransitionPlan? {
         ThemeTransitionPlan.make(
@@ -24,6 +25,11 @@ struct ThemePacksView: View {
 
     var body: some View {
         List {
+            if showReminder {
+                Section {
+                    UnlockReminderBanner(surface: .themePicker, onDismiss: { showReminder = false })
+                }
+            }
             ForEach(ThemePacks.all) { pack in
                 Section {
                     packCard(pack)
@@ -47,7 +53,7 @@ struct ThemePacksView: View {
             } footer: {
                 Text(reduceMotion
                      ? "Reduce Motion is on, so transitions are a quick fade."
-                     : "A leafy curtain for Jungle, a rocket for Space, lava for Volcano, a wave for Deep Ocean, pixels for Retro Arcade, a neon wipe for Neon City, frost for Arctic, and petals for Cherry Blossom. They play for about a second when you refresh and when you apply a theme.")
+                     : "A leafy curtain for Jungle, a rocket for Space, lava for Volcano, a wave for Deep Ocean, pixels for Retro Arcade, a neon wipe for Neon City, frost for Arctic, and petals for Cherry Blossom. Sahara, Lantern, and Monsoon use a few quiet shapes. They play for about a second when you refresh and when you apply a theme.")
             }
             if let message {
                 Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
@@ -56,6 +62,11 @@ struct ThemePacksView: View {
         .navigationTitle("Theme packs")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showUpsell) { ZallaUnlockSheet() }
+        .onAppear {
+            showReminder = UnlockReminder.shouldShow(
+                surface: .themePicker, record: UnlockReminder.load(), unlocked: unlock.isUnlocked
+            )
+        }
         .overlay {
             ThemeTransitionOverlay(plan: previewPlan, pulse: previewPulse)
         }
