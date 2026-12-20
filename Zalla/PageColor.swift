@@ -149,6 +149,17 @@ enum PageColor {
         return PageRGB(red: color.red, green: color.green, blue: color.blue)
     }
 
+    /// Color for the regions the page itself does not paint: rubber banding, and the gutters under the status bar
+    /// and the bottom bar. The sampled page color wins, then an opaque theme color. Nil means the system canvas,
+    /// which follows Light and Dark, so the filler is never a fixed black.
+    static func backdrop(sample: PageRGB?, theme: PageRGB?) -> PageRGB? {
+        if let sample {
+            return PageRGB(red: sample.red, green: sample.green, blue: sample.blue)
+        }
+        guard let theme, theme.alpha >= 0.9 else { return nil }
+        return PageRGB(red: theme.red, green: theme.green, blue: theme.blue)
+    }
+
     /// The color for the status bar area, in order: what is actually painted at the top edge of the viewport, the
     /// page's theme-color (the script already picks the one that matches dark mode), the body background, the html
     /// background, and finally white (a page that paints nothing shows the white canvas).

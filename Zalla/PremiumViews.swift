@@ -161,6 +161,13 @@ struct PrivateLockView: View {
                     browser.closePrivateTabs()
                 }
                 .font(.subheadline)
+                #if DEBUG
+                if DebugLaunch.forcesPrivateLock, browser.mediaPausedProof {
+                    Text("Video paused")
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("mediaPaused")
+                }
+                #endif
             }
         }
         .accessibilityAddTraits(.isModal)
@@ -171,6 +178,9 @@ struct PrivateLockView: View {
                 asked = false
             } else if scenePhase == .active, !asked {
                 asked = true
+                #if DEBUG
+                if DebugLaunch.forcesPrivateLock { return }
+                #endif
                 await browser.unlockPrivateTabs()
             }
         }

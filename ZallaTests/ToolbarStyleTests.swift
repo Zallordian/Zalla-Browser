@@ -66,6 +66,49 @@ final class ToolbarStyleTests: XCTestCase {
         XCTAssertLessThanOrEqual(widest + QuickActionLayout.buttonSize / 2, 187.5)
     }
 
+    func testQuickActionLabelsDoNotTouch() {
+        let titles = QuickActionItem.allCases.map(\.title)
+        let width: CGFloat = 402
+        let originX = width / 2
+        for scale in [CGFloat(1), 1.6, 2.4] {
+            let buttons = (0..<titles.count).map {
+                QuickActionLayout.offset(index: $0, count: titles.count, placement: .bottom)
+            }
+            let sizes = titles.map { QuickActionLayout.captionBox(title: $0, scale: scale) }
+            let centers = QuickActionLayout.labelCenters(
+                buttons: buttons, sizes: sizes, outward: -1, originX: originX, width: width
+            )
+            XCTAssertEqual(centers.count, titles.count)
+            for index in centers.indices {
+                let size = sizes[index]
+                let minX = 8 + size.width / 2 - originX
+                let maxX = width - 8 - size.width / 2 - originX
+                XCTAssertGreaterThanOrEqual(centers[index].width, minX - 0.5, titles[index])
+                XCTAssertLessThanOrEqual(centers[index].width, maxX + 0.5, titles[index])
+                for other in (index + 1)..<centers.count {
+                    XCTAssertFalse(
+                        Self.boxesTouch(centers[index], sizes[index], centers[other], sizes[other], gap: 16),
+                        "\(titles[index]) overlaps \(titles[other]) at scale \(scale)"
+                    )
+                }
+                XCTAssertFalse(
+                    Self.boxesTouch(
+                        centers[index], sizes[index], buttons[index],
+                        CGSize(width: QuickActionLayout.buttonSize, height: QuickActionLayout.buttonSize),
+                        gap: 16
+                    ),
+                    "\(titles[index]) overlaps its button at scale \(scale)"
+                )
+            }
+        }
+    }
+
+    private static func boxesTouch(_ a: CGSize, _ aSize: CGSize, _ b: CGSize, _ bSize: CGSize, gap: CGFloat) -> Bool {
+        let dx = abs(a.width - b.width)
+        let dy = abs(a.height - b.height)
+        return dx < (aSize.width + bSize.width) / 2 + gap && dy < (aSize.height + bSize.height) / 2 + gap
+    }
+
     func testQuickActionFanClearsTheToolbarRow() {
         let count = QuickActionItem.allCases.count
         for placement in [AddressBarPlacement.bottom, AddressBarPlacement.top] {
@@ -111,7 +154,7 @@ final class ToolbarStyleTests: XCTestCase {
     func testCompactPillTitleForNewTab() {
         XCTAssertEqual(
             CompactAddressChrome.pillTitle(hasPage: false, pageTitle: "", isReaderActive: false),
-            "Search or enter a website"
+            ""
         )
     }
 

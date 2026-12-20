@@ -80,7 +80,17 @@ enum DownloadsStore {
             guard FileManager.default.fileExists(atPath: manifestURL.path) else { return [] }
             let records = try JSONDecoder().decode([DownloadRecord].self, from: Data(contentsOf: manifestURL))
             LibraryBackup.relaxProtection(of: manifestURL)
-            return recovered(records)
+            let recoveredRecords = recovered(records)
+            let split = separatingPrivate(recoveredRecords)
+            for record in split.drop {
+                if let url = record.localFileURL {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+            if !split.drop.isEmpty {
+                try? save(split.keep)
+            }
+            return split.keep
         } catch {
             // Keep the unreadable list to one side before the next save replaces it.
             if FileManager.default.fileExists(atPath: manifestURL.path) {
@@ -111,6 +121,20 @@ enum DownloadsStore {
             }
             return copy
         }
+    }
+
+    /// Private downloads are deleted with the private tabs. They are not kept for the next launch.
+    static func separatingPrivate(_ records: [DownloadRecord]) -> (keep: [DownloadRecord], drop: [DownloadRecord]) {
+        var keep: [DownloadRecord] = []
+        var drop: [DownloadRecord] = []
+        for record in records {
+            if record.isPrivate {
+                drop.append(record)
+            } else {
+                keep.append(record)
+            }
+        }
+        return (keep, drop)
     }
 
     /// Only plain web addresses can be fetched again. blob: and data: downloads came from a page that is gone.

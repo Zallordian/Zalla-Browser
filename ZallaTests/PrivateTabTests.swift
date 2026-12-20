@@ -29,6 +29,10 @@ final class PrivateTabTests: XCTestCase {
             popup.webView.configuration.websiteDataStore === opener.webView.configuration.websiteDataStore,
             "Popups share the opener's data store so sign-in popups keep their session"
         )
+        XCTAssertFalse(
+            popup.webView.configuration.userContentController === opener.webView.configuration.userContentController,
+            "Each tab keeps its own script controller"
+        )
     }
 
 }

@@ -18,10 +18,14 @@ struct MenuPrivacyCard: View {
                     .foregroundStyle(.tertiary)
             }
             HStack(alignment: .top, spacing: 8) {
+                MenuStatTile(value: counts.blocks, label: "Blocks")
+                MenuStatTile(value: counts.cookieBannerDismissed, label: "Cookie banners")
                 MenuStatTile(value: counts.linkCleaned, label: "Links cleaned")
-                MenuStatTile(value: counts.httpsUpgrade, label: "Secure upgrades")
-                MenuStatTile(value: counts.cookieBannerDismissed, label: "Cookie banners closed")
             }
+            Text(totalsLine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(statusLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -29,6 +33,17 @@ struct MenuPrivacyCard: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the privacy report")
+    }
+
+    private var totalsLine: String {
+        let session = PrivacyReport.session.blocks
+        if counts.blocks == 0 && session == 0 {
+            return "Nothing counted yet. Zalla adds to this only when it cleans a link, upgrades a connection, or closes a cookie banner."
+        }
+        if session > 0 {
+            return "Saved on this iPhone. \(session) this session."
+        }
+        return "Saved on this iPhone."
     }
 
     private var statusLine: String {

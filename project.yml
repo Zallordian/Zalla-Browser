@@ -9,6 +9,9 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "52"
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
 targets:
   Zalla:
     type: application
@@ -228,13 +231,17 @@ targets:
               CFBundleIconFiles:
                 - AppIconChristmas
               UIPrerenderedIcon: false
+            AppIconWinterHolidays:
+              CFBundleIconFiles:
+                - AppIconWinterHolidays
+              UIPrerenderedIcon: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zalla.browser
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconTinted AppIconOrange AppIconYellow AppIconGreen AppIconBlue AppIconIndigo AppIconViolet AppIconOcean AppIconForest AppIconSpace AppIconJungle AppIconVolcano AppIconDeepOcean AppIconRetroArcade AppIconNeonCity AppIconArctic AppIconCherryBlossom AppIconNorthwoods AppIconLakeSuperior AppIconMidnightEmber AppIconAurora AppIconOLEDVoid AppIconNewYear AppIconWinter AppIconValentines AppIconStPatricks AppIconEaster AppIconSpring AppIconMemorialDay AppIconSummer AppIconFourthOfJuly AppIconHalloween AppIconHarvest AppIconChristmas
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconTinted AppIconOrange AppIconYellow AppIconGreen AppIconBlue AppIconIndigo AppIconViolet AppIconOcean AppIconForest AppIconSpace AppIconJungle AppIconVolcano AppIconDeepOcean AppIconRetroArcade AppIconNeonCity AppIconArctic AppIconCherryBlossom AppIconNorthwoods AppIconLakeSuperior AppIconMidnightEmber AppIconAurora AppIconOLEDVoid AppIconNewYear AppIconWinter AppIconValentines AppIconStPatricks AppIconEaster AppIconSpring AppIconMemorialDay AppIconSummer AppIconFourthOfJuly AppIconHalloween AppIconHarvest AppIconChristmas AppIconWinterHolidays
   # Widgets (Build 29). Own bundle ID, own provisioning profile, same App Group as the app.
   # To drop widgets entirely: remove this target, the ZallaWidgets dependency above, and the ZallaWidgets folder.
   # See docs/WIDGETS.md for the Apple Developer portal steps this target needs before it can be signed.
@@ -273,6 +280,19 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
+  # UI tests drive the real app on the simulator and save screenshots. They are not part of Release.
+  ZallaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - ZallaUITests
+    dependencies:
+      - target: Zalla
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Zalla
+        TARGETED_DEVICE_FAMILY: "1"
 schemes:
   Zalla:
     build:
@@ -282,4 +302,10 @@ schemes:
       config: Debug
       storeKitConfiguration: Zalla.storekit
     test:
-      targets: [ZallaTests]
+      targets:
+        - name: ZallaTests
+          parallelizable: false
+          randomExecutionOrder: false
+        - name: ZallaUITests
+          parallelizable: false
+          randomExecutionOrder: false

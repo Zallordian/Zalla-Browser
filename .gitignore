@@ -1,6 +1,8 @@
 .DS_Store
 DerivedData/
 build/
+artifacts/
+tools/ios-preview-fixtures/huge.jpg
 *.xcuserstate
 xcuserdata/
 Zalla.xcodeproj/

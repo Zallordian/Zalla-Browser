@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="theme-color" content="#3a3d4a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  html, body { margin: 0; background: #3a3d4a; color: white; font: 20px -apple-system, sans-serif; }
+  a, button { display: block; margin: 20px 16px; padding: 28px 12px; background: #5865F2; color: white;
+              font-size: 22px; text-align: center; border: 0; border-radius: 12px; width: calc(100% - 32px); }
+</style>
+</head>
+<body>
+<p>PARENT PAGE marker</p>
+<a href="popup-child.html" target="_blank">OPEN BLANK TAB</a>
+<button onclick="window.open('popup-child.html','zallaChild')">WINDOW OPEN</button>
+<p>Gutters on this page should stay #3a3d4a after the new tab opens.</p>
+</body>
+</html>

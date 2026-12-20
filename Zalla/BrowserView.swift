@@ -54,6 +54,7 @@ struct BrowserView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .presentationDetents(detents(for: item))
+            .presentationContentInteraction(item == .menu ? .scrolls : .resizes)
             .presentationDragIndicator(.visible)
         }
         .onChange(of: browser.isBurning) { _, _ in
@@ -295,11 +296,15 @@ private struct TabContent: View {
             beginCompactAddressEditing()
         }
     }
-    /// Safe-area edges the page layer extends into. The top stays out while the status bar strip is painted. The
-    /// scroll view then adds no automatic top inset of its own, so the chrome height alone keeps the page clear of
-    /// the banner and top bar.
+    /// Safe-area edges the page layer extends into. The top stays out while the status bar strip is painted, and on
+    /// systems before iOS 26 where WebKit cannot be told the clock covers the page. Otherwise the page runs under the
+    /// transparent status bar and `PageInsets` reports that area as covered, so a site's fixed header still lands
+    /// below the clock.
     private var webSurfaceIgnoredEdges: Edge.Set {
-        statusBarPlan.startsBelowStatusBar ? [.bottom, .horizontal] : .all
+        PageInsets.frameStartsBelowStatusBar(
+            stripPainted: statusBarPlan.startsBelowStatusBar,
+            obscuredInsetsSupported: ObscuredInsets.isSupported
+        ) ? [.bottom, .horizontal] : .all
     }
     /// A control dimension: a little smaller in the immersive layout, unchanged for the solid bars.
     private func barSize(_ value: CGFloat) -> CGFloat {
@@ -332,7 +337,8 @@ private struct TabContent: View {
                 )
                 // Container only: the keyboard still resizes the page like before. While the status bar strip is
                 // painted the page frame starts below the clock (top safe area respected), so a site's fixed
-                // header is not hidden under the strip. Otherwise edge to edge, as in Build 23.
+                // header is not hidden under the strip. Otherwise edge to edge, and `PageInsets` keeps fixed
+                // headers below the clock and the bars (Build 54).
                 .overlay(alignment: .top) {
                     if snapshotsOn, let snapshot = tab.transitionSnapshot {
                         TransitionSnapshotView(image: snapshot)
@@ -346,12 +352,11 @@ private struct TabContent: View {
                     browser: browser,
                     tab: tab,
                     onOpenLibrary: { sheet = .library },
-                    onOpenTabs: { sheet = .tabs }
+                    onOpenTabs: { sheet = .tabs },
+                    bottomChromeInset: bottomContentInset
                 )
                 .fadesInOnAppear()
-                // Extra safe area so home content starts clear of the bars but still scrolls under them.
                 .safeAreaPadding(.top, topChromeHeight)
-                .safeAreaPadding(.bottom, bottomContentInset)
                 .overlay(alignment: .trailing) { newTabForwardSwipe }
                 .offset(x: pageSwipeOffset)
             }
@@ -367,6 +372,24 @@ private struct TabContent: View {
             }
 
             statusBarStrip
+
+            #if DEBUG
+            if DebugLaunch.forcesPrivateLock, tab.isPrivate, !browser.privateLocked {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button("Lock private tabs") { browser.lockPrivateTabsIfNeeded() }
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.regularMaterial, in: Capsule())
+                    }
+                    Spacer()
+                }
+                .padding(.top, topChromeHeight + 8)
+                .padding(.trailing, 12)
+            }
+            #endif
 
             if let fallback = tab.httpsFallback {
                 ZStack {
@@ -462,18 +485,20 @@ private struct TabContent: View {
                 .zIndex(15)
             }
         }
-        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .background(pageGutter.ignoresSafeArea())
         // Light or dark status bar text to suit the page color. Only while Appearance is System; an explicit
         // Light or Dark choice is never overridden.
         .preferredColorScheme(appliedStatusBarScheme)
         .task(id: statusBarScheme) { await applyStatusBarScheme() }
         .onAppear { syncUnderPageColor() }
         .onChange(of: statusBarPlan.fill) { _, _ in syncUnderPageColor() }
+        .onChange(of: tab.pageColor) { _, _ in syncUnderPageColor() }
         .background {
             // Reads the device bottom inset (home indicator) for the immersive layout.
             GeometryReader { geo in
                 Color.clear.preference(key: HomeIndicatorInsetKey.self, value: geo.safeAreaInsets.bottom)
             }
+            .allowsHitTesting(false)
         }
         .onPreferenceChange(HomeIndicatorInsetKey.self) { value in
             if let inset = ImmersiveLayout.homeIndicatorInset(fromSafeAreaBottom: value) {
@@ -649,11 +674,28 @@ private struct TabContent: View {
                     .layoutPriority(1)
                     .zIndex(1)
             }
+            if addressFocused, address.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 {
+                SearchSuggestionBox(
+                    query: address,
+                    engine: SearchEngine(rawValue: searchEngine) ?? .brave
+                ) { pick in
+                    address = pick
+                    submitAddress()
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+            }
             Group {
                 if addressBarPlacement == .bottom {
                     bottomChrome
                 } else if toolbarStyle == .classic {
                     classicNavOnly
+                }
+            }
+            // The gap under a floating bar uses the page color, not the system black or white.
+            .background {
+                if tab.hasPage {
+                    pageGutter.ignoresSafeArea(edges: .bottom)
                 }
             }
             // Immersive: a slim gap under the floating capsule. Solid: the bar is pulled a little into the
@@ -983,16 +1025,23 @@ private struct TabContent: View {
         appliedStatusBarScheme = target
     }
 
-    /// Past the edge of the page (rubber banding) the web view shows its under-page color. While the strip is
-    /// painted that is the strip color, so the overscroll never shows a gap between the strip and the page.
+    /// Past the edge of the page (rubber banding), and in the gutters under the status bar and the bottom bar, the
+    /// web view shows this color. While a strip is painted it matches the strip, so rubber banding does not open a
+    /// gap. Otherwise it is the page's own color, so those areas are never a fixed black.
+    /// Color behind the page and under the floating toolbar: the sampled page color, otherwise the system canvas.
+    private var pageGutter: Color {
+        guard let sample = tab.pageColor else { return Color(uiColor: .secondarySystemBackground) }
+        return Color(red: sample.red, green: sample.green, blue: sample.blue)
+    }
+
     private func syncUnderPageColor() {
-        if let color = statusBarPlan.fill.pageColor {
-            tab.webView.underPageBackgroundColor = UIColor(
-                red: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue), alpha: 1
-            )
+        let sample: PageRGB?
+        if statusBarPlan.startsBelowStatusBar {
+            sample = statusBarPlan.fill.pageColor
         } else {
-            tab.webView.underPageBackgroundColor = .systemBackground
+            sample = tab.pageColor ?? statusBarPlan.fill.pageColor
         }
+        PageBackdrop.apply(sample: sample, to: tab.webView)
     }
 
     /// Light gradient over the status bar area only. It follows light and dark so the clock and battery
@@ -2171,6 +2220,8 @@ private struct ChromeHeightReader<Key: PreferenceKey>: View where Key.Value == C
         GeometryReader { geo in
             Color.clear.preference(key: key, value: geo.size.height)
         }
+        // Measures only. Never takes a tap meant for the page.
+        .allowsHitTesting(false)
     }
 }
 
@@ -2361,25 +2412,15 @@ private struct WebSurface: UIViewRepresentable {
         coordinator.follow(isCollapsed)
     }
 
-    /// Lets pages scroll fully clear of the translucent chrome. The scroll view keeps its automatic
-    /// adjustment, which adds whichever notch and home indicator insets the web view frame overlaps (none at the
-    /// top while the status bar strip is painted, since the frame then starts below it), so only the bar heights
-    /// are added here. On iOS 26 and later WebKit is also told what is covered, so a site's fixed header lays out
-    /// below the status bar and the bars instead of under them.
+    /// Lets pages scroll fully clear of the translucent chrome, and keeps a site's fixed header below the status bar
+    /// and the bars. The work is in `PageInsets`; the tab's own web view also redoes it when its safe area changes.
     private static func apply(_ insets: UIEdgeInsets, to webView: WKWebView) {
-        let scrollView = webView.scrollView
-        // While the pull to refresh spinner is out, UIKit owns the top inset.
-        if scrollView.refreshControl?.isRefreshing == true { return }
-        if scrollView.contentInset != insets {
-            let wasAtTop = scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top + 1
-            scrollView.contentInset = insets
-            scrollView.verticalScrollIndicatorInsets = insets
-            if wasAtTop {
-                // Keep the top of the page just below the top bar instead of hidden under it.
-                scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: -scrollView.adjustedContentInset.top)
-            }
+        if let zallaWebView = webView as? ZallaWebView {
+            zallaWebView.chromeInsets = insets
+            PageInsets.apply(chrome: insets, to: zallaWebView)
+        } else {
+            PageInsets.apply(chrome: insets, to: webView)
         }
-        ObscuredInsets.apply(scrollView.adjustedContentInset, to: webView)
     }
 }
 
@@ -2488,12 +2529,29 @@ private struct BrowserMenuSheet: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, 24, for: .scrollContent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Keeps the last row, Site CSS, clear of the sheet edge and the home indicator.
+            Color.clear
+                .frame(height: 88)
+                .accessibilityHidden(true)
+        }
         .presentationBackground(.regularMaterial)
         .presentationCornerRadius(28)
         .flameConfirmation(isPresented: $confirmFlame, browser: browser, onBurn: { dismiss() })
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    sheet = .settings
+                } label: {
+                    settingsHeaderLabel
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
+                .accessibilityHint("Opens all settings")
+            }
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
         .sheet(isPresented: $showShare) {
@@ -2619,6 +2677,25 @@ private struct BrowserMenuSheet: View {
                 sheet = .tabs
             } label: { Label("Tabs and Tab Groups", systemImage: "square.on.square") }
         }
+    }
+
+    /// Sits in the menu header on every toolbar layout, so Settings is one tap with no scrolling.
+    /// The word stays a comfortable size at the largest text setting so it does not crowd Menu or Done.
+    private var settingsHeaderLabel: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "gearshape")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(theme.primary)
+            Text("Settings")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, 12)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), in: Capsule())
     }
 
     private var settingsSection: some View {
@@ -2796,21 +2873,71 @@ private struct TabsView: View {
     @State private var tabForNewGroup: BrowserTab?
     @State private var showUpsell = false
     @State private var confirmFlame = false
+    @State private var tabQuery = ""
+    @State private var showingPrivate = false
 
     private let columns = [GridItem(.adaptive(minimum: 156), spacing: 16)]
 
-    /// Tabs shown in the grid: hides private tabs while they are locked, and applies the group filter.
+    /// Tabs shown in the grid. Search stays inside the current kind, so private tabs never appear in the normal list.
     private var visibleTabs: [BrowserTab] {
         browser.tabs.filter { tab in
             if tab.isPrivate, browser.privateLocked { return false }
+            let item = TabSearchItem(title: tab.title, url: tab.url?.absoluteString ?? "", isPrivate: tab.isPrivate)
+            guard !TabSearch.filter([item], query: tabQuery, isPrivate: showingPrivate).isEmpty else { return false }
             guard unlock.isUnlocked, let groupFilter else { return true }
             return tab.groupID == groupFilter
         }
     }
 
+    private var hasBothKinds: Bool {
+        browser.tabs.contains { $0.isPrivate } && browser.tabs.contains { !$0.isPrivate } && !browser.privateLocked
+    }
+
+    private var tabSearchBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if hasBothKinds {
+                Picker("Which tabs", selection: $showingPrivate) {
+                    Text("Tabs").tag(false)
+                    Text("Private").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Which tabs")
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search tabs", text: $tabQuery)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel("Search tabs")
+                if !tabQuery.isEmpty {
+                    Button {
+                        tabQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Clear tab search")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
     var body: some View {
         ScrollView {
+            tabSearchBar
             groupBar
+            if visibleTabs.isEmpty, !tabQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("No tabs match that search.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+            }
             LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(visibleTabs) { tab in
                     TabPreviewCard(
@@ -2851,7 +2978,8 @@ private struct TabsView: View {
         }
         .sheet(isPresented: $showUpsell) { ZallaUnlockSheet() }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Your tabs")
+        .navigationTitle(showingPrivate ? "Private tabs" : "Your tabs")
+        .onAppear { showingPrivate = browser.selected?.isPrivate == true }
         .safeAreaInset(edge: .bottom) {
             Group {
                 if showUndoClose, let undoClose {
@@ -3066,10 +3194,11 @@ private struct TabPreviewCard: View {
                         translationY: Double(value.translation.height),
                         predictedX: Double(value.predictedEndTranslation.width)
                     ) {
-                        close()
-                        // If the card stays (the last tab is replaced in place), it comes back to rest.
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            withMotion(.card, reduceMotion: reduceMotion) { dragX = 0 }
+                        let away = -UIScreen.main.bounds.width
+                        withMotion(.card, reduceMotion: reduceMotion) { dragX = away }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.22)) {
+                            close()
+                            dragX = 0
                         }
                     } else {
                         // A swipe that did not go far enough springs back.
@@ -4338,16 +4467,21 @@ private struct SettingsView: View {
                                 }
                                 .scaleEffect(isChosen ? 1.1 : 1)
                                 .motion(.pop, value: isChosen)
-                            HStack(spacing: 2) {
+                            VStack(spacing: 2) {
                                 Text(id.displayName)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                                     .minimumScaleFactor(0.75)
+                                    .multilineTextAlignment(.center)
                                 if id.requiresUnlock && !unlock.isUnlocked {
-                                    Image(systemName: "lock.fill")
-                                        .font(.system(size: 8))
+                                    Text("Unlock")
+                                        .font(.system(size: 9, weight: .bold))
                                         .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.secondary.opacity(0.16), in: Capsule())
+                                        .accessibilityHidden(true)
                                 }
                             }
                         }
@@ -4588,7 +4722,19 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     @ViewBuilder let subtitle: () -> Subtitle
     @ViewBuilder let reload: () -> Reload
 
+    private var hidesPrompt: Bool { !hasPage && !editing && title.isEmpty }
+
     var body: some View {
+        if hidesPrompt {
+            Color.clear
+                .frame(width: 0, height: collapsed ? SafariBarMetrics.collapsedHeight : SafariBarMetrics.height)
+                .accessibilityHidden(true)
+        } else {
+            promptBody
+        }
+    }
+
+    private var promptBody: some View {
         HStack(spacing: collapsed ? 0 : 8) {
             if editing {
                 field()

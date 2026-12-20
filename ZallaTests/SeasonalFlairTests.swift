@@ -5,7 +5,7 @@ import XCTest
 final class SeasonalFlairTests: XCTestCase {
     func testEverySeasonalThemeHasFlair() {
         let expected: [ZallaThemeID: ThemeTransitionKind] = [
-            .winter: .snowfall, .christmas: .snowfall, .halloween: .bats, .harvest: .leaves,
+            .winter: .snowfall, .christmas: .snowfall, .winterHolidays: .holiday, .halloween: .bats, .harvest: .leaves,
             .fourthOfJuly: .fireworks, .newYear: .fireworks, .valentines: .hearts, .stPatricks: .shamrocks,
             .spring: .petals, .easter: .petals, .summer: .sunShimmer, .memorialDay: .stars
         ]

@@ -1,0 +1,96 @@
+#if DEBUG
+import Foundation
+
+/// Flags the simulator QA run passes on launch. The whole type is compiled out of Release,
+/// so none of this is in an App Store or TestFlight build.
+enum DebugLaunch {
+    static let skipOnboarding = "-zallaSkipOnboarding"
+    static let showOnboarding = "-zallaShowOnboarding"
+    static let skipRestore = "-zallaSkipRestore"
+    static let resetDefaults = "-zallaResetDefaults"
+    static let debugUnlock = "-zallaDebugUnlock"
+    static let showAllThemes = "-zallaShowAllThemes"
+    static let openURLFlag = "-zallaOpenURL"
+    static let openPrivateURLFlag = "-zallaOpenPrivateURL"
+    static let appearanceFlag = "-zallaAppearance"
+    static let forcePrivateLockFlag = "-zallaForcePrivateLock"
+
+    /// Skip restoring the last session, so a test opens the address it asked for.
+    private(set) static var skipsSessionRestore = false
+    /// Treat Zalla Unlock as on, without a StoreKit purchase.
+    private(set) static var forcesUnlock = false
+    /// Show every seasonal theme, including ones that are out of season today.
+    private(set) static var showsAllThemes = false
+    /// Keep the private lock on screen, and do not ask Face ID to dismiss it.
+    private(set) static var forcesPrivateLock = false
+    /// Preview runs pass a -zalla flag. The rating prompt stays quiet so it cannot cover a screenshot.
+    private(set) static var suppressesReview = false
+
+    private static var pendingURL: URL?
+    private static var pendingPrivate = false
+    private static var didApply = false
+
+    /// Call before any screen reads settings. Safe to call again; later calls do nothing.
+    static func apply() {
+        guard !didApply else { return }
+        didApply = true
+        let args = ProcessInfo.processInfo.arguments
+        let defaults = UserDefaults.standard
+        if args.contains(resetDefaults) {
+            if let id = Bundle.main.bundleIdentifier {
+                defaults.removePersistentDomain(forName: id)
+            }
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Zalla", isDirectory: true)
+            try? FileManager.default.removeItem(at: support)
+        }
+        if args.contains(showOnboarding) {
+            defaults.set(false, forKey: "hasCompletedOnboarding")
+        } else if args.contains(skipOnboarding) {
+            defaults.set(true, forKey: "hasCompletedOnboarding")
+        }
+        skipsSessionRestore = args.contains(skipRestore)
+        forcesUnlock = args.contains(debugUnlock)
+        showsAllThemes = args.contains(showAllThemes)
+        forcesPrivateLock = args.contains(forcePrivateLockFlag)
+        suppressesReview = args.contains { $0.hasPrefix("-zalla") }
+        if forcesPrivateLock {
+            forcesUnlock = true
+            defaults.set(true, forKey: "zallaUnlockEntitled")
+            defaults.set(true, forKey: PrivateTabLock.storageKey)
+        }
+        if forcesUnlock {
+            defaults.set(true, forKey: "zallaUnlockEntitled")
+        }
+        if let style = value(after: appearanceFlag, in: args),
+           style == "Dark" || style == "Light" || style == "System" {
+            defaults.set(style, forKey: "appearance")
+        }
+        if let raw = value(after: openPrivateURLFlag, in: args), let url = URL(string: raw) {
+            pendingURL = url
+            pendingPrivate = true
+        } else if let raw = value(after: openURLFlag, in: args), let url = URL(string: raw) {
+            pendingURL = url
+            pendingPrivate = false
+        }
+    }
+
+    /// Opens the address the test asked for, once the browser exists.
+    @MainActor
+    static func consumeOpenURL(in browser: BrowserStore) {
+        guard let url = pendingURL else { return }
+        pendingURL = nil
+        if pendingPrivate {
+            browser.addTab(isPrivate: true, url: url)
+        } else {
+            browser.openIncoming(url)
+        }
+    }
+
+    private static func value(after flag: String, in args: [String]) -> String? {
+        guard let index = args.firstIndex(of: flag), index + 1 < args.count else { return nil }
+        let next = args[index + 1]
+        return next.hasPrefix("-") ? nil : next
+    }
+}
+#endif
