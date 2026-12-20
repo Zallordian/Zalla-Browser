@@ -26,14 +26,16 @@ enum ScrollChrome {
     /// lands on the system's swipe home zone. Also the lift on devices without a home indicator.
     static let pillLift: CGFloat = 14
 
-    /// Space under the bottom bar group. Expanded it is the Build 22 value (a slim gap in the immersive layout, a small
-    /// pull down into the indicator area for solid bars). Collapsed, the pill sits `pillLift` above the home indicator
-    /// area: the immersive group runs to the physical edge, so the indicator inset is added; solid bars already sit
-    /// above it.
+    /// Space under the bottom bar. The controls sit above the home indicator, and never closer to the
+    /// physical edge than `minimumBottomPadding`, so the rounded screen corners do not clip them.
+    /// The same gap is used for floating and solid bars, at the bottom and when the bar is collapsed.
+    static let minimumBottomPadding: CGFloat = 28
+
     static func bottomPadding(collapsed: Bool, immersive: Bool, homeIndicatorInset: CGFloat) -> CGFloat {
-        let expanded = immersive ? ImmersiveLayout.bottomGap : -ImmersiveLayout.solidBottomPullDown
-        guard collapsed else { return expanded }
-        return immersive ? max(homeIndicatorInset, 0) + pillLift : pillLift
+        _ = immersive
+        let lifted = max(homeIndicatorInset, 0) + ImmersiveLayout.bottomGap
+        let base = max(lifted, minimumBottomPadding)
+        return collapsed ? base + pillLift : base
     }
 
     /// Pages that scroll less than this never collapse the bar.

@@ -187,6 +187,10 @@ struct NewTabView: View {
             .onTapGesture { searchFocused = false }
         }
         .scrollDismissesKeyboard(.interactively)
+        // The clear inset alone still lets this first screen draw under the floating buttons.
+        // A little padding shortens the scroll view so the shortcut stops above Tabs and Menu.
+        // More than this, stacked on the toolbar inset, cut the search words off.
+        .padding(.bottom, isLargestAccessibilityText ? 12 : 0)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear
                 .frame(height: bottomReserve)
@@ -198,7 +202,9 @@ struct NewTabView: View {
     private var bottomReserve: CGFloat {
         let extra: CGFloat
         switch dynamicTypeSize {
-        case .accessibility3, .accessibility4, .accessibility5:
+        case .accessibility5:
+            extra = 0
+        case .accessibility3, .accessibility4:
             extra = 72
         case .accessibility1, .accessibility2:
             extra = 40
@@ -208,6 +214,11 @@ struct NewTabView: View {
             extra = 12
         }
         return bottomChromeInset + extra
+    }
+
+    /// The largest accessibility size. The placeholder and the engine chip need their own arrangement there.
+    private var isLargestAccessibilityText: Bool {
+        dynamicTypeSize == .accessibility5
     }
 
     // MARK: - Home slider
@@ -363,7 +374,10 @@ struct NewTabView: View {
     /// The welcome card grows with the text size so the saying and the shortcut stay fully on screen.
     private var heroHeight: CGFloat {
         switch dynamicTypeSize {
-        case .accessibility3, .accessibility4, .accessibility5:
+        case .accessibility5:
+            // Leaves the search field, including both lines of the placeholder, above the toolbar.
+            return 300
+        case .accessibility3, .accessibility4:
             return 360
         case .accessibility1, .accessibility2:
             return 280
@@ -528,8 +542,9 @@ struct NewTabView: View {
             // Keep this view in the tree. Removing it on the first letter rebuilt the field and dropped the keyboard.
             Text("Search or enter a website")
                 .foregroundStyle(.primary)
-                .lineLimit(3)
-                .minimumScaleFactor(0.5)
+                // Three lines at the largest size made a tall oval whose chip sat on Tabs and Menu.
+                .lineLimit(isLargestAccessibilityText ? 2 : 3)
+                .minimumScaleFactor(isLargestAccessibilityText ? 0.65 : 0.5)
                 .opacity(address.isEmpty ? 1 : 0)
                 .allowsHitTesting(false)
             TextField("", text: $address)
@@ -551,15 +566,20 @@ struct NewTabView: View {
         }
     }
 
-    private var searchField: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Above the field, so the list stays visible while the keyboard is up.
-            if searchFocused {
-                SearchSuggestionBox(query: address, engine: currentEngine) { pick in
-                    address = pick
-                    submitAddress()
+    /// Normal sizes keep the engine chip on the same row as the placeholder.
+    /// At accessibility XXXL the chip moves to the leading edge, above the words, so it does not cover Tabs or Menu.
+    @ViewBuilder
+    private var searchControls: some View {
+        if isLargestAccessibilityText {
+            VStack(alignment: .leading, spacing: 10) {
+                SearchEngineChip(theme: theme)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                HStack(alignment: .center, spacing: 8) {
+                    searchIcon
+                    searchPrompt
                 }
             }
+        } else {
             ViewThatFits(in: .horizontal) {
                 searchRow
                 VStack(alignment: .leading, spacing: 8) {
@@ -570,12 +590,53 @@ struct NewTabView: View {
                     SearchEngineChip(theme: theme)
                 }
             }
+        }
+    }
+
+    /// A tall capsule at the largest text size bulges into the toolbar. A rounded rectangle stays clear of it.
+    @ViewBuilder
+    private var searchFieldFill: some View {
+        if isLargestAccessibilityText {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color(uiColor: .tertiarySystemBackground))
+        } else {
+            Capsule(style: .continuous)
+                .fill(Color(uiColor: .tertiarySystemBackground))
+        }
+    }
+
+    @ViewBuilder
+    private var searchFieldStroke: some View {
+        if isLargestAccessibilityText {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+        } else {
+            Capsule(style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+        }
+    }
+
+    private var searchField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Above the field, so the list stays visible while the keyboard is up.
+            if searchFocused {
+                SearchSuggestionBox(query: address, engine: currentEngine) { pick in
+                    address = pick
+                    submitAddress()
+                }
+            }
+            searchControls
             .font(.body)
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, isLargestAccessibilityText ? 14 : 12)
             .frame(minHeight: 52)
-            .background(Color(uiColor: .tertiarySystemBackground), in: Capsule(style: .continuous))
-            .overlay(Capsule(style: .continuous).strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                searchFieldFill
+            }
+            .overlay {
+                searchFieldStroke
+            }
             .contentShape(Capsule())
             .onTapGesture { searchFocused = true }
             .onSubmit(submitAddress)

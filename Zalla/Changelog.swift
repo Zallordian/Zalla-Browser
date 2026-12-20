@@ -15,6 +15,17 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.1",
+            name: "Closer to Hand",
+            highlights: [
+                "Settings is at the top of the Menu, with the word next to the gear, in Safari Style, Classic, Compact, and Quick Action",
+                "Winter Holidays has a new icon with a Santa hat, and the new tab shows snow and Christmas lights",
+                "Search suggestions appear above the field as you type"
+            ],
+            improvements: "The address bar can answer simple math and convert units on your iPhone. You can search the tabs you have open, and swipe a tab card to close it. Pull to refresh on Winter Holidays plays a short burst of snow and lights. Reduce Motion keeps that scene still.",
+            fixes: "A site's header stays below the clock and the top bar, so you can tap it. The area behind the clock and the bottom bar follows the page color, including in Dark mode. Private downloads are deleted when the last private tab closes. The new tab keeps a single search field, and the keyboard stays up after the first letter."
+        ),
+        ChangelogEntry(
             version: "1.0",
             name: "Private by Default",
             highlights: [

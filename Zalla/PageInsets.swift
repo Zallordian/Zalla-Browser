@@ -138,8 +138,16 @@ enum PageBackdrop {
 
     private static func paint(sample: PageRGB?, on webView: WKWebView) {
         let chosen = PageColor.backdrop(sample: sample, theme: themeSample(from: webView))
-        // No page color yet: a soft canvas, not pure black, so a new page does not flash a black frame.
-        let color = chosen.map(uiColor(for:)) ?? UIColor.secondarySystemBackground
+        hideEdgeEffects(on: webView.scrollView)
+        // No sample yet: stay clear. An opaque dark canvas here is the gray band behind the clock
+        // on a light page that has not reported a color.
+        guard let color = chosen.map(uiColor(for:)) else {
+            webView.isOpaque = false
+            webView.underPageBackgroundColor = .clear
+            assign(.clear, to: webView)
+            assign(.clear, to: webView.scrollView)
+            return
+        }
         if webView.underPageBackgroundColor?.isEqual(color) != true {
             webView.underPageBackgroundColor = color
         }
@@ -148,7 +156,6 @@ enum PageBackdrop {
         }
         assign(color, to: webView)
         assign(color, to: webView.scrollView)
-        hideEdgeEffects(on: webView.scrollView)
     }
 
     private static func assign(_ color: UIColor, to view: UIView) {

@@ -68,12 +68,10 @@ enum SafariBarMetrics {
         return max(sideInsetFloor, (minimumSideInset * screenWidth / sideInsetReferenceWidth).rounded())
     }
 
-    /// Build 45: the bar's bottom sits this far above the bottom of the screen, home indicator area included,
-    /// like Safari. While collapsed the pill keeps its Build 37 lift above the home indicator.
-    static let bottomEdgeGap: CGFloat = 19
-
+    /// The bar sits above the home indicator with the same clearance as the other layouts, so the
+    /// outer buttons stay inside the rounded corners.
     static func bottomInset(collapsed: Bool, homeIndicatorInset: CGFloat) -> CGFloat {
-        collapsed ? max(homeIndicatorInset, 0) + ScrollChrome.pillLift : bottomEdgeGap
+        ScrollChrome.bottomPadding(collapsed: collapsed, immersive: true, homeIndicatorInset: homeIndicatorInset)
     }
 
     /// Width a segment takes in the row.
