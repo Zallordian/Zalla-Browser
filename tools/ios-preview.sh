@@ -38,13 +38,20 @@ sudo xcode-select -s "$DEVELOPER_DIR"
 if ! command -v xcodegen >/dev/null 2>&1; then
   brew install xcodegen
 fi
-if ! command -v magick >/dev/null 2>&1; then
-  brew install imagemagick
-fi
 xcodegen generate
 
+# ImageMagick is optional. Intel Homebrew builds it from source and can exit after a link conflict.
+# The huge-image fixture only needs a solid JPEG, which sips can write.
 if [ ! -f tools/ios-preview-fixtures/huge.jpg ]; then
-  magick -size 4096x4096 "xc:#C0392B" tools/ios-preview-fixtures/huge.jpg
+  python3 - <<'PY'
+from pathlib import Path
+width = height = 4096
+ppm = Path("/tmp/zalla-huge.ppm")
+with ppm.open("wb") as handle:
+    handle.write(f"P6\n{width} {height}\n255\n".encode())
+    handle.write(bytes((0xC0, 0x39, 0x2B)) * (width * height))
+PY
+  sips -s format jpeg /tmp/zalla-huge.ppm --out tools/ios-preview-fixtures/huge.jpg >/dev/null
 fi
 
 python3 tools/ios-preview-server.py 8765 >"$SHOTS/preview-server.log" 2>&1 &
@@ -188,8 +195,10 @@ montage_area() {
   if [ "${#files[@]}" -eq 0 ]; then
     return
   fi
-  magick montage "${files[@]}" -tile 4x -geometry "$geom" -background '#111111' -fill white \
-    -pointsize 14 -label '%t' "$SHOTS/contact-sheets/${name}.png" || true
+  if command -v magick >/dev/null 2>&1; then
+    magick montage "${files[@]}" -tile 4x -geometry "$geom" -background '#111111' -fill white \
+      -pointsize 14 -label '%t' "$SHOTS/contact-sheets/${name}.png" || true
+  fi
 }
 
 mkdir -p "$SHOTS/contact-sheets"
@@ -206,7 +215,7 @@ if [ -d "$BEFORE_DIR" ]; then
   cp "$BEFORE_DIR"/*.png "$SHOTS/before/" 2>/dev/null || true
 fi
 python3 - <<'PY'
-import os, subprocess
+import os, shutil, subprocess
 shots = os.environ["SHOTS"]
 before = os.path.join(shots, "before")
 after = os.path.join(shots, "fixes")
@@ -228,7 +237,7 @@ if os.path.isdir(after):
     for name in sorted(os.listdir(after)):
         if name.endswith(".png") and name not in seen:
             pairs.append(os.path.join(after, name))
-if pairs:
+if pairs and shutil.which("magick"):
     subprocess.run(["magick", "montage", *pairs, "-tile", "2x", "-geometry", "280x600+8+8",
                     "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", out],
                    check=False)
@@ -237,12 +246,13 @@ polish_out = os.path.join(shots, "contact-sheets", "polish-101.png")
 if os.path.isdir(polish):
     files = [os.path.join(polish, name) for name in sorted(os.listdir(polish)) if name.endswith(".png")]
     if files:
-        subprocess.run(["magick", "montage", *files, "-tile", "2x", "-geometry", "280x600+8+8",
-                        "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", polish_out],
-                       check=False)
+        if shutil.which("magick"):
+            subprocess.run(["magick", "montage", *files, "-tile", "2x", "-geometry", "280x600+8+8",
+                            "-background", "#111111", "-fill", "white", "-pointsize", "16", "-label", "%t", polish_out],
+                           check=False)
 PY
 
-if compgen -G "$SHOTS/contact-sheets/*.png" >/dev/null; then
+if command -v magick >/dev/null 2>&1 && compgen -G "$SHOTS/contact-sheets/*.png" >/dev/null; then
   magick montage "$SHOTS/contact-sheets"/*.png -tile 2x -geometry 900x+10+10 \
     -background '#111111' "$SHOTS/contact-sheets/index.png" || true
 fi

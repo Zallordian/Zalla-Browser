@@ -34,7 +34,7 @@ jobs:
     # macOS arm64 runners are under capacity and jobs are cancelled before a runner
     # is assigned. macos-26-intel is a separate pool with Xcode 26 and iOS 26 simulators.
     runs-on: macos-26-intel
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
