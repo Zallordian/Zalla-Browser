@@ -31,8 +31,8 @@ permissions:
 jobs:
   preview:
     name: Build, test, and screenshot
-    # Intel runners can start when arm64 is busy, but the full UI suite is too slow there.
-    # macos-latest is the arm64 pool that finished the earlier green simulator run.
+    # Retry the arm64 simulator checks. The last macos-latest job was cancelled before a runner
+    # was assigned. Intel can start sooner, but the full UI suite is too slow on that pool.
     runs-on: macos-latest
     timeout-minutes: 180
     steps:
