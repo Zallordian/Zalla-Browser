@@ -160,6 +160,7 @@ fi
 echo "release binary has no debug launch flag" | tee -a "$INFO"
 
 set +e
+# Timeouts stop a stuck UI test from holding the simulator job open.
 run_xcode Debug test \
   -parallel-testing-enabled NO \
   -maximum-concurrent-test-simulator-destinations 1 \
