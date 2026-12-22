@@ -31,7 +31,9 @@ permissions:
 jobs:
   preview:
     name: Build, test, and screenshot
-    runs-on: macos-latest
+    # macos-latest is macOS 26 arm64. That pool failed to assign a runner twice this afternoon.
+    # macos-15 still has Xcode 26 and is a separate queue.
+    runs-on: macos-15
     timeout-minutes: 130
     steps:
       - name: Check out the repo
