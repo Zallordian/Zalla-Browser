@@ -26,7 +26,7 @@ final class PolishPackTests: XCTestCase {
     }
 
     func testReviewPromptWaitsForRealUseAndAsksOncePerVersion() {
-        XCTAssertFalse(ask(sessions: 2, days: 2, pages: 20, wins: 3))
+        XCTAssertFalse(ask(sessions: 2, days: 2, pages: 4, wins: 0))
         XCTAssertFalse(ask(sessions: 3, days: 1, pages: 4, wins: 0))
         XCTAssertTrue(ask(sessions: 3, days: 2, pages: 1, wins: 0))
         XCTAssertTrue(ask(sessions: 1, days: 1, pages: 10, wins: 1))

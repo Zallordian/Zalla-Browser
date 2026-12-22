@@ -1206,6 +1206,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
                 controller.addUserScript(WKUserScript(
                     source: BraveSearchNotice.hideScript, injectionTime: .atDocumentStart, forMainFrameOnly: true
                 ))
+                controller.addUserScript(WKUserScript(
+                    source: BraveSearchNotice.hideScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true
+                ))
             }
             // iOS 17 to 25 cannot shrink the layout viewport, so bottom-fixed banners are lifted in the page.
             if BottomOverlayLift.isNeeded {

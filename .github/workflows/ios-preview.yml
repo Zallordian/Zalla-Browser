@@ -31,10 +31,10 @@ permissions:
 jobs:
   preview:
     name: Build, test, and screenshot
-    # macOS arm64 runners are under capacity and jobs are cancelled before a runner
-    # is assigned. macos-26-intel is a separate pool with Xcode 26 and iOS 26 simulators.
-    runs-on: macos-26-intel
-    timeout-minutes: 240
+    # Intel runners can start when arm64 is busy, but the full UI suite is too slow there.
+    # macos-latest is the arm64 pool that finished the earlier green simulator run.
+    runs-on: macos-latest
+    timeout-minutes: 180
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4

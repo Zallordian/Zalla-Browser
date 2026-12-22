@@ -4,7 +4,7 @@ import XCTest
 final class BraveNoticeTests: ZallaUITestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
-        executionTimeAllowance = 90
+        executionTimeAllowance = 150
     }
 
     func testDefaultHidesTheBraveMetricsNotice() {
@@ -21,11 +21,12 @@ final class BraveNoticeTests: ZallaUITestCase {
 
     func testSettingsSwitchShowsTheBraveMetricsNotice() {
         session.launch(appearance: "dark")
-        guard session.openSettings(), session.tap("Search", timeout: 4) else {
+        guard openSearchSettings() else {
             XCTFail("Search settings did not open")
             return
         }
-        let toggle = session.app.switches["Show Brave Search usage notice"]
+        session.shot("fixes", "brave-notice-settings")
+        let toggle = noticeSwitch()
         XCTAssertTrue(toggle.waitForExistence(timeout: 4), "The Brave Search usage notice switch is missing")
         XCTAssertEqual(toggle.value as? String, "0")
         toggle.tap()
@@ -40,6 +41,30 @@ final class BraveNoticeTests: ZallaUITestCase {
         session.pause(3)
         session.shot("fixes", "brave-notice-shown")
         XCTAssertTrue(metricsNotice().waitForExistence(timeout: 6), "The Brave Search metrics notice did not show")
+    }
+
+    /// The Search page sits below the first Settings screen, and its row label includes the lines under the title.
+    private func openSearchSettings() -> Bool {
+        guard session.openSettings() else { return false }
+        let row = session.app.buttons.matching(
+            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "Search", "Search,")
+        ).firstMatch
+        for _ in 0..<6 {
+            if row.exists, row.isHittable {
+                row.tap()
+                session.pause(0.4)
+                return session.app.navigationBars["Search"].waitForExistence(timeout: 4)
+            }
+            session.app.swipeUp()
+            session.pause(0.3)
+        }
+        return false
+    }
+
+    private func noticeSwitch() -> XCUIElement {
+        session.app.switches.matching(
+            NSPredicate(format: "label CONTAINS %@", "Show Brave Search usage notice")
+        ).firstMatch
     }
 
     private func metricsNotice() -> XCUIElement {

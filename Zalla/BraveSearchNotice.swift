@@ -16,20 +16,45 @@ enum BraveSearchNotice {
         return host == "search.brave.com" || host.hasSuffix(".search.brave.com")
     }
 
-    /// Hides the metrics notice and the banner that holds it. Runs again when Brave injects the notice later.
+    /// Hides the metrics notice. Brave now draws it as a toast, and the old element id is not always present.
+    /// The script runs again if the toast is added after the first paint.
     static let hideScript = #"""
     (function () {
-      if (window.__zallaHideBraveNotice) return;
-      window.__zallaHideBraveNotice = true;
+      function textOf(el) {
+        return ((el && (el.innerText || el.textContent)) || '').toLowerCase();
+      }
+      function isMetrics(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.id === 'usage-metrics-notice') return true;
+        var text = textOf(el);
+        return text.indexOf('usage metrics') !== -1 || text.indexOf('private usage metrics') !== -1;
+      }
+      function hideNode(el) {
+        if (!el || !el.style) return;
+        el.style.setProperty('display', 'none', 'important');
+        el.setAttribute('hidden', '');
+        el.setAttribute('aria-hidden', 'true');
+      }
       function hide() {
         try {
-          var notice = document.getElementById('usage-metrics-notice');
-          if (!notice) return;
-          var root = notice.closest('banner') || notice;
-          root.style.setProperty('display', 'none', 'important');
-          notice.style.setProperty('display', 'none', 'important');
+          var style = document.getElementById('zalla-hide-brave-notice');
+          if (!style) {
+            style = document.createElement('style');
+            style.id = 'zalla-hide-brave-notice';
+            style.textContent = '#usage-metrics-notice, banner:has(#usage-metrics-notice) { display: none !important; }';
+            (document.documentElement || document.head || document.body).appendChild(style);
+          }
+          var nodes = document.querySelectorAll('#usage-metrics-notice, .toast-hit, banner, [role="banner"]');
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (!isMetrics(el)) continue;
+            hideNode(el);
+            var root = el.closest('banner') || el.closest('.toast-hit') || el;
+            hideNode(root);
+          }
         } catch (e) {}
       }
+      window.__zallaHideBraveNotice = hide;
       hide();
       var observer = new MutationObserver(hide);
       function start() {
