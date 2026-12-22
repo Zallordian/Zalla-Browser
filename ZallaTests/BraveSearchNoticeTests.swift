@@ -20,8 +20,8 @@ final class BraveSearchNoticeTests: XCTestCase {
 
     func testHideScriptTargetsTheMetricsNoticeOnly() {
         XCTAssertTrue(BraveSearchNotice.hideScript.contains("usage-metrics-notice"))
-        XCTAssertTrue(BraveSearchNotice.hideScript.contains("toast-hit"))
         XCTAssertTrue(BraveSearchNotice.hideScript.contains("usage metrics"))
+        XCTAssertTrue(BraveSearchNotice.hideScript.contains("shadowRoot"))
         XCTAssertTrue(BraveSearchNotice.hideScript.contains("search.brave.com") == false)
         XCTAssertFalse(BraveSearchNotice.hideScript.contains("\u{2014}"))
         XCTAssertEqual(SettingsRowID.braveSearchNotice.page, .search)

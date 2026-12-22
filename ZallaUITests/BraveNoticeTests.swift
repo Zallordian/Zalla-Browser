@@ -13,7 +13,7 @@ final class BraveNoticeTests: ZallaUITestCase {
             XCTFail("Brave Search did not load")
             return
         }
-        session.pause(3)
+        session.pause(4)
         session.shot("fixes", "brave-notice-hidden")
         let notice = metricsNotice()
         XCTAssertFalse(notice.waitForExistence(timeout: 4), "The Brave Search metrics notice should stay hidden")
@@ -29,8 +29,9 @@ final class BraveNoticeTests: ZallaUITestCase {
         let toggle = noticeSwitch()
         XCTAssertTrue(toggle.waitForExistence(timeout: 4), "The Brave Search usage notice switch is missing")
         XCTAssertEqual(toggle.value as? String, "0")
-        toggle.tap()
-        session.pause(0.4)
+        // The row label is wide. Tap the switch itself, on the trailing edge.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        session.pause(0.5)
         XCTAssertEqual(toggle.value as? String, "1")
 
         session.launch(appearance: "dark", url: "https://search.brave.com/search?q=zalla", reset: false)
@@ -38,9 +39,9 @@ final class BraveNoticeTests: ZallaUITestCase {
             XCTFail("Brave Search did not load after the switch")
             return
         }
-        session.pause(3)
+        session.pause(4)
         session.shot("fixes", "brave-notice-shown")
-        XCTAssertTrue(metricsNotice().waitForExistence(timeout: 6), "The Brave Search metrics notice did not show")
+        XCTAssertTrue(metricsNotice().waitForExistence(timeout: 8), "The Brave Search metrics notice did not show")
     }
 
     /// The Search page sits below the first Settings screen, and its row label includes the lines under the title.

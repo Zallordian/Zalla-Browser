@@ -2037,6 +2037,14 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         endPullRefresh()
         refreshPageCanvas()
+        // Brave paints the metrics toast after load. Run the hide again once the page is up.
+        BraveSearchNotice.apply(to: webView)
+        for delay in [0.6, 1.4, 2.4] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self else { return }
+                BraveSearchNotice.apply(to: self.webView)
+            }
+        }
         for delay in [0.4, 1.1, 2.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 self?.refreshVisibleEdge(afterScreenUpdates: true)
