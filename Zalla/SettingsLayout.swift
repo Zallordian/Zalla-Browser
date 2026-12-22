@@ -45,7 +45,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     // Features
     case contentBlocking, privacyShield, privacyReport, zallaUnlock, themePacks, videoSaver
     // General
-    case searchEngine, location, websiteLocation, httpsOnly, cookieBanners, appBanners, iconQuickActions
+    case searchEngine, location, websiteLocation, httpsOnly, cookieBanners, appBanners, iconQuickActions, braveSearchNotice
     // Privacy
     case privateTabLock, autoClear, privacyCover, burnEffect, clearData, resetApp
     // Display
@@ -66,7 +66,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         switch self {
         case .defaultBrowser, .addWidgets, .importBookmarks: return .top
         case .contentBlocking, .privacyShield, .privacyReport, .zallaUnlock, .themePacks, .videoSaver: return .features
-        case .searchEngine, .location, .websiteLocation, .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .searchShortcuts: return .general
+        case .searchEngine, .location, .websiteLocation, .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .searchShortcuts, .braveSearchNotice: return .general
         case .privateTabLock, .autoClear, .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
         case .appearance, .themeAndAccent, .appIcon, .newTabPage, .pageZoom: return .display
         case .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .statusBarColor,
@@ -89,6 +89,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .themePacks: return "Theme Packs"
         case .videoSaver: return "Video Saver"
         case .searchEngine: return "Search Engine"
+        case .braveSearchNotice: return "Show Brave Search usage notice"
         case .location: return "Location"
         case .websiteLocation: return "Website Location"
         case .httpsOnly: return "HTTPS-Only Mode"
@@ -151,6 +152,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .themePacks: return "paintpalette.fill"
         case .videoSaver: return "film"
         case .searchEngine: return "magnifyingglass"
+        case .braveSearchNotice: return "chart.bar"
         case .location: return "location"
         case .websiteLocation: return "location.circle"
         case .httpsOnly: return "lock"
@@ -203,7 +205,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
 
     var kind: SettingsRowKind {
         switch self {
-        case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .privateTabLock, .privacyCover, .burnEffect,
+        case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .braveSearchNotice, .privateTabLock, .privacyCover, .burnEffect,
              .immersive, .statusBarColor, .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
              .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade:
             return .toggle
@@ -226,6 +228,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .importBookmarks: return "From Safari or Chrome"
         case .privacyShield: return "Link cleaning, referrer trimming, fingerprinting"
         case .cookieBanners: return "Never presses accept"
+        case .braveSearchNotice: return "Off hides the metrics banner"
         case .privateTabLock: return "Unlock with Face ID or your passcode"
         case .privacyCover: return "Shows a plain Zalla screen in the background"
         case .resetApp: return "Deletes downloads, keeps bookmarks"
@@ -263,6 +266,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .websiteLocation: return ["websiteLocationMode"]
         case .httpsOnly: return ["httpsOnlyMode"]
         case .cookieBanners: return ["cookieBannerAutoDismiss"]
+        case .braveSearchNotice: return [BraveSearchNotice.storageKey]
         case .appBanners: return ["appBanners"]
         case .iconQuickActions: return ["quickActionsEnabled"]
         case .privateTabLock: return ["faceIDPrivateTabs"]

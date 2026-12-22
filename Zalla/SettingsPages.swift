@@ -112,7 +112,7 @@ extension SettingsRowID {
              .statusBarColor, .pageUnderStatusBar, .sleepTabs, .edgeSwipes, .pullToRefresh,
              .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade: return .toolbarAndTabs
         case .newTabPage, .addWidgets, .widgets: return .homeAndNewTab
-        case .searchEngine, .location, .searchShortcuts: return .search
+        case .searchEngine, .location, .searchShortcuts, .braveSearchNotice: return .search
         case .contentBlocking, .privacyShield, .privacyReport, .httpsOnly, .cookieBanners, .privateTabLock, .autoClear,
              .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
         case .websiteLocation, .pageZoom, .appBanners, .videoSaver: return .websites
@@ -174,6 +174,7 @@ extension SettingsRowID {
         case .themePacks: return ["theme", "colors"]
         case .videoSaver: return ["video", "save video"]
         case .searchEngine: return ["google", "duckduckgo", "brave", "kagi", "bing", "custom search"]
+        case .braveSearchNotice: return ["brave", "metrics", "usage notice", "banner"]
         case .location: return ["city", "weather", "local"]
         case .websiteLocation: return ["gps", "permission"]
         case .httpsOnly: return ["secure", "https", "encryption"]

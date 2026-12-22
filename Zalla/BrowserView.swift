@@ -190,6 +190,8 @@ private struct TabContent: View {
     /// The color scheme actually applied for the status bar text. It follows `statusBarScheme`, but a switch between
     /// light and dark waits a moment so a page that flickers near mid gray does not flip the whole app back and forth.
     @State private var appliedStatusBarScheme: ColorScheme?
+    /// Bumped when the page color under the clock changes, so the status bar style is applied again after a scroll.
+    @State private var statusBarRefresh = 0
     /// True while the bottom toolbar is shrunk to the address pill because the page scrolled down (Build 35).
     @State private var toolbarCollapsed = false
     /// Build 44: how far the page follows a swipe on the Safari style pill.
@@ -336,7 +338,10 @@ private struct TabContent: View {
                     canCollapse: canCollapseToolbar,
                     isCollapsed: toolbarCollapsed,
                     onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) },
-                    onScrollSettle: { tab.scheduleVisibleEdge() }
+                    onScrollSettle: {
+                        tab.scheduleVisibleEdge(afterScreenUpdates: true)
+                        statusBarRefresh += 1
+                    }
                 )
                 // Container only: the keyboard still resizes the page like before. While the status bar strip is
                 // painted the page frame starts below the clock (top safe area respected), so a site's fixed
@@ -490,11 +495,14 @@ private struct TabContent: View {
         // Light or dark status bar text to suit the page color. Only while Appearance is System; an explicit
         // Light or Dark choice is never overridden for the chrome. The clock icons follow the page on their own.
         .preferredColorScheme(appliedStatusBarScheme)
-        .background(StatusBarStyleHost(style: statusBarIconStyle))
+        .background(StatusBarStyleHost(style: statusBarIconStyle, refresh: statusBarRefresh))
         .task(id: statusBarScheme) { await applyStatusBarScheme() }
         .onAppear { syncUnderPageColor() }
         .onChange(of: statusBarPlan.fill) { _, _ in syncUnderPageColor() }
-        .onChange(of: tab.pageColor) { _, _ in syncUnderPageColor() }
+        .onChange(of: tab.pageColor) { _, _ in
+            syncUnderPageColor()
+            statusBarRefresh += 1
+        }
         .background {
             // Reads the device bottom inset (home indicator) for the immersive layout.
             GeometryReader { geo in
@@ -529,6 +537,7 @@ private struct TabContent: View {
         }
         .onChange(of: browser.burnConfirmRequest) { _, _ in confirmBurn = true }
         .onChange(of: addressFocused) { _, focused in
+            ReviewPrompt.addressEditing = focused || isEditingClassicAddress || isEditingCompactAddress
             if focused {
                 setToolbarCollapsed(false)
                 if toolbarStyle == .classic {
@@ -2100,12 +2109,14 @@ private enum StatusBarBridge {
 
 private struct StatusBarStyleHost: UIViewControllerRepresentable {
     var style: UIStatusBarStyle
+    var refresh: Int = 0
 
     func makeUIViewController(context: Context) -> StatusBarStyleController {
         StatusBarStyleController()
     }
 
     func updateUIViewController(_ controller: StatusBarStyleController, context: Context) {
+        _ = refresh
         controller.style = style
         StatusBarBridge.apply(style, from: controller)
     }
@@ -2120,6 +2131,11 @@ private final class StatusBarStyleController: UIViewController {
         super.viewDidLoad()
         view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        StatusBarBridge.apply(style, from: self)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -3646,6 +3662,7 @@ private struct SettingsView: View {
     @AppStorage(QuickAction.storageKey) private var quickActionsOn = QuickAction.defaultEnabled
     @AppStorage(VideoSaver.storageKey) private var videoSaverOn = VideoSaver.defaultEnabled
     @AppStorage(CookieBannerDismiss.storageKey) private var cookieBanners = true
+    @AppStorage(BraveSearchNotice.storageKey) private var showBraveSearchNotice = BraveSearchNotice.defaultShow
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
@@ -4093,6 +4110,12 @@ private struct SettingsView: View {
             NavigationLink { LocationSettingsView() } label: { label(.location) }
         case .searchShortcuts:
             NavigationLink { SearchShortcutsView() } label: { label(.searchShortcuts) }
+        case .braveSearchNotice:
+            Toggle(isOn: $showBraveSearchNotice) { label(.braveSearchNotice) }
+                .onChange(of: showBraveSearchNotice) { _, _ in
+                    NotificationCenter.default.post(name: .zallaScriptsChanged, object: nil)
+                    browser.selected?.webView.reload()
+                }
         default:
             EmptyView()
         }

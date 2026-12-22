@@ -560,6 +560,7 @@ final class BrowserStore: ObservableObject {
         PageSnapshotCache.shared.removeAll()
         FaviconStore.shared.removeAll()
         guard !isBurning else { return }
+        ReviewPrompt.noteBurn()
         let defaults = UserDefaults.standard
         defaults.set(true, forKey: BurnEffectPlan.pendingKey)
         let plan = BurnEffectPlan.make(
@@ -735,6 +736,7 @@ final class BrowserStore: ObservableObject {
         defaults.removeObject(forKey: DesktopSitePreference.storageKey)
         defaults.removeObject(forKey: SearchBarWidth.storageKey)
         defaults.removeObject(forKey: CookieBannerDismiss.storageKey)
+        defaults.removeObject(forKey: BraveSearchNotice.storageKey)
         defaults.removeObject(forKey: ThemePacks.transitionsKey)
         defaults.removeObject(forKey: ThemeTransitionSpeed.storageKey)
         defaults.removeObject(forKey: LogoStyle.storageKey)
@@ -1199,6 +1201,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             controller.addUserScript(WKUserScript(
                 source: PageColor.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true
             ))
+            // Brave Search's metrics notice is hidden unless Settings asks to show it.
+            if BraveSearchNotice.hidesNotice(for: url) {
+                controller.addUserScript(WKUserScript(
+                    source: BraveSearchNotice.hideScript, injectionTime: .atDocumentStart, forMainFrameOnly: true
+                ))
+            }
             // iOS 17 to 25 cannot shrink the layout viewport, so bottom-fixed banners are lifted in the page.
             if BottomOverlayLift.isNeeded {
                 controller.addUserScript(WKUserScript(
@@ -1839,7 +1847,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         if message.name == CookieBannerDismiss.messageName {
             if !isPrivate {
                 PrivacyReport.record(.cookieBannerDismissed, host: webView.url?.host)
-                ReviewPrompt.considerAsking(isPrivate: false)
+                considerReviewPrompt()
             }
             return
         }
@@ -1897,7 +1905,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
            webView.url?.scheme?.lowercased() == "https",
            PrivacyReport.siteKey(webView.url?.host) == PrivacyReport.siteKey(upgraded.host) {
             PrivacyReport.record(.httpsUpgrade, host: webView.url?.host)
-            ReviewPrompt.considerAsking(isPrivate: false)
+            considerReviewPrompt()
         }
         pendingHTTPSUpgrade = nil
         lastStrippedSource = nil
@@ -1949,17 +1957,27 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
 
     /// Waits for a scroll to settle, then reads the pixels under the clock again.
     /// Called from the page script and from the web view's scroll delegate.
-    func scheduleVisibleEdge() {
+    /// Settle reads wait for the new frame, so a Bing homepage that has scrolled from its hero to a white
+    /// feed updates the clock contrast instead of keeping the hero color.
+    func scheduleVisibleEdge(afterScreenUpdates: Bool = false) {
         visibleEdgeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.refreshVisibleEdge(afterScreenUpdates: false) }
+        let work = DispatchWorkItem { [weak self] in self?.refreshVisibleEdge(afterScreenUpdates: afterScreenUpdates) }
         visibleEdgeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
+    /// Ask for a rating only after a helpful moment, and only when this tab is a quiet, ordinary page.
+    func considerReviewPrompt() {
+        ReviewPrompt.considerAsking(
+            isPrivate: isPrivate,
+            hasPageError: pageError != nil || errorMessage != nil || httpsFallback != nil
+        )
+    }
+
     /// Reads the pixels of the page just under the clock and paints the gap that color.
     /// The sample is authoritative after load and after every scroll. A stylesheet color cannot block it.
-    /// `afterScreenUpdates` is for the first paint only. After a scroll it is false, so WebKit does not
-    /// hand back a stale frame of the page from before the scroll.
+    /// Settle reads pass `afterScreenUpdates` true so the sample is the page now under the clock,
+    /// not the hero that was there before the scroll.
     func refreshVisibleEdge(afterScreenUpdates: Bool = false) {
         guard hasPage, webView.bounds.width > 2, webView.bounds.height > 16 else { return }
         let safeTop = webView.safeAreaInsets.top
@@ -1967,8 +1985,11 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         // y = 0 of the web view is the inset gutter, painted with the previous page color, whenever
         // the scroll inset is taller than the safe area already outside the view. The page itself
         // starts at the bottom of that gutter.
-        let gutter = max(0, insetTop - safeTop)
-        let sampleY = min(gutter, webView.bounds.height - 12)
+        let sampleY = PageColor.visibleEdgeSampleY(
+            insetTop: insetTop,
+            safeAreaTop: safeTop,
+            viewHeight: webView.bounds.height
+        )
         visibleEdgeToken += 1
         let token = visibleEdgeToken
         let pageURL = webView.url
@@ -2248,7 +2269,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             stripCount += 1
             if !isPrivate {
                 PrivacyReport.record(.linkCleaned, host: cleanURL.host)
-                ReviewPrompt.considerAsking(isPrivate: false)
+                considerReviewPrompt()
             }
             decisionHandler(.cancel)
             webView.load(URLRequest(url: cleanURL))
