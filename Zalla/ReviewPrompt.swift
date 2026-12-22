@@ -82,7 +82,7 @@ enum ReviewPrompt {
         isPrivate: Bool,
         isEditingAddress: Bool = addressEditing,
         hasPageError: Bool = false,
-        privacyWins: Int = PrivacyReport.load().blocks,
+        privacyWins: Int = PrivacyReport.load().overall.blocks,
         in defaults: UserDefaults = .standard
     ) {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
