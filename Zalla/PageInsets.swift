@@ -15,6 +15,13 @@ import WebKit
 /// `env(safe-area-inset-top)` as 0, so a site that pads for the notch does not get the gap twice. The page itself
 /// still scrolls under the transparent status bar and floating chrome.
 ///
+/// The same bottom inset is reported even when the toolbar floats. Brave Search's metrics notice, and other
+/// `position: fixed; bottom: 0` banners, sit on the layout viewport. A zero obscured bottom put that viewport
+/// on the physical screen edge, so the notice drew behind Zalla's floating bar and could not be tapped.
+/// Reporting the full bottom chrome shrinks the layout viewport above the bar, like Safari, while overflow
+/// still paints behind the glass. Scroll insets and the hidden iOS 26 edge bands stay as they were, so the
+/// floating toolbar does not get a solid band back.
+///
 /// A second bug, visible on Build 53 (discord.com/login, search.brave.com, and many other sites): iOS 26 paints a
 /// solid system-background band over the top and bottom of every scroll view (the scroll edge effect). In Dark mode
 /// that band is black, and it sits on top of the page across the whole obscured inset, so the clock and the area
@@ -46,12 +53,31 @@ enum PageInsets {
         stripPainted || !obscuredInsetsSupported
     }
 
+    /// Insets WebKit should treat as covered by browser chrome. Always the same as the scroll insets:
+    /// floating glass still covers the bottom of the page, so fixed banners have to clear it.
+    static func obscuredInsets(for target: UIEdgeInsets) -> UIEdgeInsets {
+        UIEdgeInsets(
+            top: max(target.top, 0),
+            left: max(target.left, 0),
+            bottom: max(target.bottom, 0),
+            right: max(target.right, 0)
+        )
+    }
+
+    /// How far a bottom-fixed overlay must rise on systems without `obscuredContentInsets`.
+    /// `chromeBottom` is the toolbar inset already applied to the scroll view. The home indicator is added
+    /// because a full-bleed web view still lays out to the physical edge.
+    static func legacyBottomLift(chromeBottom: CGFloat, safeAreaBottom: CGFloat) -> CGFloat {
+        max(chromeBottom, 0) + max(safeAreaBottom, 0)
+    }
+
     /// Applies the insets to a web view. On iOS 26 and later Zalla owns the insets outright: the automatic
-    /// adjustment is turned off (so WebKit cannot flip it per site). The scroll inset always clears the chrome.
-    /// When the bottom bar floats, the obscured bottom is only the home indicator, so the page keeps painting
-    /// under the controls instead of a solid band. Earlier systems keep the automatic adjustment.
+    /// adjustment is turned off (so WebKit cannot flip it per site). The scroll inset always clears the chrome,
+    /// and the same values go to `obscuredContentInsets`, including the bottom under a floating bar, so a
+    /// site's fixed banner sits above the controls. Overflow still paints behind the glass. Earlier systems
+    /// keep the automatic adjustment and lift bottom-fixed overlays in the page instead.
     @MainActor
-    static func apply(chrome: UIEdgeInsets, to webView: WKWebView, floatingBottom: Bool = false) {
+    static func apply(chrome: UIEdgeInsets, to webView: WKWebView) {
         // Inset changes make WebKit repaint the system bands. Put the page color back afterwards, including when
         // pull to refresh is holding the top inset and this function returns early.
         defer { PageBackdrop.restore(on: webView) }
@@ -80,13 +106,12 @@ enum PageInsets {
             }
         }
         if ObscuredInsets.isSupported {
-            var obscured = target
-            // A floating bar sits on the page. A bottom inset here is a solid band of the
-            // under-page color behind the home indicator, so the page paints to the bottom edge.
-            if floatingBottom {
-                obscured.bottom = 0
-            }
-            ObscuredInsets.apply(obscured, to: webView)
+            ObscuredInsets.apply(obscuredInsets(for: target), to: webView)
+        } else {
+            BottomOverlayLift.apply(
+                legacyBottomLift(chromeBottom: target.bottom, safeAreaBottom: webView.safeAreaInsets.bottom),
+                to: webView
+            )
         }
     }
 }
@@ -97,14 +122,7 @@ enum PageInsets {
 final class ZallaWebView: WKWebView {
     var chromeInsets: UIEdgeInsets = .zero {
         didSet {
-            if chromeInsets != oldValue { PageInsets.apply(chrome: chromeInsets, to: self, floatingBottom: floatingBottom) }
-        }
-    }
-
-    /// The bottom bar is glass controls over the page, not a solid band. The page keeps drawing behind them.
-    var floatingBottom = false {
-        didSet {
-            if floatingBottom != oldValue { PageInsets.apply(chrome: chromeInsets, to: self, floatingBottom: floatingBottom) }
+            if chromeInsets != oldValue { PageInsets.apply(chrome: chromeInsets, to: self) }
         }
     }
 
@@ -113,7 +131,7 @@ final class ZallaWebView: WKWebView {
 
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
-        PageInsets.apply(chrome: chromeInsets, to: self, floatingBottom: floatingBottom)
+        PageInsets.apply(chrome: chromeInsets, to: self)
     }
 
     override func layoutSubviews() {

@@ -333,7 +333,6 @@ private struct TabContent: View {
                 WebSurface(
                     webView: tab.webView,
                     chromeInsets: UIEdgeInsets(top: topChromeHeight, left: 0, bottom: bottomContentInset, right: 0),
-                    floatingBottom: bottomBarFloats,
                     canCollapse: canCollapseToolbar,
                     isCollapsed: toolbarCollapsed,
                     onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) },
@@ -2308,8 +2307,6 @@ private struct WebSurface: UIViewRepresentable {
     let webView: WKWebView
     /// Heights of the floating chrome over the page, not counting the device safe area.
     var chromeInsets: UIEdgeInsets = .zero
-    /// Glass controls over the page, rather than a solid band the page must not paint through.
-    var floatingBottom = false
     /// Build 35: whether scrolling may collapse the bottom toolbar, the collapsed state SwiftUI shows, and where
     /// a change from scrolling is reported.
     var canCollapse = false
@@ -2324,14 +2321,14 @@ private struct WebSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         // Every time a tab is shown, make sure its edge swipes are in place and match the Settings switch.
         EdgeNavigation.install(on: webView, enabled: SwipeNavigation.isEnabled)
-        Self.apply(chromeInsets, floatingBottom: floatingBottom, to: webView)
+        Self.apply(chromeInsets, to: webView)
         context.coordinator.attach(webView.scrollView)
         sync(context.coordinator)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        Self.apply(chromeInsets, floatingBottom: floatingBottom, to: uiView)
+        Self.apply(chromeInsets, to: uiView)
         sync(context.coordinator)
     }
 
@@ -2342,15 +2339,15 @@ private struct WebSurface: UIViewRepresentable {
         coordinator.follow(isCollapsed)
     }
 
-    /// Lets pages scroll fully clear of the translucent chrome, and keeps a site's fixed header below the status bar
-    /// and the bars. The work is in `PageInsets`; the tab's own web view also redoes it when its safe area changes.
-    private static func apply(_ insets: UIEdgeInsets, floatingBottom: Bool, to webView: WKWebView) {
+    /// Lets pages scroll fully clear of the translucent chrome, and keeps a site's fixed header and bottom
+    /// banners below the status bar and above the bars. The work is in `PageInsets`; the tab's own web view
+    /// also redoes it when its safe area changes.
+    private static func apply(_ insets: UIEdgeInsets, to webView: WKWebView) {
         if let zallaWebView = webView as? ZallaWebView {
-            zallaWebView.floatingBottom = floatingBottom
             zallaWebView.chromeInsets = insets
-            PageInsets.apply(chrome: insets, to: zallaWebView, floatingBottom: floatingBottom)
+            PageInsets.apply(chrome: insets, to: zallaWebView)
         } else {
-            PageInsets.apply(chrome: insets, to: webView, floatingBottom: floatingBottom)
+            PageInsets.apply(chrome: insets, to: webView)
         }
     }
 }

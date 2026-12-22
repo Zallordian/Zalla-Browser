@@ -1199,6 +1199,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             controller.addUserScript(WKUserScript(
                 source: PageColor.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true
             ))
+            // iOS 17 to 25 cannot shrink the layout viewport, so bottom-fixed banners are lifted in the page.
+            if BottomOverlayLift.isNeeded {
+                controller.addUserScript(WKUserScript(
+                    source: BottomOverlayLift.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true
+                ))
+            }
             // Video Saver only looks for plain video files the page offers, and only while its switch is on.
             if VideoSaver.isEnabled() {
                 controller.addUserScript(WKUserScript(
