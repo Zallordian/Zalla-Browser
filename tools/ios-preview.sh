@@ -163,6 +163,9 @@ set +e
 run_xcode Debug test \
   -parallel-testing-enabled NO \
   -maximum-concurrent-test-simulator-destinations 1 \
+  -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 600 \
+  -maximum-test-execution-time-allowance 2400 \
   "${SIGN[@]}" \
   2>&1 | tee "$SHOTS/xcodebuild.log"
 TEST_STATUS=${PIPESTATUS[0]}
