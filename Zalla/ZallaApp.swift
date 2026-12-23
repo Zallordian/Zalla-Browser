@@ -97,7 +97,7 @@ struct ZallaApp: App {
             }
             .task {
                 #if DEBUG
-                DebugLaunch.consumeOpenURL(in: browser)
+                await DebugLaunch.consumeOpenURL(in: browser)
                 #endif
                 // A quick action that launched Zalla is already waiting.
                 await handOverQuickAction(quickActions.pending)

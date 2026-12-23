@@ -34,7 +34,14 @@ final class BraveNoticeTests: ZallaUITestCase {
         session.pause(0.5)
         XCTAssertEqual(toggle.value as? String, "1")
 
-        session.launch(appearance: "dark", url: "https://search.brave.com/search?q=zalla", reset: false)
+        // The first visit already showed the toast, even though Zalla hid it. Clear Brave's
+        // website data so this visit can offer the notice again with the setting on.
+        session.launch(
+            appearance: "dark",
+            url: "https://search.brave.com/search?q=zalla",
+            reset: false,
+            clearWebsiteData: true
+        )
         guard session.waitForWeb(timeout: 16) else {
             XCTFail("Brave Search did not load after the switch")
             return

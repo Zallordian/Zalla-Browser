@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import WebKit
 
 /// Flags the simulator QA run passes on launch. The whole type is compiled out of Release,
 /// so none of this is in an App Store or TestFlight build.
@@ -14,6 +15,7 @@ enum DebugLaunch {
     static let openPrivateURLFlag = "-zallaOpenPrivateURL"
     static let appearanceFlag = "-zallaAppearance"
     static let forcePrivateLockFlag = "-zallaForcePrivateLock"
+    static let clearWebsiteDataFlag = "-zallaClearWebsiteData"
 
     /// Skip restoring the last session, so a test opens the address it asked for.
     private(set) static var skipsSessionRestore = false
@@ -30,6 +32,7 @@ enum DebugLaunch {
 
     private static var pendingURL: URL?
     private static var pendingPrivate = false
+    private static var clearsWebsiteData = false
     private static var didApply = false
 
     /// Call before any screen reads settings. Safe to call again; later calls do nothing.
@@ -55,6 +58,7 @@ enum DebugLaunch {
         forcesUnlock = args.contains(debugUnlock)
         showsAllThemes = args.contains(showAllThemes)
         forcesPrivateLock = args.contains(forcePrivateLockFlag)
+        clearsWebsiteData = args.contains(clearWebsiteDataFlag)
         suppressesReview = args.contains { $0.hasPrefix("-zalla") }
         showsSamplePrice = suppressesReview
         if forcesPrivateLock {
@@ -79,8 +83,16 @@ enum DebugLaunch {
     }
 
     /// Opens the address the test asked for, once the browser exists.
+    /// A shown-notice check can clear website data first, so Brave will offer the toast again.
     @MainActor
-    static func consumeOpenURL(in browser: BrowserStore) {
+    static func consumeOpenURL(in browser: BrowserStore) async {
+        if clearsWebsiteData {
+            clearsWebsiteData = false
+            await WKWebsiteDataStore.default().removeData(
+                ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+                modifiedSince: .distantPast
+            )
+        }
         guard let url = pendingURL else { return }
         pendingURL = nil
         if pendingPrivate {
