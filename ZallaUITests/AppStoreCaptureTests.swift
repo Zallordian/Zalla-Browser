@@ -6,7 +6,8 @@ import XCTest
 final class AppStoreCaptureTests: ZallaUITestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
-        continueAfterFailure = false
+        // Keep going after a miss so one screen does not hide the rest of the set.
+        continueAfterFailure = true
         executionTimeAllowance = 600
     }
 
@@ -35,16 +36,17 @@ final class AppStoreCaptureTests: ZallaUITestCase {
     private func captureThemedNewTab(theme: String, file: String) {
         session.launch(appearance: "dark", unlock: true, allThemes: true)
         XCTAssertTrue(applyTheme(theme), "Could not apply \(theme)")
-        session.dismissSheet()
+        XCTAssertTrue(closeSettings(), "Settings stayed open after applying \(theme)")
         // Pack transitions play for about a second. Wait until the new tab is still again.
         session.pause(2.0)
+        XCTAssertTrue(newTabIsShowing(), "The \(theme) new tab is not showing")
         save(file)
     }
 
     private func captureThemePacks() {
         session.launch(appearance: "dark", unlock: true, allThemes: true)
         XCTAssertTrue(openThemeList(), "Theme list did not open")
-        XCTAssertTrue(session.tap("Explore theme packs", timeout: 4), "Theme packs did not open")
+        XCTAssertTrue(openThemePacks(), "Theme packs did not open")
         session.pause(0.6)
         XCTAssertTrue(session.app.navigationBars["Theme packs"].waitForExistence(timeout: 4))
         for _ in 0..<3 { session.app.swipeDown() }
@@ -70,8 +72,9 @@ final class AppStoreCaptureTests: ZallaUITestCase {
     private func captureBurn() {
         session.launch(appearance: "dark", unlock: true, allThemes: true)
         XCTAssertTrue(applyTheme("Volcano"), "Could not apply Volcano before Burn It All")
-        session.dismissSheet()
+        XCTAssertTrue(closeSettings(), "Settings stayed open before Burn It All")
         session.pause(2.0)
+        XCTAssertTrue(newTabIsShowing(), "The Volcano new tab is not showing before Burn It All")
         XCTAssertTrue(session.tapContains("Tabs,", timeout: 4) || session.tap("Tabs", timeout: 2), "Tabs did not open")
         session.pause(0.6)
         XCTAssertTrue(session.tap("Burn It All", timeout: 4), "Burn It All is missing")
@@ -163,6 +166,49 @@ final class AppStoreCaptureTests: ZallaUITestCase {
             }
             session.app.swipeUp()
             session.pause(0.2)
+        }
+        return false
+    }
+
+    /// The theme transition can hide the Settings checkmark for a moment. Wait, then close the sheet.
+    private func closeSettings() -> Bool {
+        session.dismissAlerts()
+        let done = session.app.buttons["Done"]
+        let deadline = Date().addingTimeInterval(4)
+        while Date() < deadline, !(done.exists && done.isHittable) {
+            session.pause(0.25)
+        }
+        if done.exists {
+            if done.isHittable {
+                done.tap()
+            } else {
+                done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            session.pause(0.6)
+        } else {
+            session.dismissSheet()
+        }
+        if session.app.navigationBars["Theme and Accent"].exists || session.app.navigationBars["Settings"].exists {
+            if done.exists { done.tap(); session.pause(0.5) }
+        }
+        return !session.app.navigationBars["Settings"].exists
+            && !session.app.navigationBars["Theme and Accent"].exists
+            && !session.app.navigationBars["Appearance"].exists
+    }
+
+    private func newTabIsShowing() -> Bool {
+        session.app.staticTexts["Search or enter a website"].waitForExistence(timeout: 3)
+            || session.app.buttons["Search or website address"].exists
+            || session.app.textFields["Search or website address"].exists
+    }
+
+    /// Explore theme packs sits under the seasonal row, below the first screen.
+    private func openThemePacks() -> Bool {
+        if session.tap("Explore theme packs", timeout: 1.2) { return true }
+        for _ in 0..<6 {
+            session.app.swipeUp()
+            session.pause(0.3)
+            if session.tap("Explore theme packs", timeout: 1.5) { return true }
         }
         return false
     }
