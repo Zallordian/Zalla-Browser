@@ -34,7 +34,7 @@ jobs:
     # Retry the arm64 simulator checks. The last macos-latest job was cancelled before a runner
     # was assigned. Intel can start sooner, but the full UI suite is too slow on that pool.
     runs-on: macos-latest
-    timeout-minutes: 180
+    timeout-minutes: 210
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
