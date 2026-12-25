@@ -1,13 +1,15 @@
 import Foundation
 
 /// A plain record of what Zalla did for you. Every number here is something Zalla actually did and counted itself.
-/// iOS does not report each blocked network request, so those are not invented. Links Zalla cleaned, secure
-/// upgrades, and cookie banners Zalla closed are counted. Nothing leaves the device, and private tabs are never recorded.
+/// Tracker blocks are counted on this iPhone by matching page requests to the active block lists.
+/// Links Zalla cleaned, secure upgrades, and cookie banners Zalla closed are counted too.
+/// Nothing leaves the device, and private tabs are never recorded.
 enum PrivacyReport {
     enum Event: String, CaseIterable {
         case linkCleaned
         case httpsUpgrade
         case cookieBannerDismissed
+        case trackerBlocked
     }
 
     static let storageKey = "privacyReportCounts"
@@ -17,6 +19,31 @@ enum PrivacyReport {
         var linkCleaned = 0
         var httpsUpgrade = 0
         var cookieBannerDismissed = 0
+        var trackerBlocked = 0
+
+        enum CodingKeys: String, CodingKey {
+            case linkCleaned, httpsUpgrade, cookieBannerDismissed, trackerBlocked
+        }
+
+        init(
+            linkCleaned: Int = 0,
+            httpsUpgrade: Int = 0,
+            cookieBannerDismissed: Int = 0,
+            trackerBlocked: Int = 0
+        ) {
+            self.linkCleaned = linkCleaned
+            self.httpsUpgrade = httpsUpgrade
+            self.cookieBannerDismissed = cookieBannerDismissed
+            self.trackerBlocked = trackerBlocked
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            linkCleaned = try container.decodeIfPresent(Int.self, forKey: .linkCleaned) ?? 0
+            httpsUpgrade = try container.decodeIfPresent(Int.self, forKey: .httpsUpgrade) ?? 0
+            cookieBannerDismissed = try container.decodeIfPresent(Int.self, forKey: .cookieBannerDismissed) ?? 0
+            trackerBlocked = try container.decodeIfPresent(Int.self, forKey: .trackerBlocked) ?? 0
+        }
 
         subscript(event: Event) -> Int {
             get {
@@ -24,6 +51,7 @@ enum PrivacyReport {
                 case .linkCleaned: return linkCleaned
                 case .httpsUpgrade: return httpsUpgrade
                 case .cookieBannerDismissed: return cookieBannerDismissed
+                case .trackerBlocked: return trackerBlocked
                 }
             }
             set {
@@ -31,12 +59,13 @@ enum PrivacyReport {
                 case .linkCleaned: linkCleaned = newValue
                 case .httpsUpgrade: httpsUpgrade = newValue
                 case .cookieBannerDismissed: cookieBannerDismissed = newValue
+                case .trackerBlocked: trackerBlocked = newValue
                 }
             }
         }
 
-        var total: Int { linkCleaned + httpsUpgrade + cookieBannerDismissed }
-        /// Everything Zalla counted: cleaned links, secure upgrades, and closed cookie banners.
+        var total: Int { linkCleaned + httpsUpgrade + cookieBannerDismissed + trackerBlocked }
+        /// Everything Zalla counted: blocked trackers, cleaned links, secure upgrades, and closed cookie banners.
         var blocks: Int { total }
     }
 

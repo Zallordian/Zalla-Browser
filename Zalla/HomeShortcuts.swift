@@ -110,6 +110,8 @@ enum HomeShortcuts {
         defaults.set(true, forKey: showSliderKey)
         defaults.set(HomeWelcomeMode.quotes.rawValue, forKey: HomeWelcomeMode.storageKey)
         defaults.removeObject(forKey: HomeWelcomeMode.userNameKey)
+        HomeWidgets.resetToDefaults(in: defaults)
+        HomeWeather.setEnabled(false, in: defaults)
     }
 
     /// Pure helper for tests: the default (empty) list when nothing is stored, else the stored list.
@@ -122,27 +124,95 @@ enum HomeShortcuts {
 /// Pure helpers for the new tab home slider. Widgets only use data already on this device.
 enum HomeWidgets {
     static let recentHistoryLimit = 3
+    static let orderKey = "homeWidgetOrder"
+    static let hiddenKey = "homeWidgetHidden"
+    static let toolsEnabledKey = "homeShowToolsWidget"
 
-    enum Page: String, Equatable {
+    enum Page: String, Equatable, CaseIterable, Identifiable {
         case welcome
         case tabs
         case recent
+        case tools
+        case weather
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .welcome: return "Welcome"
+            case .tabs: return "Your tabs"
+            case .recent: return "Recently visited"
+            case .tools: return "Tools"
+            case .weather: return "Weather"
+            }
+        }
     }
 
-    /// Pages shown in the home slider. Welcome is always first. Recent history is hidden
-    /// in private tabs, when turned off, or when there is nothing to show.
+    /// Today's widgets stay on. Tools is available and on. Weather stays off until you turn it on.
+    static let defaultOrder: [Page] = [.welcome, .tabs, .recent, .tools, .weather]
+
+    static func storedOrder(in defaults: UserDefaults = .standard) -> [Page] {
+        guard let raw = defaults.array(forKey: orderKey) as? [String] else { return defaultOrder }
+        var pages = raw.compactMap(Page.init(rawValue:))
+        for page in defaultOrder where !pages.contains(page) {
+            pages.append(page)
+        }
+        return pages
+    }
+
+    static func saveOrder(_ pages: [Page], in defaults: UserDefaults = .standard) {
+        defaults.set(pages.map(\.rawValue), forKey: orderKey)
+    }
+
+    static func hiddenPages(in defaults: UserDefaults = .standard) -> Set<Page> {
+        let raw = defaults.array(forKey: hiddenKey) as? [String] ?? []
+        return Set(raw.compactMap(Page.init(rawValue:)))
+    }
+
+    static func saveHidden(_ pages: Set<Page>, in defaults: UserDefaults = .standard) {
+        defaults.set(pages.map(\.rawValue).sorted(), forKey: hiddenKey)
+    }
+
+    static func toolsEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: toolsEnabledKey) as? Bool ?? true
+    }
+
+    static func resetToDefaults(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: orderKey)
+        defaults.removeObject(forKey: hiddenKey)
+        defaults.removeObject(forKey: toolsEnabledKey)
+    }
+
+    /// Pages shown in the home slider. Welcome stays first when the slider is off.
+    /// Recent history is hidden in private tabs, when turned off, or when there is nothing to show.
+    /// Weather never appears in private tabs, and stays off until you turn it on.
     static func pages(
         sliderEnabled: Bool,
         showRecentHistory: Bool,
         isPrivate: Bool,
-        hasHistory: Bool
+        hasHistory: Bool,
+        showTools: Bool = false,
+        showWeather: Bool = false,
+        order: [Page] = defaultOrder,
+        hidden: Set<Page> = []
     ) -> [Page] {
         guard sliderEnabled else { return [.welcome] }
-        var pages: [Page] = [.welcome, .tabs]
-        if showRecentHistory, !isPrivate, hasHistory {
-            pages.append(.recent)
+        var result: [Page] = []
+        for page in order {
+            if hidden.contains(page) { continue }
+            switch page {
+            case .welcome, .tabs:
+                result.append(page)
+            case .recent:
+                if showRecentHistory, !isPrivate, hasHistory { result.append(page) }
+            case .tools:
+                if showTools { result.append(page) }
+            case .weather:
+                if showWeather, !isPrivate { result.append(page) }
+            }
         }
-        return pages
+        if result.isEmpty { return [.welcome] }
+        return result
     }
 
     /// Most recent unique pages by URL, newest first.

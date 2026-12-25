@@ -20,10 +20,13 @@ enum Changelog {
             highlights: [
                 "Bottom banners on search pages and other sites stay above the floating toolbar, so you can read them and tap them",
                 "Brave Search hides its usage metrics notice by default. Turn Show Brave Search usage notice on in Settings, Search, if you want it back",
-                "After you have used Zalla for a while, it may ask for an App Store rating. The question stays on your iPhone"
+                "After you have used Zalla for a while, it may ask for an App Store rating. The question stays on your iPhone",
+                "The new tab shows the same search bar as every other page, with the current search engine logo in the middle box",
+                "New tab widgets for Tools and optional Weather, plus a simple way to choose and reorder them",
+                "Privacy at a glance now counts trackers blocked on this iPhone"
             ],
-            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing.",
-            fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read."
+            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find.",
+            fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read. The last Unlock row stays clear of the Unlock button."
         ),
         ChangelogEntry(
             version: "1.0.1",

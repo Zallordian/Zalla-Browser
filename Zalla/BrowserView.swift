@@ -361,6 +361,12 @@ private struct TabContent: View {
                     tab: tab,
                     onOpenLibrary: { sheet = .library },
                     onOpenTabs: { sheet = .tabs },
+                    onBurn: { confirmBurn = true },
+                    onPrivateTab: { Task { await browser.openPrivateTab() } },
+                    onPrivacyReport: { sheet = .privacyReport },
+                    onReader: { tab.toggleReaderMode(dark: colorScheme == .dark) },
+                    onFind: { tab.findOnPage() },
+                    onDesktop: { tab.toggleDesktopSite() },
                     bottomChromeInset: bottomContentInset
                 )
                 .fadesInOnAppear()
@@ -952,9 +958,7 @@ private struct TabContent: View {
                 TabProgressBar(progress: tab.loadProgress, tint: theme.primary)
                     .accessibilityLabel("Page loading")
             }
-            if tab.hasPage || isEditingClassicAddress || addressFocused {
-                classicAddressField
-            }
+            classicAddressField
             if includeNav {
                 // Build 36: while collapsed the buttons fade and shrink away in place; the row stays in the hierarchy.
                 classicNavRow
@@ -3581,10 +3585,13 @@ private struct HomePersonalizationView: View {
                 Toggle("Home slider", isOn: $showSlider)
                 Toggle("Recently visited", isOn: $showRecentHistory)
                     .disabled(!showSlider)
+                NavigationLink("Choose and reorder widgets") {
+                    HomeWidgetsCustomizeView()
+                }
             } header: {
                 Text("Widgets")
             } footer: {
-                Text("Swipe the top of a new tab to see your open tabs and recent pages. Widgets only use what is already saved on this device. Recent pages never appear in private tabs.")
+                Text("Swipe the top of a new tab to see your widgets. Tools and Weather can be turned on here. Weather stays off until you turn it on. Recent pages never appear in private tabs.")
             }
             Section("New tab") {
                 Toggle("Show Zalla logo", isOn: $showLogo)
@@ -3666,6 +3673,7 @@ private struct SettingsView: View {
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
+    @AppStorage(HomeWeather.enabledKey) private var weatherWidgetOn = HomeWeather.defaultEnabled
     @State private var showThemeReminder = false
     @State private var confirmClear = false
     @State private var confirmReset = false
@@ -3943,11 +3951,13 @@ private struct SettingsView: View {
 
     private func footer(for page: SettingsPage) -> String? {
         switch page {
-        case .general:
-            return FeatureFlags.defaultBrowserEntitled
+        case .library:
+            return "Import and export bookmarks, keep a settings backup, and open downloads."
+        case .toolbarAndTabs:
+            let extras = FeatureFlags.defaultBrowserEntitled
                 ? DefaultBrowser.settingsFooter + " " + DefaultBrowser.quickActionsFooter
                 : DefaultBrowser.quickActionsFooter
-        case .toolbarAndTabs: return BarLayout.settingsFooter + " " + (page.footer ?? "")
+            return BarLayout.settingsFooter + " " + (page.footer ?? "") + " " + extras
         case .privacy: return (page.footer ?? "") + " " + BurnCopy.settingsHelp
         case .about: return page.footer
         default: return page.footer
@@ -3970,42 +3980,32 @@ private struct SettingsView: View {
     @ViewBuilder
     private func rowView(_ row: SettingsRowID, from origin: SettingsPage? = nil) -> some View {
         switch row.page {
-        case .general: generalRow(row, from: origin)
+        case .library: libraryRow(row, from: origin)
         case .appearance: appearanceRow(row)
         case .toolbarAndTabs: toolbarAndTabsRow(row)
         case .homeAndNewTab: homeAndNewTabRow(row)
         case .search: searchRow(row)
         case .privacy: privacyRow(row, from: origin)
         case .websites: websitesRow(row)
-        case .downloadsAndTools: downloadsAndToolsRow(row)
+        case .tools: toolsRow(row)
         case .about: aboutRow(row, from: origin)
         }
     }
 
     @ViewBuilder
-    private func generalRow(_ row: SettingsRowID, from origin: SettingsPage?) -> some View {
+    private func libraryRow(_ row: SettingsRowID, from origin: SettingsPage?) -> some View {
         switch row {
-        case .defaultBrowser:
-            Button {
-                if let settings = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(settings)
-                }
-            } label: {
-                label(.defaultBrowser).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens Zalla in the Settings app")
         case .importBookmarks:
             Button { act(from: origin) { showImporter = true } } label: { label(.importBookmarks).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-        case .iconQuickActions:
-            Toggle(isOn: $quickActionsOn) { label(.iconQuickActions) }
         case .settingsBackup:
             NavigationLink { SettingsBackupView() } label: { label(.settingsBackup) }
         case .exportBookmarks:
             Button { act(from: origin) { exportBookmarks() } } label: { label(.exportBookmarks).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .disabled(browser.bookmarks.isEmpty)
+        case .downloads:
+            NavigationLink { DownloadsView(browser: browser, showsDone: false) } label: { label(.downloads) }
         default:
             EmptyView()
         }
@@ -4082,6 +4082,18 @@ private struct SettingsView: View {
             Toggle(isOn: $quietAccentOn) { label(.quietAccent) }
         case .titleCrossfade:
             Toggle(isOn: $titleCrossfadeOn) { label(.titleCrossfade) }
+        case .iconQuickActions:
+            Toggle(isOn: $quickActionsOn) { label(.iconQuickActions) }
+        case .defaultBrowser:
+            Button {
+                if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(settings)
+                }
+            } label: {
+                label(.defaultBrowser).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Zalla in the Settings app")
         default:
             EmptyView()
         }
@@ -4096,6 +4108,10 @@ private struct SettingsView: View {
             NavigationLink { HomePersonalizationView() } label: { label(.newTabPage) }
         case .widgets:
             NavigationLink { WidgetsSettingsView(browser: browser) } label: { label(.widgets) }
+        case .homeWidgets:
+            NavigationLink { HomeWidgetsCustomizeView() } label: { label(.homeWidgets) }
+        case .weatherWidget:
+            Toggle(isOn: $weatherWidgetOn) { label(.weatherWidget) }
         default:
             EmptyView()
         }
@@ -4187,10 +4203,8 @@ private struct SettingsView: View {
     }
 
     @ViewBuilder
-    private func downloadsAndToolsRow(_ row: SettingsRowID) -> some View {
+    private func toolsRow(_ row: SettingsRowID) -> some View {
         switch row {
-        case .downloads:
-            NavigationLink { DownloadsView(browser: browser, showsDone: false) } label: { label(.downloads) }
         case .networkSpeed:
             NavigationLink { NetworkSpeedView() } label: { label(.networkSpeed) }
         case .howTo:
@@ -4766,7 +4780,7 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     @ViewBuilder let subtitle: () -> Subtitle
     @ViewBuilder let reload: () -> Reload
 
-    private var hidesPrompt: Bool { !hasPage && !editing && title.isEmpty }
+    private var hidesPrompt: Bool { false }
 
     var body: some View {
         if hidesPrompt {

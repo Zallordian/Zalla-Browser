@@ -167,21 +167,30 @@ final class AppStoreCaptureTests: ZallaUITestCase {
     private func applyTheme(_ name: String) -> Bool {
         guard openThemeList() else { return false }
         let predicate = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
-        for _ in 0..<2 {
+        session.pause(0.6)
+        for _ in 0..<3 {
             session.app.swipeDown()
             session.pause(0.15)
         }
-        for _ in 0..<8 {
-            let match = session.app.buttons.matching(predicate).allElementsBoundByIndex.first { $0.isHittable }
-            if let match {
-                match.tap()
-                session.pause(0.6)
-                _ = session.tap("Keep current icon", timeout: 2)
-                session.dismissAlerts()
-                return true
+        // Look on the way down the form, then back up. A miss on the first pass used to
+        // keep swiping away from a theme that was already above the fold.
+        for directionUp in [true, false] {
+            for _ in 0..<8 {
+                let match = session.app.buttons.matching(predicate).allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+                if let match {
+                    match.tap()
+                    session.pause(0.6)
+                    _ = session.tap("Keep current icon", timeout: 2)
+                    session.dismissAlerts()
+                    return true
+                }
+                if directionUp {
+                    session.app.swipeUp()
+                } else {
+                    session.app.swipeDown()
+                }
+                session.pause(0.2)
             }
-            session.app.swipeUp()
-            session.pause(0.2)
         }
         return false
     }

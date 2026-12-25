@@ -291,7 +291,7 @@ final class FlowTests: ZallaUITestCase {
                     session.notes.line("image hold did not open export")
                 }
             }
-            if session.openSettings(), session.tap("Downloads and Tools") {
+            if session.openSettings(), session.tap("Tools") {
                 session.pause(0.4)
                 session.shot("tools", "\(appearance)-downloads-tools")
                 session.scrollTo("Network Speed", swipes: 4)
@@ -432,8 +432,8 @@ final class FlowTests: ZallaUITestCase {
             session.launch(appearance: appearance)
             guard session.openSettings() else { continue }
             let pages = [
-                "General", "Appearance", "Toolbar and Tabs", "Home and New Tab", "Search",
-                "Privacy and Security", "Websites", "Downloads and Tools", "About and Support"
+                "Library", "Appearance", "Toolbar and Tabs", "Home and New Tab", "Search",
+                "Privacy and Security", "Websites", "Tools", "About and Support"
             ]
             for page in pages {
                 if session.tap(page, timeout: 3) {
@@ -558,7 +558,7 @@ final class FlowTests: ZallaUITestCase {
             }
         }
         session.launch(appearance: "dark", unlock: true)
-        if session.openSettings(), session.tap("Downloads and Tools", timeout: 4) {
+        if session.openSettings(), session.tap("Tools", timeout: 4) {
             _ = session.scrollTo("Network Speed", swipes: 5)
             if session.tap("Network Speed", timeout: 3) {
                 session.pause(0.4)
@@ -626,8 +626,8 @@ final class FlowTests: ZallaUITestCase {
             } else {
                 session.notes.line("miss Privacy and Security")
             }
-            _ = session.scrollTo("Downloads and Tools", swipes: 6)
-            if session.tap("Downloads and Tools", timeout: 5) {
+            _ = session.scrollTo("Tools", swipes: 6)
+            if session.tap("Tools", timeout: 5) {
                 if session.tap("More options", timeout: 4) {
                     session.pause(0.4)
                     _ = session.scrollTo("Network Speed", swipes: 4)
@@ -649,7 +649,7 @@ final class FlowTests: ZallaUITestCase {
                     session.notes.line("miss More options")
                 }
             } else {
-                session.notes.line("miss Downloads and Tools")
+                session.notes.line("miss Tools")
             }
             for _ in 0..<4 {
                 if session.app.navigationBars["Settings"].exists { break }

@@ -256,8 +256,8 @@ enum CompactAddressChrome {
         if isReaderActive || hasPage {
             return pageTitle
         }
-        // The new tab page has its own search field. The bottom pill should not repeat it.
-        return ""
+        // The new tab keeps the middle search box and also shows the toolbar search field.
+        return "Search or enter a website"
     }
 
     /// Secondary host line under the Compact pill title, when a page is loaded.
@@ -298,7 +298,7 @@ enum AddressDisplay {
 
     /// Idle text in the Quick Action search pill: friendly host, else page title, else Search.
     static func quickActionPillLabel(title: String, url: URL?, hasPage: Bool) -> String {
-        guard hasPage else { return "Search" }
+        guard hasPage else { return "Search or enter a website" }
         if let host = friendlyHost(from: url) { return host }
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleanTitle.isEmpty ? "Search" : cleanTitle

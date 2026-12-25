@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Build 41: the card at the top of the Menu. Only numbers Zalla really counted itself (see PrivacyReport); there is
-/// no trackers blocked, data saved, or time saved figure, because Zalla has no honest way to measure those.
+/// Build 41: the card at the top of the Menu. Only numbers Zalla really counted itself (see PrivacyReport).
+/// Trackers blocked are matched on this iPhone against the active block lists. There is no data saved or time saved figure.
 struct MenuPrivacyCard: View {
     let counts: PrivacyReport.Counts
     let blockingOn: Bool
@@ -17,10 +17,15 @@ struct MenuPrivacyCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
-            HStack(alignment: .top, spacing: 8) {
-                MenuStatTile(value: counts.blocks, label: "Blocks")
-                MenuStatTile(value: counts.cookieBannerDismissed, label: "Cookie banners")
-                MenuStatTile(value: counts.linkCleaned, label: "Links cleaned")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
+                    MenuStatTile(value: counts.trackerBlocked, label: "Trackers blocked")
+                    MenuStatTile(value: counts.blocks, label: "Blocks")
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    MenuStatTile(value: counts.cookieBannerDismissed, label: "Cookie banners")
+                    MenuStatTile(value: counts.linkCleaned, label: "Links cleaned")
+                }
             }
             Text(totalsLine)
                 .font(.caption)
@@ -38,7 +43,7 @@ struct MenuPrivacyCard: View {
     private var totalsLine: String {
         let session = PrivacyReport.session.blocks
         if counts.blocks == 0 && session == 0 {
-            return "Nothing counted yet. Zalla adds to this only when it cleans a link, upgrades a connection, or closes a cookie banner."
+            return "Nothing counted yet. Zalla adds to this only when it blocks a tracker, cleans a link, upgrades a connection, or closes a cookie banner."
         }
         if session > 0 {
             return "Saved on this iPhone. \(session) this session."

@@ -12,16 +12,11 @@ struct SearchEngineChip: View {
     }
 
     var body: some View {
-        Text(engine == .kagi ? "Kagi" : engine.rawValue)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color(uiColor: .tertiarySystemBackground), in: Capsule())
-            .overlay(Capsule().strokeBorder(theme.primary, lineWidth: 1))
-            .contentShape(Capsule())
+        SearchEngineLogoView(engine: engine, size: 22)
+            .padding(4)
+            .background(Color(uiColor: .tertiarySystemBackground), in: Circle())
+            .overlay(Circle().strokeBorder(theme.primary.opacity(0.35), lineWidth: 1))
+            .contentShape(Circle())
             .onLongPressGesture(minimumDuration: 0.45) {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 showWheel = true
@@ -29,6 +24,8 @@ struct SearchEngineChip: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Searching with \(engine.displayName)")
             .accessibilityHint("Press and hold to change the search engine")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("newtab.engineLogo")
             .accessibilityAction(named: "Change search engine") { showWheel = true }
             .sheet(isPresented: $showWheel) {
                 SearchEngineWheelSheet()

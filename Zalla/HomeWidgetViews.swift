@@ -21,7 +21,7 @@ struct HomePageDots: View {
 }
 
 /// Shared card chrome for home widgets. System materials, soft accent edge.
-private struct HomeWidgetCard<Content: View>: View {
+struct HomeWidgetCard<Content: View>: View {
     let tint: Color
     @ViewBuilder var content: Content
 

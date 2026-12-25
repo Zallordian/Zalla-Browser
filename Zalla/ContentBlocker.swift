@@ -28,6 +28,8 @@ final class ContentBlocker: ObservableObject {
 
     @Published private(set) var settings: ContentBlockingSettings
     @Published private(set) var status: Status = .idle
+    /// Same lists WebKit compiled, used only to count requests that match. Never sent off the device.
+    private(set) var trackerMatcher = TrackerBlockMatcher.empty
 
     private let manifest: BlocklistManifest?
     private var compiled: [String: WKContentRuleList] = [:]
@@ -175,8 +177,25 @@ final class ContentBlocker: ObservableObject {
         currentIdentifiers = Set(sources.map(\.identifier))
         status = failed ? .failed : .ready
         rebuildTask = nil
+        await rebuildTrackerMatcher(from: sources)
         NotificationCenter.default.post(name: .zallaContentRulesChanged, object: nil)
         await removeStaleLists(in: store)
+    }
+
+    private func rebuildTrackerMatcher(from sources: [Source]) async {
+        var matcher = TrackerBlockMatcher.empty
+        matcher.customBlockedHosts = settings.customBlockedHosts
+        for source in sources {
+            guard let json = await Self.json(for: source) else { continue }
+            matcher.add(rules: TrackerBlockMatcher.parse(json: json))
+        }
+        trackerMatcher = matcher
+    }
+
+    /// True when this request matches an active block rule for the page.
+    func wouldBlock(url: URL, pageURL: URL?, resourceType: String?) -> Bool {
+        guard settings.shouldBlock(url: pageURL ?? url) else { return false }
+        return trackerMatcher.blocks(url: url, pageURL: pageURL, resourceType: resourceType)
     }
 
     /// Memory cache, then the on-disk store, then a fresh compile.
