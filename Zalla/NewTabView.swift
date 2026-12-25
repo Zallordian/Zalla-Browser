@@ -146,6 +146,11 @@ struct NewTabView: View {
         .sheet(isPresented: $showWidgetCustomize) {
             NavigationStack {
                 HomeWidgetsCustomizeView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showWidgetCustomize = false }
+                        }
+                    }
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
@@ -281,6 +286,7 @@ struct NewTabView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .frame(height: heroHeight)
+                .accessibilityIdentifier("home.hero")
                 HomePageDots(count: pages.count, selection: homePage, tint: theme.primary)
             }
             .onChange(of: pages.count) { _, newCount in

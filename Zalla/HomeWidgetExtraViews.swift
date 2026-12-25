@@ -36,6 +36,7 @@ struct HomeToolsWidget: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tools")
+        .accessibilityIdentifier("home.widget.tools")
     }
 
     private func toolButton(_ title: String, symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -114,6 +115,7 @@ struct HomeWeatherWidget: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Weather")
+        .accessibilityIdentifier("home.widget.weather")
         .onAppear { model.refresh() }
     }
 
