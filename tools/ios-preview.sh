@@ -234,6 +234,9 @@ if ! xcrun simctl status_bar "$APPSTORE_UDID" override \
 fi
 
 set +e
+# The burn confirmation tap waits for the fire to finish, so capture the simulator
+# from here while that tap is still in progress.
+rm -f "$SHOTS/appstore/burn-ready" "$SHOTS/appstore"/burn-sample-*.png
 xcodebuild test \
   -project Zalla.xcodeproj \
   -scheme Zalla \
@@ -248,8 +251,22 @@ xcodebuild test \
   -only-testing:ZallaUITests/AppStoreCaptureTests \
   COMPILER_INDEX_STORE_ENABLE=NO \
   "${SIGN[@]}" \
-  2>&1 | tee "$SHOTS/appstore-xcodebuild.log"
-APPSTORE_STATUS=${PIPESTATUS[0]}
+  > "$SHOTS/appstore-xcodebuild.log" 2>&1 &
+APPSTORE_PID=$!
+BURN_CAPTURED=0
+while kill -0 "$APPSTORE_PID" 2>/dev/null; do
+  if [ "$BURN_CAPTURED" -eq 0 ] && [ -f "$SHOTS/appstore/burn-ready" ]; then
+    BURN_CAPTURED=1
+    sleep 0.25
+    for n in 1 2 3 4 5 6 7 8; do
+      xcrun simctl io "$APPSTORE_UDID" screenshot "$SHOTS/appstore/burn-sample-$n.png" >/dev/null
+    done
+  fi
+  sleep 0.05
+done
+wait "$APPSTORE_PID"
+APPSTORE_STATUS=$?
+cat "$SHOTS/appstore-xcodebuild.log"
 set -e
 echo "appstore xcodebuild test exit $APPSTORE_STATUS" | tee -a "$INFO"
 xcrun simctl status_bar "$APPSTORE_UDID" clear || true

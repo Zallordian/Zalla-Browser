@@ -4,7 +4,7 @@ import XCTest
 /// App Store captures for the simulator preview. Test-only: it drives the shipping UI and writes PNGs.
 /// The preview script runs this class on its own, after the status bar is set to 9:41.
 final class AppStoreCaptureTests: ZallaUITestCase {
-    private static let burnFrames = ["burn-a", "burn-b", "burn-c", "burn-d", "burn-e"]
+    private static let burnFrames = (1...8).map { "burn-sample-\($0)" }
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -101,19 +101,12 @@ final class AppStoreCaptureTests: ZallaUITestCase {
             return
         }
         // confirm.tap() waits until the app is idle, and the 2.4s fire keeps it busy until
-        // the flames are gone. Tap off the test thread so the screenshots land during the rise.
-        let tapped = expectation(description: "Burn confirmation tap finished")
-        DispatchQueue.global(qos: .userInitiated).async {
-            confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            tapped.fulfill()
-        }
-        // Rise ends near 0.72s. Screenshots themselves take most of a second, so start early
-        // and keep the frame whose flames are closest to halfway up.
-        session.pause(0.18)
-        for name in Self.burnFrames {
-            save(name)
-        }
-        wait(for: [tapped], timeout: 8)
+        // the flames are gone. The preview script watches for this marker and captures the
+        // simulator while the tap is still waiting.
+        let marker = Shots.root.appendingPathComponent("appstore/burn-ready")
+        try? FileManager.default.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("ready".utf8).write(to: marker)
+        confirm.tap()
         XCTAssertTrue(keepBestBurn(), "No burn frame showed flames over the Volcano tab")
     }
 
@@ -268,6 +261,12 @@ final class AppStoreCaptureTests: ZallaUITestCase {
     /// Picks the burn frame whose flame front is nearest the middle of the screen.
     private func keepBestBurn() -> Bool {
         let folder = Shots.root.appendingPathComponent("appstore", isDirectory: true)
+        // The script writes the samples while the confirmation tap is waiting for the fire to finish.
+        let lastSample = folder.appendingPathComponent("burn-sample-8.png")
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline, !FileManager.default.fileExists(atPath: lastSample.path) {
+            session.pause(0.2)
+        }
         var bestName: String?
         var bestScore = Double.greatestFiniteMagnitude
         for name in Self.burnFrames {
@@ -290,6 +289,7 @@ final class AppStoreCaptureTests: ZallaUITestCase {
         for name in Self.burnFrames {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(name).png"))
         }
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent("burn-ready"))
         return FileManager.default.fileExists(atPath: dest.path)
     }
 
