@@ -15,6 +15,17 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.2",
+            name: "Clear Search",
+            highlights: [
+                "Bottom banners on search pages and other sites stay above the floating toolbar, so you can read them and tap them",
+                "Brave Search hides its usage metrics notice by default. Turn Show Brave Search usage notice on in Settings, Search, if you want it back",
+                "After you have used Zalla for a while, it may ask for an App Store rating. The question stays on your iPhone"
+            ],
+            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing.",
+            fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read."
+        ),
+        ChangelogEntry(
             version: "1.0.1",
             name: "Closer to Hand",
             highlights: [

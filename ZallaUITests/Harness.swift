@@ -119,7 +119,8 @@ final class ZallaSession {
         reset: Bool = true,
         dynamicType: Bool = false,
         interfaceStyle: String? = nil,
-        forcePrivateLock: Bool = false
+        forcePrivateLock: Bool = false,
+        clearWebsiteData: Bool = false
     ) {
         self.appearance = appearance
         if app.state == .runningForeground || app.state == .runningBackground {
@@ -138,6 +139,7 @@ final class ZallaSession {
         }
         if unlock || forcePrivateLock { args.append("-zallaDebugUnlock") }
         if forcePrivateLock { args.append("-zallaForcePrivateLock") }
+        if clearWebsiteData { args.append("-zallaClearWebsiteData") }
         if allThemes { args.append("-zallaShowAllThemes") }
         if let url {
             args.append(privateTab ? "-zallaOpenPrivateURL" : "-zallaOpenURL")

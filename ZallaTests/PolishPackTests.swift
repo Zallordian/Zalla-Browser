@@ -26,14 +26,65 @@ final class PolishPackTests: XCTestCase {
     }
 
     func testReviewPromptWaitsForRealUseAndAsksOncePerVersion() {
-        XCTAssertFalse(ReviewPrompt.shouldAsk(sessions: 2, pages: 20, askedVersion: nil, currentVersion: "1.0.1", isPrivate: false, isOnboarding: false, suppressed: false))
-        XCTAssertFalse(ReviewPrompt.shouldAsk(sessions: 3, pages: 9, askedVersion: nil, currentVersion: "1.0.1", isPrivate: false, isOnboarding: false, suppressed: false))
-        XCTAssertTrue(ReviewPrompt.shouldAsk(sessions: 3, pages: 10, askedVersion: nil, currentVersion: "1.0.1", isPrivate: false, isOnboarding: false, suppressed: false))
-        XCTAssertFalse(ReviewPrompt.shouldAsk(sessions: 5, pages: 20, askedVersion: "1.0.1", currentVersion: "1.0.1", isPrivate: false, isOnboarding: false, suppressed: false))
-        XCTAssertTrue(ReviewPrompt.shouldAsk(sessions: 5, pages: 20, askedVersion: "1.0", currentVersion: "1.0.1", isPrivate: false, isOnboarding: false, suppressed: false))
-        XCTAssertFalse(ReviewPrompt.shouldAsk(sessions: 5, pages: 20, askedVersion: nil, currentVersion: "1.0.1", isPrivate: true, isOnboarding: false, suppressed: false))
-        XCTAssertFalse(ReviewPrompt.shouldAsk(sessions: 5, pages: 20, askedVersion: nil, currentVersion: "1.0.1", isPrivate: false, isOnboarding: true, suppressed: false))
-        XCTAssertFalse(ReviewPrompt.shouldAsk(sessions: 5, pages: 20, askedVersion: nil, currentVersion: "1.0.1", isPrivate: false, isOnboarding: false, suppressed: true))
+        XCTAssertFalse(ask(sessions: 2, days: 2, pages: 4, wins: 0))
+        XCTAssertFalse(ask(sessions: 3, days: 1, pages: 4, wins: 0))
+        XCTAssertTrue(ask(sessions: 3, days: 2, pages: 1, wins: 0))
+        XCTAssertTrue(ask(sessions: 1, days: 1, pages: 10, wins: 1))
+        XCTAssertFalse(ask(sessions: 1, days: 1, pages: 10, wins: 0))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, asked: "1.0.2"))
+        XCTAssertTrue(ask(sessions: 5, days: 3, pages: 20, wins: 2, asked: "1.0.1"))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, isPrivate: true))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, onboarding: true))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, editing: true))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, error: true))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, burned: true))
+        XCTAssertFalse(ask(sessions: 5, days: 3, pages: 20, wins: 2, suppressed: true))
+    }
+
+    func testReviewPromptCountsSeparateDaysAndHoldsAfterBurn() {
+        let defaults = UserDefaults(suiteName: "ReviewPromptTests")!
+        defaults.removePersistentDomain(forName: "ReviewPromptTests")
+        let day1 = Date(timeIntervalSince1970: 1_800_000_000)
+        let day2 = day1.addingTimeInterval(60 * 60 * 26)
+        ReviewPrompt.noteSession(in: defaults, now: day1)
+        ReviewPrompt.noteSession(in: defaults, now: day1.addingTimeInterval(60))
+        XCTAssertEqual(ReviewPrompt.distinctDays(in: defaults), 1)
+        ReviewPrompt.noteSession(in: defaults, now: day2)
+        XCTAssertEqual(defaults.integer(forKey: ReviewPrompt.sessionsKey), 3)
+        XCTAssertEqual(ReviewPrompt.distinctDays(in: defaults), 2)
+        ReviewPrompt.noteBurn(in: defaults)
+        XCTAssertTrue(defaults.bool(forKey: ReviewPrompt.burnHoldKey))
+        ReviewPrompt.noteSession(in: defaults, now: day2.addingTimeInterval(60))
+        XCTAssertFalse(defaults.bool(forKey: ReviewPrompt.burnHoldKey))
+    }
+
+    private func ask(
+        sessions: Int,
+        days: Int,
+        pages: Int,
+        wins: Int,
+        asked: String? = nil,
+        isPrivate: Bool = false,
+        onboarding: Bool = false,
+        editing: Bool = false,
+        error: Bool = false,
+        burned: Bool = false,
+        suppressed: Bool = false
+    ) -> Bool {
+        ReviewPrompt.shouldAsk(
+            sessions: sessions,
+            days: days,
+            pages: pages,
+            privacyWins: wins,
+            askedVersion: asked,
+            currentVersion: "1.0.2",
+            isPrivate: isPrivate,
+            isOnboarding: onboarding,
+            isEditingAddress: editing,
+            hasPageError: error,
+            burnedThisSession: burned,
+            suppressed: suppressed
+        )
     }
 
     func testTabSearchStaysInsideOneKind() {

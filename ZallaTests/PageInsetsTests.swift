@@ -89,6 +89,71 @@ final class PageInsetsTests: XCTestCase {
         XCTAssertEqual(insets.bottom, 94)
     }
 
+    /// A floating bar still covers the page, so WebKit has to treat that strip as obscured. Zeroing it
+    /// put Brave Search's `position: fixed; bottom: 0` metrics notice behind the toolbar.
+    func testObscuredInsetsKeepTheFullBottomChrome() {
+        let target = PageInsets.resolve(
+            chrome: UIEdgeInsets(top: 0, left: 0, bottom: 60, right: 0),
+            safeArea: device
+        )
+        let obscured = PageInsets.obscuredInsets(for: target)
+        XCTAssertEqual(obscured, target)
+        XCTAssertEqual(obscured.bottom, 94)
+        XCTAssertGreaterThan(obscured.bottom, device.bottom)
+    }
+
+    func testObscuredInsetsNeverGoNegative() {
+        let obscured = PageInsets.obscuredInsets(for: UIEdgeInsets(top: -4, left: -1, bottom: -2, right: -3))
+        XCTAssertEqual(obscured, .zero)
+    }
+
+    func testLegacyBottomLiftAddsTheHomeIndicator() {
+        XCTAssertEqual(PageInsets.legacyBottomLift(chromeBottom: 60, safeAreaBottom: 34), 94)
+        XCTAssertEqual(PageInsets.legacyBottomLift(chromeBottom: -8, safeAreaBottom: -2), 0)
+    }
+
+    func testBottomOverlayLiftScriptTargetsFixedBottomBanners() {
+        XCTAssertTrue(BottomOverlayLift.script.contains("__zallaSetBottomOverlayInset"))
+        XCTAssertTrue(BottomOverlayLift.script.contains("position !== 'fixed'"))
+        XCTAssertTrue(BottomOverlayLift.script.contains("data-zalla-bottom-lift"))
+        XCTAssertTrue(BottomOverlayLift.script.contains("0.55"))
+        XCTAssertFalse(BottomOverlayLift.script.contains("search.brave.com"))
+        XCTAssertEqual(BottomOverlayLift.isNeeded, !ObscuredInsets.isSupported)
+    }
+
+    /// Every preset, both bar positions: a `position: fixed; bottom: 0` banner lands at or above the
+    /// bottom chrome plus the home indicator, including Safari Style and the other floating layouts.
+    func testFixedBottomBannerClearsBottomChromeInEveryLayout() {
+        let screenHeight: CGFloat = 852
+        for preset in LayoutPreset.allCases {
+            for placement in AddressBarPlacement.allCases {
+                let settings = preset.settings(placement: placement)
+                for supported in [true, false] {
+                    let label = "\(preset) \(settings.placement) iOS26=\(supported)"
+                    let startsBelow = PageInsets.frameStartsBelowStatusBar(
+                        stripPainted: true,
+                        obscuredInsetsSupported: supported
+                    )
+                    let bottomChrome: CGFloat = settings.placement == .bottom ? 60 : 44
+                    let chrome = UIEdgeInsets(top: settings.placement == .top ? 52 : 0, left: 0, bottom: bottomChrome, right: 0)
+                    let safe = PageInsets.webViewSafeArea(device: device, frameStartsBelowStatusBar: startsBelow)
+                    let insets = PageInsets.resolve(chrome: chrome, safeArea: safe)
+                    if supported {
+                        let obscured = PageInsets.obscuredInsets(for: insets)
+                        // Frame is full bleed at the bottom, so fixed bottom: 0 sits at screenHeight - obscured.bottom.
+                        let bannerBottom = screenHeight - obscured.bottom
+                        let chromeTop = screenHeight - (device.bottom + bottomChrome)
+                        XCTAssertLessThanOrEqual(bannerBottom, chromeTop + 0.5, label)
+                        XCTAssertGreaterThan(obscured.bottom, 0, label)
+                    } else {
+                        let lift = PageInsets.legacyBottomLift(chromeBottom: chrome.bottom, safeAreaBottom: device.bottom)
+                        XCTAssertGreaterThanOrEqual(lift, bottomChrome, label)
+                    }
+                }
+            }
+        }
+    }
+
     @MainActor
     func testTabsUseTheInsetAwareWebView() {
         let tab = BrowserTab(isPrivate: true)
@@ -120,6 +185,30 @@ final class PageInsetsTests: XCTestCase {
             XCTAssertTrue(tab.webView.scrollView.bottomEdgeEffect.isHidden)
             XCTAssertTrue(tab.webView.scrollView.leftEdgeEffect.isHidden)
             XCTAssertTrue(tab.webView.scrollView.rightEdgeEffect.isHidden)
+            let expected = PageInsets.obscuredInsets(for: PageInsets.resolve(chrome: chrome, safeArea: tab.webView.safeAreaInsets))
+            XCTAssertEqual(tab.webView.obscuredContentInsets, expected)
+            XCTAssertEqual(tab.webView.obscuredContentInsets.bottom, expected.bottom)
+            XCTAssertGreaterThan(tab.webView.obscuredContentInsets.bottom, 0)
+        }
+        #endif
+    }
+
+    /// Applying the floating-bar chrome must not collapse the obscured bottom to zero. That was the
+    /// Brave Search metrics notice overlap: the page still scrolled clear, but the fixed banner did not.
+    @MainActor
+    func testApplyingBottomChromeObscuresTheFloatingToolbar() {
+        let tab = BrowserTab(isPrivate: true)
+        let chrome = UIEdgeInsets(top: 0, left: 0, bottom: 60, right: 0)
+        PageInsets.apply(chrome: chrome, to: tab.webView)
+        let safe = ObscuredInsets.isSupported ? tab.webView.safeAreaInsets : .zero
+        XCTAssertEqual(tab.webView.scrollView.contentInset.bottom, PageInsets.resolve(chrome: chrome, safeArea: safe).bottom)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            XCTAssertEqual(
+                tab.webView.obscuredContentInsets.bottom,
+                PageInsets.resolve(chrome: chrome, safeArea: tab.webView.safeAreaInsets).bottom
+            )
+            XCTAssertGreaterThanOrEqual(tab.webView.obscuredContentInsets.bottom, chrome.bottom)
         }
         #endif
     }

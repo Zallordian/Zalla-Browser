@@ -3,6 +3,13 @@ import XCTest
 @testable import Zalla
 
 final class PageColorTests: XCTestCase {
+    func testVisibleEdgeSampleStartsAtThePageTop() {
+        XCTAssertEqual(PageColor.visibleEdgeSampleY(insetTop: 62, safeAreaTop: 62, viewHeight: 800), 0)
+        XCTAssertEqual(PageColor.visibleEdgeSampleY(insetTop: 114, safeAreaTop: 0, viewHeight: 800), 114)
+        XCTAssertEqual(PageColor.visibleEdgeSampleY(insetTop: 0, safeAreaTop: 0, viewHeight: 800), 0)
+        XCTAssertEqual(PageColor.visibleEdgeSampleY(insetTop: 900, safeAreaTop: 0, viewHeight: 800), 788)
+    }
+
     func testHexColors() {
         XCTAssertEqual(PageColor.parse("#000"), PageRGB(red: 0, green: 0, blue: 0))
         XCTAssertEqual(PageColor.parse("#FFFFFF"), PageRGB.white)

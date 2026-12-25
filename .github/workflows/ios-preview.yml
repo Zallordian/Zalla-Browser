@@ -31,8 +31,10 @@ permissions:
 jobs:
   preview:
     name: Build, test, and screenshot
+    # Retry the simulator checks. The App Store capture commit was cancelled before a runner
+    # was assigned. macos-latest is the arm64 pool that finished the last green run.
     runs-on: macos-latest
-    timeout-minutes: 130
+    timeout-minutes: 210
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4

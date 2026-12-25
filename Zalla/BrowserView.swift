@@ -190,6 +190,8 @@ private struct TabContent: View {
     /// The color scheme actually applied for the status bar text. It follows `statusBarScheme`, but a switch between
     /// light and dark waits a moment so a page that flickers near mid gray does not flip the whole app back and forth.
     @State private var appliedStatusBarScheme: ColorScheme?
+    /// Bumped when the page color under the clock changes, so the status bar style is applied again after a scroll.
+    @State private var statusBarRefresh = 0
     /// True while the bottom toolbar is shrunk to the address pill because the page scrolled down (Build 35).
     @State private var toolbarCollapsed = false
     /// Build 44: how far the page follows a swipe on the Safari style pill.
@@ -333,11 +335,13 @@ private struct TabContent: View {
                 WebSurface(
                     webView: tab.webView,
                     chromeInsets: UIEdgeInsets(top: topChromeHeight, left: 0, bottom: bottomContentInset, right: 0),
-                    floatingBottom: bottomBarFloats,
                     canCollapse: canCollapseToolbar,
                     isCollapsed: toolbarCollapsed,
                     onCollapseChange: { collapsed in setToolbarCollapsed(collapsed) },
-                    onScrollSettle: { tab.scheduleVisibleEdge() }
+                    onScrollSettle: {
+                        tab.scheduleVisibleEdge(afterScreenUpdates: true)
+                        statusBarRefresh += 1
+                    }
                 )
                 // Container only: the keyboard still resizes the page like before. While the status bar strip is
                 // painted the page frame starts below the clock (top safe area respected), so a site's fixed
@@ -491,11 +495,14 @@ private struct TabContent: View {
         // Light or dark status bar text to suit the page color. Only while Appearance is System; an explicit
         // Light or Dark choice is never overridden for the chrome. The clock icons follow the page on their own.
         .preferredColorScheme(appliedStatusBarScheme)
-        .background(StatusBarStyleHost(style: statusBarIconStyle))
+        .background(StatusBarStyleHost(style: statusBarIconStyle, refresh: statusBarRefresh))
         .task(id: statusBarScheme) { await applyStatusBarScheme() }
         .onAppear { syncUnderPageColor() }
         .onChange(of: statusBarPlan.fill) { _, _ in syncUnderPageColor() }
-        .onChange(of: tab.pageColor) { _, _ in syncUnderPageColor() }
+        .onChange(of: tab.pageColor) { _, _ in
+            syncUnderPageColor()
+            statusBarRefresh += 1
+        }
         .background {
             // Reads the device bottom inset (home indicator) for the immersive layout.
             GeometryReader { geo in
@@ -530,6 +537,7 @@ private struct TabContent: View {
         }
         .onChange(of: browser.burnConfirmRequest) { _, _ in confirmBurn = true }
         .onChange(of: addressFocused) { _, focused in
+            ReviewPrompt.addressEditing = focused || isEditingClassicAddress || isEditingCompactAddress
             if focused {
                 setToolbarCollapsed(false)
                 if toolbarStyle == .classic {
@@ -2101,12 +2109,14 @@ private enum StatusBarBridge {
 
 private struct StatusBarStyleHost: UIViewControllerRepresentable {
     var style: UIStatusBarStyle
+    var refresh: Int = 0
 
     func makeUIViewController(context: Context) -> StatusBarStyleController {
         StatusBarStyleController()
     }
 
     func updateUIViewController(_ controller: StatusBarStyleController, context: Context) {
+        _ = refresh
         controller.style = style
         StatusBarBridge.apply(style, from: controller)
     }
@@ -2121,6 +2131,11 @@ private final class StatusBarStyleController: UIViewController {
         super.viewDidLoad()
         view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        StatusBarBridge.apply(style, from: self)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -2308,8 +2323,6 @@ private struct WebSurface: UIViewRepresentable {
     let webView: WKWebView
     /// Heights of the floating chrome over the page, not counting the device safe area.
     var chromeInsets: UIEdgeInsets = .zero
-    /// Glass controls over the page, rather than a solid band the page must not paint through.
-    var floatingBottom = false
     /// Build 35: whether scrolling may collapse the bottom toolbar, the collapsed state SwiftUI shows, and where
     /// a change from scrolling is reported.
     var canCollapse = false
@@ -2324,14 +2337,14 @@ private struct WebSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         // Every time a tab is shown, make sure its edge swipes are in place and match the Settings switch.
         EdgeNavigation.install(on: webView, enabled: SwipeNavigation.isEnabled)
-        Self.apply(chromeInsets, floatingBottom: floatingBottom, to: webView)
+        Self.apply(chromeInsets, to: webView)
         context.coordinator.attach(webView.scrollView)
         sync(context.coordinator)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        Self.apply(chromeInsets, floatingBottom: floatingBottom, to: uiView)
+        Self.apply(chromeInsets, to: uiView)
         sync(context.coordinator)
     }
 
@@ -2342,15 +2355,15 @@ private struct WebSurface: UIViewRepresentable {
         coordinator.follow(isCollapsed)
     }
 
-    /// Lets pages scroll fully clear of the translucent chrome, and keeps a site's fixed header below the status bar
-    /// and the bars. The work is in `PageInsets`; the tab's own web view also redoes it when its safe area changes.
-    private static func apply(_ insets: UIEdgeInsets, floatingBottom: Bool, to webView: WKWebView) {
+    /// Lets pages scroll fully clear of the translucent chrome, and keeps a site's fixed header and bottom
+    /// banners below the status bar and above the bars. The work is in `PageInsets`; the tab's own web view
+    /// also redoes it when its safe area changes.
+    private static func apply(_ insets: UIEdgeInsets, to webView: WKWebView) {
         if let zallaWebView = webView as? ZallaWebView {
-            zallaWebView.floatingBottom = floatingBottom
             zallaWebView.chromeInsets = insets
-            PageInsets.apply(chrome: insets, to: zallaWebView, floatingBottom: floatingBottom)
+            PageInsets.apply(chrome: insets, to: zallaWebView)
         } else {
-            PageInsets.apply(chrome: insets, to: webView, floatingBottom: floatingBottom)
+            PageInsets.apply(chrome: insets, to: webView)
         }
     }
 }
@@ -3649,6 +3662,7 @@ private struct SettingsView: View {
     @AppStorage(QuickAction.storageKey) private var quickActionsOn = QuickAction.defaultEnabled
     @AppStorage(VideoSaver.storageKey) private var videoSaverOn = VideoSaver.defaultEnabled
     @AppStorage(CookieBannerDismiss.storageKey) private var cookieBanners = true
+    @AppStorage(BraveSearchNotice.storageKey) private var showBraveSearchNotice = BraveSearchNotice.defaultShow
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
@@ -4096,6 +4110,12 @@ private struct SettingsView: View {
             NavigationLink { LocationSettingsView() } label: { label(.location) }
         case .searchShortcuts:
             NavigationLink { SearchShortcutsView() } label: { label(.searchShortcuts) }
+        case .braveSearchNotice:
+            Toggle(isOn: $showBraveSearchNotice) { label(.braveSearchNotice) }
+                .onChange(of: showBraveSearchNotice) { _, _ in
+                    NotificationCenter.default.post(name: .zallaScriptsChanged, object: nil)
+                    browser.selected?.webView.reload()
+                }
         default:
             EmptyView()
         }

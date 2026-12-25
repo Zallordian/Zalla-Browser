@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #242731; color: #e8e8ea; font: 18px -apple-system, sans-serif; }
+  main { padding: 24px 16px 160px; }
+  /* Same anchoring as Brave Search's usage-metrics notice: fixed to the layout viewport bottom. */
+  .notice {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000;
+    padding: 16px; background: #32363f; color: #f2f2f4;
+    box-shadow: 0 -8px 24px rgba(0,0,0,0.35);
+  }
+  .notice button { margin-top: 10px; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+<p>TOP MARKER bottom notice page</p>
+<p>This page has no viewport-fit=cover, like Brave Search. The notice is position fixed at bottom 0.</p>
+</main>
+<div class="notice">
+  BOTTOM NOTICE You can turn off this option in Settings.
+  <button type="button" onclick="this.parentNode.remove()">Dismiss notice</button>
+</div>
+</body>
+</html>

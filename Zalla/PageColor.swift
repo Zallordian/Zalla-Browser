@@ -203,6 +203,15 @@ enum PageColor {
         return PageRGB(red: sample.red, green: sample.green, blue: sample.blue)
     }
 
+    /// Where to read the page pixels that sit under the clock. `insetTop` is the scroll inset, `safeAreaTop`
+    /// is the part of the status bar the web view itself overlaps, and the sample starts at the first page
+    /// pixels below that overlap so a scrolled Bing homepage is not judged by the hero that has left the screen.
+    static func visibleEdgeSampleY(insetTop: CGFloat, safeAreaTop: CGFloat, viewHeight: CGFloat) -> CGFloat {
+        let gutter = max(0, insetTop - max(safeAreaTop, 0))
+        let limit = max(viewHeight - 12, 0)
+        return min(gutter, limit)
+    }
+
     /// The color behind the clock and below the floating toolbar. The pixels at the top of the page win,
     /// then the body or html background. theme-color is only a hint for browser chrome, so it never paints
     /// these gutters. A page that reports nothing uses the white canvas, not a dark system band.
