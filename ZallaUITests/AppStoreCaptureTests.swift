@@ -8,7 +8,7 @@ final class AppStoreCaptureTests: ZallaUITestCase {
         try super.setUpWithError()
         // Keep going after a miss so one screen does not hide the rest of the set.
         continueAfterFailure = true
-        executionTimeAllowance = 600
+        executionTimeAllowance = 840
     }
 
     func testCaptureAppStoreScreens() {
@@ -36,10 +36,16 @@ final class AppStoreCaptureTests: ZallaUITestCase {
     private func captureThemedNewTab(theme: String, file: String) {
         session.launch(appearance: "dark", unlock: true, allThemes: true)
         XCTAssertTrue(applyTheme(theme), "Could not apply \(theme)")
-        XCTAssertTrue(closeSettings(), "Settings stayed open after applying \(theme)")
+        guard closeSettings() else {
+            XCTFail("Settings stayed open after applying \(theme)")
+            return
+        }
         // Pack transitions play for about a second. Wait until the new tab is still again.
         session.pause(2.0)
-        XCTAssertTrue(newTabIsShowing(), "The \(theme) new tab is not showing")
+        guard newTabIsShowing() else {
+            XCTFail("The \(theme) new tab is not showing")
+            return
+        }
         save(file)
     }
 
@@ -72,14 +78,26 @@ final class AppStoreCaptureTests: ZallaUITestCase {
     private func captureBurn() {
         session.launch(appearance: "dark", unlock: true, allThemes: true)
         XCTAssertTrue(applyTheme("Volcano"), "Could not apply Volcano before Burn It All")
-        XCTAssertTrue(closeSettings(), "Settings stayed open before Burn It All")
+        guard closeSettings() else {
+            XCTFail("Settings stayed open before Burn It All")
+            return
+        }
         session.pause(2.0)
-        XCTAssertTrue(newTabIsShowing(), "The Volcano new tab is not showing before Burn It All")
+        guard newTabIsShowing() else {
+            XCTFail("The Volcano new tab is not showing before Burn It All")
+            return
+        }
         XCTAssertTrue(session.tapContains("Tabs,", timeout: 4) || session.tap("Tabs", timeout: 2), "Tabs did not open")
         session.pause(0.6)
-        XCTAssertTrue(session.tap("Burn It All", timeout: 4), "Burn It All is missing")
+        guard session.tap("Burn It All", timeout: 4) else {
+            XCTFail("Burn It All is missing")
+            return
+        }
         let confirm = session.app.alerts.buttons["Burn It All"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Burn confirmation did not appear")
+        guard confirm.waitForExistence(timeout: 3) else {
+            XCTFail("Burn confirmation did not appear")
+            return
+        }
         confirm.tap()
         // Fire lasts 2.4s. Rise ends near 0.72s. Sample a few moments and keep the frame
         // whose flames are closest to halfway up while the Volcano tab is still visible.
@@ -170,30 +188,37 @@ final class AppStoreCaptureTests: ZallaUITestCase {
         return false
     }
 
-    /// The theme transition can hide the Settings checkmark for a moment. Wait, then close the sheet.
+    /// Done is only on the Settings home screen. Nested pages, including Theme and Accent, use Back.
     private func closeSettings() -> Bool {
-        session.dismissAlerts()
+        let keep = session.app.alerts.buttons["Keep current icon"]
+        if keep.waitForExistence(timeout: 1) {
+            keep.tap()
+            session.pause(0.3)
+        }
+        // The theme transition can cover the navigation bar for about a second.
+        session.pause(0.8)
+        for _ in 0..<5 {
+            if session.app.buttons["Done"].exists { break }
+            guard settingsSheetIsOpen() else { break }
+            session.back()
+        }
         let done = session.app.buttons["Done"]
-        let deadline = Date().addingTimeInterval(4)
-        while Date() < deadline, !(done.exists && done.isHittable) {
-            session.pause(0.25)
-        }
-        if done.exists {
-            if done.isHittable {
-                done.tap()
-            } else {
-                done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            }
-            session.pause(0.6)
+        guard done.waitForExistence(timeout: 3) else { return false }
+        if done.isHittable {
+            done.tap()
         } else {
-            session.dismissSheet()
+            done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        if session.app.navigationBars["Theme and Accent"].exists || session.app.navigationBars["Settings"].exists {
-            if done.exists { done.tap(); session.pause(0.5) }
-        }
-        return !session.app.navigationBars["Settings"].exists
-            && !session.app.navigationBars["Theme and Accent"].exists
-            && !session.app.navigationBars["Appearance"].exists
+        session.pause(0.6)
+        return !settingsSheetIsOpen()
+    }
+
+    private func settingsSheetIsOpen() -> Bool {
+        session.app.navigationBars["Settings"].exists
+            || session.app.navigationBars["Appearance"].exists
+            || session.app.navigationBars["Theme and Accent"].exists
+            || session.app.navigationBars["Theme packs"].exists
+            || session.app.navigationBars["App Icon"].exists
     }
 
     private func newTabIsShowing() -> Bool {
