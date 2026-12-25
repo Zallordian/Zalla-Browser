@@ -265,6 +265,10 @@ for name in zalla-gg newtab-space newtab-volcano theme-packs app-icon burn-volca
   fi
   size="$(sips -g pixelWidth -g pixelHeight "$file" | awk '/pixelWidth|pixelHeight/ { printf "%s ", $2 }')"
   echo "appstore/${name}.png $size" | tee -a "$INFO"
+  if [ "$name" = "burn-volcano" ] && [ "$(wc -c < "$file" | tr -d ' ')" -lt 200000 ]; then
+    echo "appstore/burn-volcano.png is too small to be a flame frame" | tee -a "$INFO"
+    MISSING=1
+  fi
 done
 if [ "$APPSTORE_STATUS" -ne 0 ] || [ "$MISSING" -ne 0 ]; then
   TEST_STATUS=1

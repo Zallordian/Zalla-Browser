@@ -4,6 +4,8 @@ import XCTest
 /// App Store captures for the simulator preview. Test-only: it drives the shipping UI and writes PNGs.
 /// The preview script runs this class on its own, after the status bar is set to 9:41.
 final class AppStoreCaptureTests: ZallaUITestCase {
+    private static let burnFrames = ["burn-a", "burn-b", "burn-c", "burn-d", "burn-e"]
+
     override func setUpWithError() throws {
         try super.setUpWithError()
         // Keep going after a miss so one screen does not hide the rest of the set.
@@ -98,18 +100,21 @@ final class AppStoreCaptureTests: ZallaUITestCase {
             XCTFail("Burn confirmation did not appear")
             return
         }
-        confirm.tap()
-        // Fire lasts 2.4s. Rise ends near 0.72s. Sample a few moments and keep the frame
-        // whose flames are closest to halfway up while the Volcano tab is still visible.
-        let marks: [(String, TimeInterval)] = [("burn-a", 0.38), ("burn-b", 0.52), ("burn-c", 0.68)]
-        var elapsed: TimeInterval = 0
-        for (name, at) in marks {
-            let wait = max(0, at - elapsed)
-            session.pause(wait)
-            elapsed = at
+        // confirm.tap() waits until the app is idle, and the 2.4s fire keeps it busy until
+        // the flames are gone. Tap off the test thread so the screenshots land during the rise.
+        let tapped = expectation(description: "Burn confirmation tap finished")
+        DispatchQueue.global(qos: .userInitiated).async {
+            confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            tapped.fulfill()
+        }
+        // Rise ends near 0.72s. Screenshots themselves take most of a second, so start early
+        // and keep the frame whose flames are closest to halfway up.
+        session.pause(0.18)
+        for name in Self.burnFrames {
             save(name)
         }
-        XCTAssertTrue(keepBestBurn(), "No burn frame was usable")
+        wait(for: [tapped], timeout: 8)
+        XCTAssertTrue(keepBestBurn(), "No burn frame showed flames over the Volcano tab")
     }
 
     private func captureThemeList() {
@@ -265,7 +270,7 @@ final class AppStoreCaptureTests: ZallaUITestCase {
         let folder = Shots.root.appendingPathComponent("appstore", isDirectory: true)
         var bestName: String?
         var bestScore = Double.greatestFiniteMagnitude
-        for name in ["burn-a", "burn-b", "burn-c"] {
+        for name in Self.burnFrames {
             let file = folder.appendingPathComponent("\(name).png")
             guard let data = try? Data(contentsOf: file), let score = burnScore(data) else { continue }
             if score < bestScore {
@@ -282,7 +287,7 @@ final class AppStoreCaptureTests: ZallaUITestCase {
         } catch {
             return false
         }
-        for name in ["burn-a", "burn-b", "burn-c"] {
+        for name in Self.burnFrames {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(name).png"))
         }
         return FileManager.default.fileExists(atPath: dest.path)
@@ -316,7 +321,7 @@ final class AppStoreCaptureTests: ZallaUITestCase {
             }
             return hits >= 4
         }
-        var flameTop = height
+        var flameTop: Int?
         let start = Int(Double(height) * 0.28)
         for y in start..<height {
             if flame(at: y) {
@@ -324,6 +329,16 @@ final class AppStoreCaptureTests: ZallaUITestCase {
                 break
             }
         }
+        // A clearing screen has no flame front. Do not treat that as a usable frame.
+        guard let flameTop else { return nil }
+        // The Volcano tab should still be visible above the flames.
+        var lit = 0
+        let topBand = Int(Double(height) * 0.82)
+        for y in stride(from: topBand, to: height, by: 12) {
+            let o = y * rowBytes + (width / 2) * 4
+            if Int(buffer[o]) + Int(buffer[o + 1]) + Int(buffer[o + 2]) > 40 { lit += 1 }
+        }
+        guard lit >= 3 else { return nil }
         // Bitmap rows from CGContext.draw are bottom-up, so convert to a top-origin fraction.
         let fromTop = 1 - (Double(flameTop) / Double(height))
         return abs(fromTop - 0.50)
