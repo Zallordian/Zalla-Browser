@@ -160,6 +160,37 @@ struct NewTabBackgroundSheet: View {
         NavigationStack {
             List {
                 Section {
+                    PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
+                        Label(NewTabPhotoStore.exists ? "Choose a different photo" : "Choose a photo", systemImage: "photo")
+                    }
+                    if NewTabPhotoStore.exists {
+                        Button {
+                            storedValue = NewTabBackground.photo.storageValue
+                        } label: {
+                            HStack {
+                                Label("Use my photo", systemImage: "photo.fill")
+                                Spacer()
+                                if current == .photo {
+                                    Image(systemName: "checkmark").font(.body.weight(.semibold))
+                                }
+                            }
+                        }
+                        Button("Remove my photo", role: .destructive) {
+                            NewTabPhotoStore.remove()
+                            photoRevision += 1
+                            if current == .photo { storedValue = NewTabBackground.standard.storageValue }
+                        }
+                    }
+                    if let photoMessage {
+                        Text(photoMessage).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Your photo")
+                } footer: {
+                    Text("Your photo is resized and kept on this device. Zalla never uploads it.")
+                }
+
+                Section {
                     LazyVGrid(columns: columns, spacing: 14) {
                         standardTile
                         ForEach(NewTabCatalog.free) { preset in
@@ -191,37 +222,6 @@ struct NewTabBackgroundSheet: View {
                             Text("Background packs are part of Zalla Unlock.")
                         }
                     }
-                }
-
-                Section {
-                    PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
-                        Label(NewTabPhotoStore.exists ? "Choose a different photo" : "Choose a photo", systemImage: "photo")
-                    }
-                    if NewTabPhotoStore.exists {
-                        Button {
-                            storedValue = NewTabBackground.photo.storageValue
-                        } label: {
-                            HStack {
-                                Label("Use my photo", systemImage: "photo.fill")
-                                Spacer()
-                                if current == .photo {
-                                    Image(systemName: "checkmark").font(.body.weight(.semibold))
-                                }
-                            }
-                        }
-                        Button("Remove my photo", role: .destructive) {
-                            NewTabPhotoStore.remove()
-                            photoRevision += 1
-                            if current == .photo { storedValue = NewTabBackground.standard.storageValue }
-                        }
-                    }
-                    if let photoMessage {
-                        Text(photoMessage).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Your photo")
-                } footer: {
-                    Text("Your photo is resized and kept on this device. Zalla never uploads it.")
                 }
             }
             .navigationTitle("New tab background")

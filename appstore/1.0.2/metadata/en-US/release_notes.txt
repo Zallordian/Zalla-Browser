@@ -1,7 +1,11 @@
-Notices and pop-ups at the bottom of a page now sit above the toolbar, so you can always read and close them.
+A bigger, better new tab. The search bar now sits at the bottom of the new tab too, and your search engine shows as its logo.
 
-Brave Search's usage notice is hidden by default. You can turn it back on in Settings, Search.
+New widgets. Swipe the new tab for Tools, with Burn It All, a new private tab, Reader and more, plus an optional Weather widget. Pick and reorder the widgets you want.
+
+Privacy at a glance now counts trackers blocked, right on your iPhone.
+
+Settings are reorganized so everything is easier to find, with a new Library section for bookmarks, downloads and backups.
+
+Notices at the bottom of a page now sit above the toolbar, and Brave Search's usage notice is hidden by default. You can turn it back on in Settings, Search.
 
 The status bar stays easy to read after you scroll pages like Bing.
-
-Plus small fixes and polish throughout.

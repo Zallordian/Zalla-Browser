@@ -27,7 +27,49 @@ from typing import Any
 API_BASE = "https://api.appstoreconnect.apple.com"
 LIVE_VERSION = "1.0.1"
 TARGET_VERSION = "1.0.2"
-TARGET_BUILD = "56"
+def requested_build_number() -> str:
+    """Optional pin. Empty means attach the newest VALID build for TARGET_VERSION."""
+    return os.environ.get("APP_STORE_BUILD", "").strip()
+
+
+def build_sort_key(build: dict[str, Any]) -> tuple[str, int]:
+    attrs = build.get("attributes") or {}
+    version = str(attrs.get("version") or "0")
+    try:
+        version_number = int(version)
+    except ValueError:
+        version_number = 0
+    return (str(attrs.get("uploadedDate") or ""), version_number)
+
+
+def newest_valid_build(builds: list[dict[str, Any]]) -> dict[str, Any] | None:
+    valid = []
+    for build in builds:
+        attrs = build.get("attributes") or {}
+        if attrs.get("processingState") != "VALID":
+            continue
+        if attrs.get("expired"):
+            continue
+        valid.append(build)
+    if not valid:
+        return None
+    valid.sort(key=build_sort_key, reverse=True)
+    return valid[0]
+
+
+def builds_for_version(
+    payload: dict[str, Any],
+    version: str,
+) -> list[dict[str, Any]]:
+    included = {(item.get("type"), item.get("id")): item for item in payload.get("included") or []}
+    matched: list[dict[str, Any]] = []
+    for build in payload.get("data") or []:
+        rel = ((build.get("relationships") or {}).get("preReleaseVersion") or {}).get("data") or {}
+        pre = included.get((rel.get("type"), rel.get("id"))) or {}
+        pre_version = (pre.get("attributes") or {}).get("version")
+        if pre_version in (None, version):
+            matched.append(build)
+    return matched
 LOCALE = "en-US"
 PLATFORM = "IOS"
 EDITABLE_STATES = {
@@ -1057,64 +1099,88 @@ def replace_screenshots_legacy(
 
 
 def attach_build_if_ready(client: AscClient, app_id: str, version_id: str) -> None:
-    payload = client.get_all(
-        "/v1/builds",
-        {
-            "filter[app]": app_id,
-            "filter[version]": TARGET_BUILD,
-            "filter[preReleaseVersion.version]": TARGET_VERSION,
-            "filter[preReleaseVersion.platform]": PLATFORM,
-            "include": "preReleaseVersion",
-            "limit": 50,
-        },
-    )
-    builds = payload["data"]
-    if not builds:
-        # Some accounts ignore the prerelease filters; fall back to build number only.
+    override = requested_build_number()
+    if override:
         payload = client.get_all(
             "/v1/builds",
             {
                 "filter[app]": app_id,
-                "filter[version]": TARGET_BUILD,
+                "filter[version]": override,
+                "filter[preReleaseVersion.version]": TARGET_VERSION,
+                "filter[preReleaseVersion.platform]": PLATFORM,
                 "include": "preReleaseVersion",
                 "limit": 50,
             },
         )
-        included = {(item.get("type"), item.get("id")): item for item in payload.get("included") or []}
-        builds = []
-        for build in payload["data"]:
-            rel = ((build.get("relationships") or {}).get("preReleaseVersion") or {}).get("data") or {}
-            pre = included.get((rel.get("type"), rel.get("id"))) or {}
-            pre_version = (pre.get("attributes") or {}).get("version")
-            if pre_version in (None, TARGET_VERSION):
-                builds.append(build)
+        builds = payload["data"]
+        if not builds:
+            # Some accounts ignore the prerelease filters; fall back to build number only.
+            payload = client.get_all(
+                "/v1/builds",
+                {
+                    "filter[app]": app_id,
+                    "filter[version]": override,
+                    "include": "preReleaseVersion",
+                    "limit": 50,
+                },
+            )
+            builds = builds_for_version(payload, TARGET_VERSION)
+        if not builds:
+            log(f"Build {override} ({TARGET_VERSION}) was not found. Skipping attach.")
+            return
+        builds.sort(key=build_sort_key, reverse=True)
+        build = builds[0]
+    else:
+        payload = client.get_all(
+            "/v1/builds",
+            {
+                "filter[app]": app_id,
+                "filter[preReleaseVersion.version]": TARGET_VERSION,
+                "filter[preReleaseVersion.platform]": PLATFORM,
+                "filter[processingState]": "VALID",
+                "include": "preReleaseVersion",
+                "sort": "-uploadedDate",
+                "limit": 50,
+            },
+        )
+        builds = builds_for_version(payload, TARGET_VERSION)
+        if not builds:
+            payload = client.get_all(
+                "/v1/builds",
+                {
+                    "filter[app]": app_id,
+                    "include": "preReleaseVersion",
+                    "sort": "-uploadedDate",
+                    "limit": 200,
+                },
+            )
+            builds = builds_for_version(payload, TARGET_VERSION)
+        build = newest_valid_build(builds)
+        if build is None:
+            log(f"No VALID {TARGET_VERSION} build was found. Skipping attach.")
+            return
 
-    if not builds:
-        log(f"Build {TARGET_BUILD} ({TARGET_VERSION}) was not found. Skipping attach.")
-        return
-
-    builds.sort(key=lambda item: (item.get("attributes") or {}).get("uploadedDate") or "", reverse=True)
-    build = builds[0]
     attrs = build.get("attributes") or {}
+    build_number = str(attrs.get("version") or override or "")
     state = attrs.get("processingState")
     log(
-        f"Build {TARGET_BUILD}: id={build['id']} processingState={state} "
+        f"Build {build_number}: id={build['id']} processingState={state} "
         f"uploadedDate={attrs.get('uploadedDate')} expired={attrs.get('expired')}"
     )
     if state != "VALID":
         log(
-            f"Build {TARGET_BUILD} has not finished processing successfully "
+            f"Build {build_number} has not finished processing successfully "
             f"(processingState={state}). Skipping attach."
         )
         return
     if attrs.get("expired"):
-        log(f"Build {TARGET_BUILD} is expired. Skipping attach.")
+        log(f"Build {build_number} is expired. Skipping attach.")
         return
 
     current = client.request("GET", f"/v1/appStoreVersions/{version_id}/relationships/build")
     current_id = ((current or {}).get("data") or {}).get("id") if current else None
     if current_id == build["id"]:
-        log(f"Build {TARGET_BUILD} is already attached to {TARGET_VERSION}.")
+        log(f"Build {build_number} is already attached to {TARGET_VERSION}.")
         return
 
     client.request(
@@ -1123,7 +1189,7 @@ def attach_build_if_ready(client: AscClient, app_id: str, version_id: str) -> No
         body={"data": {"type": "builds", "id": build["id"]}},
         expected=(204,),
     )
-    log(f"Attached build {TARGET_BUILD} to version {TARGET_VERSION}.")
+    log(f"Attached build {build_number} to version {TARGET_VERSION}.")
 
 
 def parse_args() -> argparse.Namespace:
