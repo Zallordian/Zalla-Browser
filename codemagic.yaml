@@ -135,4 +135,5 @@ workflows:
         script: |
           set -euo pipefail
           python3 -m pip install --quiet "PyJWT[crypto]"
+          python3 -m unittest "$CM_BUILD_DIR/tools/test_asc_private_key.py"
           python3 "$CM_BUILD_DIR/tools/asc_update_listing.py" --listing-dir "$CM_BUILD_DIR/$ASC_LISTING_DIR"
