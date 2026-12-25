@@ -14,6 +14,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import struct
 import sys
 import time
@@ -116,14 +117,178 @@ def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
+PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z0-9 ]+-----")
+PEM_BLOCK_RE = re.compile(
+    r"-----BEGIN ([A-Z0-9 ]+)-----\s*(.*?)\s*-----END \1-----",
+    re.DOTALL,
+)
+BASE64_BODY_RE = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
+PRIVATE_KEY_HEADER = "-----BEGIN PRIVATE KEY-----"
+PRIVATE_KEY_FOOTER = "-----END PRIVATE KEY-----"
+KEY_FILE_ENV_NAMES = (
+    "APP_STORE_CONNECT_PRIVATE_KEY",
+    "APP_STORE_CONNECT_PRIVATE_KEY_PATH",
+    "APP_STORE_CONNECT_KEY_PATH",
+)
+
+
+def normalize_key_text(raw: str) -> str:
+    text = raw.strip().lstrip("\ufeff")
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
+        text = text[1:-1].strip()
+    text = text.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "\n")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return text.strip()
+
+
+def looks_like_base64(value: str) -> bool:
+    compact = "".join(value.split())
+    return len(compact) >= 32 and bool(BASE64_BODY_RE.fullmatch(compact))
+
+
+def decode_base64_text(value: str) -> str | None:
+    compact = "".join(value.split())
+    if not compact:
+        return None
+    pad = (-len(compact)) % 4
+    try:
+        decoded = base64.b64decode(compact + ("=" * pad), validate=False)
+        return decoded.decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def wrap_raw_private_key(body: str) -> str:
+    compact = "".join(body.split())
+    lines = [compact[index : index + 64] for index in range(0, len(compact), 64)]
+    return PRIVATE_KEY_HEADER + "\n" + "\n".join(lines) + "\n" + PRIVATE_KEY_FOOTER + "\n"
+
+
+def canonicalize_pem(text: str) -> str:
+    match = PEM_BLOCK_RE.search(text)
+    if not match:
+        raise AscError("App Store Connect private key is not a usable PEM private key")
+    label = match.group(1)
+    body = "".join(match.group(2).split())
+    lines = [body[index : index + 64] for index in range(0, len(body), 64)]
+    return f"-----BEGIN {label}-----\n" + "\n".join(lines) + f"\n-----END {label}-----\n"
+
+
+def validate_pem_private_key(pem: str) -> None:
+    try:
+        from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    except ImportError as exc:
+        raise AscError(
+            "cryptography is required to load the App Store Connect private key. "
+            "Install with: python3 -m pip install cryptography"
+        ) from exc
+    try:
+        load_pem_private_key(pem.encode("utf-8"), password=None)
+    except Exception:
+        raise AscError("App Store Connect private key could not be loaded as a PEM private key") from None
+
+
+def normalize_private_key_text(raw: str) -> tuple[str, str]:
+    text = normalize_key_text(raw)
+    detected = None
+    candidate = text
+
+    if PEM_BEGIN_RE.search(text):
+        detected = "PEM"
+        candidate = text
+    else:
+        decoded = decode_base64_text(text)
+        if decoded:
+            decoded_text = normalize_key_text(decoded)
+            if PEM_BEGIN_RE.search(decoded_text):
+                detected = "base64 PEM"
+                candidate = decoded_text
+        if detected is None and looks_like_base64(text):
+            detected = "raw body"
+            candidate = wrap_raw_private_key(text)
+
+    if detected is None or not PEM_BEGIN_RE.search(candidate):
+        raise AscError("App Store Connect private key is not a usable PEM, base64 PEM, or raw key body")
+
+    pem = canonicalize_pem(candidate)
+    validate_pem_private_key(pem)
+    return pem, detected
+
+
+def iter_private_key_files() -> list[Path]:
+    found: list[Path] = []
+    seen: set[Path] = set()
+
+    def add(path: Path) -> None:
+        try:
+            resolved = path.expanduser().resolve()
+        except OSError:
+            return
+        if resolved in seen or not resolved.is_file():
+            return
+        seen.add(resolved)
+        found.append(resolved)
+
+    for name in KEY_FILE_ENV_NAMES:
+        value = os.environ.get(name, "").strip()
+        if value.lower().endswith(".p8"):
+            add(Path(value))
+
+    for name, value in os.environ.items():
+        stripped = value.strip()
+        if stripped.lower().endswith(".p8"):
+            add(Path(stripped))
+
+    key_id = os.environ.get("APP_STORE_CONNECT_KEY_IDENTIFIER", "").strip()
+    search_dirs = [
+        Path("private_keys"),
+        Path.home() / "private_keys",
+        Path.home() / ".private_keys",
+        Path.home() / ".appstoreconnect" / "private_keys",
+    ]
+    for directory in search_dirs:
+        if key_id:
+            add(directory / f"AuthKey_{key_id}.p8")
+        if directory.is_dir():
+            for path in sorted(directory.glob("AuthKey_*.p8")):
+                add(path)
+    return found
+
+
 def load_private_key() -> str:
     raw = os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY", "")
+    env_error: AscError | None = None
+
+    if raw.strip():
+        stripped = raw.strip()
+        if stripped.lower().endswith(".p8") and Path(stripped).expanduser().is_file():
+            try:
+                pem, _detected = normalize_private_key_text(Path(stripped).expanduser().read_text(encoding="utf-8"))
+                log("Private key format: file")
+                return pem
+            except (OSError, AscError) as exc:
+                env_error = exc if isinstance(exc, AscError) else AscError("App Store Connect private key file could not be read")
+        else:
+            try:
+                pem, detected = normalize_private_key_text(raw)
+                log(f"Private key format: {detected}")
+                return pem
+            except AscError as exc:
+                env_error = exc
+
+    for path in iter_private_key_files():
+        try:
+            pem, _detected = normalize_private_key_text(path.read_text(encoding="utf-8"))
+            log("Private key format: file")
+            return pem
+        except (OSError, AscError):
+            continue
+
+    if env_error is not None:
+        raise env_error
     if not raw.strip():
         raise AscError("APP_STORE_CONNECT_PRIVATE_KEY is missing")
-    key = raw.strip().replace("\\n", "\n")
-    if "BEGIN" not in key:
-        raise AscError("APP_STORE_CONNECT_PRIVATE_KEY does not look like a PEM key")
-    return key
+    raise AscError("App Store Connect private key could not be loaded as a PEM private key")
 
 
 def make_token(key_id: str, issuer_id: str, private_key: str) -> str:
