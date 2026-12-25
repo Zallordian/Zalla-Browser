@@ -5,6 +5,8 @@ enum UnlockSheetLayout {
     static let pinsCallToAction = true
     static let showsThemePreview = true
     static let maxBenefitDetailLength = 110
+    /// Extra space so the last Include row, Search shortcuts, clears the pinned Unlock button.
+    static let scrollBottomPadding: CGFloat = 88
 }
 
 /// Upsell for Zalla Unlock. The price comes from StoreKit. The buy and restore buttons stay pinned.
@@ -35,7 +37,7 @@ struct ZallaUnlockSheet: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, UnlockSheetLayout.scrollBottomPadding)
                 }
                 purchaseBar
             }

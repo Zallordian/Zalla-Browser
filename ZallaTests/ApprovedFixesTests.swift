@@ -40,10 +40,10 @@ final class ApprovedFixesTests: XCTestCase {
         XCTAssertFalse(ReaderMode.extractScript.contains("\u{2014}"))
     }
 
-    func testNewTabPillDoesNotRepeatTheSearchField() {
+    func testNewTabPillShowsTheSearchPrompt() {
         XCTAssertEqual(
             CompactAddressChrome.pillTitle(hasPage: false, pageTitle: "New tab", isReaderActive: false),
-            ""
+            "Search or enter a website"
         )
     }
 
@@ -59,5 +59,7 @@ final class ApprovedFixesTests: XCTestCase {
         counts.httpsUpgrade = 1
         counts.cookieBannerDismissed = 4
         XCTAssertEqual(counts.blocks, 7)
+        counts.trackerBlocked = 3
+        XCTAssertEqual(counts.blocks, 10)
     }
 }

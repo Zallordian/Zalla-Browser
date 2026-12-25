@@ -22,6 +22,7 @@ struct PrivacyReportView: View {
                 Section {
                     protectionRow(title: "Tracker and ad blocking", on: blockingIsOn)
                     protectionRow(title: "Secure connection", on: tab.hasOnlySecureContent)
+                    countRow("Trackers blocked", PrivacyReport.counts(forHost: host).trackerBlocked)
                     countRow("Tracking tags cleaned from links", PrivacyReport.counts(forHost: host).linkCleaned)
                     countRow("Upgraded to HTTPS", PrivacyReport.counts(forHost: host).httpsUpgrade)
                     countRow("Cookie banners closed", PrivacyReport.counts(forHost: host).cookieBannerDismissed)
@@ -45,7 +46,7 @@ struct PrivacyReportView: View {
                 } header: {
                     Text("Other sites this page contacted")
                 } footer: {
-                    Text("These got through. Anything Zalla's blocker stopped never connected, so it does not show up here, and Zalla does not get a count from it.")
+                    Text("These got through. Trackers Zalla blocked are counted above, by matching requests to the lists on this iPhone.")
                 }
             } else {
                 Section {
@@ -55,13 +56,14 @@ struct PrivacyReportView: View {
             }
 
             Section {
+                countRow("Trackers blocked", store.overall.trackerBlocked)
                 countRow("Tracking tags cleaned from links", store.overall.linkCleaned)
                 countRow("Upgraded to HTTPS", store.overall.httpsUpgrade)
                 countRow("Cookie banners closed", store.overall.cookieBannerDismissed)
             } header: {
                 Text("Since you started")
             } footer: {
-                Text("Counted on this device only. Private tabs are never counted. Trackers and ads stopped by the blocker are not counted, because Apple's blocker does not report them.")
+                Text("Counted on this device only. Private tabs are never counted. Trackers blocked are requests that match the active block lists.")
             }
 
             Section {

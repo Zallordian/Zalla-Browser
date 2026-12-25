@@ -6,7 +6,8 @@ final class Build52SettingsFixTests: XCTestCase {
     func testDefaultBrowserRowIsHiddenUntilEntitled() {
         XCTAssertEqual(SettingsRowID.defaultBrowser.isShown, FeatureFlags.defaultBrowserEntitled)
         if !FeatureFlags.defaultBrowserEntitled {
-            XCTAssertFalse(SettingsPage.general.shownMainRows.contains(.defaultBrowser))
+            XCTAssertFalse(SettingsPage.toolbarAndTabs.shownMainRows.contains(.defaultBrowser))
+            XCTAssertFalse(SettingsPage.toolbarAndTabs.shownMoreRows.contains(.defaultBrowser))
             XCTAssertNil(SettingsRowID.defaultBrowser.drawnRow)
         }
     }

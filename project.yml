@@ -26,6 +26,7 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.zalla.browser
+        com.apple.developer.weatherkit: true
     info:
       path: Zalla/Info.plist
       properties:
@@ -83,7 +84,8 @@ targets:
         NSCameraUsageDescription: Zalla uses the camera only when a website you are visiting asks for it and you allow it.
         NSFaceIDUsageDescription: Zalla uses Face ID only to unlock your private tabs, if you turn that on in Settings.
         NSMicrophoneUsageDescription: Zalla uses the microphone only when a website you are visiting asks for it and you allow it.
-        NSLocationWhenInUseUsageDescription: Sites you choose can ask for your location, for things like weather and nearby businesses. Zalla asks you first, and your location goes only to the site you allow.
+        NSLocationWhenInUseUsageDescription: If you turn on the Weather widget, Zalla uses approximate location to show conditions for your area. Sites you choose can also ask for your location. Zalla asks you first. Your location is never sent to Zalla.
+        NSLocationDefaultAccuracyReduced: true
         NSLocalNetworkUsageDescription: Zalla connects to devices on your local network only when you open their address.
         # No background mode. Listen to page speaks only while Zalla is open. Apple rejected a background
         # audio declaration (guideline 2.5.4, build 49). Do not add one back unless playback continues

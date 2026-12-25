@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Zalla has actually counted on one site, plus the one-tap exceptions for that site.
-/// Counts are only events Zalla performed. iOS does not report each blocked request, so none are invented.
+/// Counts are only events Zalla performed. Tracker blocks are matched on this iPhone against the active lists.
 struct SitePrivacySnapshot: Equatable {
     var host: String
     var blockingOn: Bool

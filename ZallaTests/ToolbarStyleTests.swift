@@ -154,7 +154,7 @@ final class ToolbarStyleTests: XCTestCase {
     func testCompactPillTitleForNewTab() {
         XCTAssertEqual(
             CompactAddressChrome.pillTitle(hasPage: false, pageTitle: "", isReaderActive: false),
-            ""
+            "Search or enter a website"
         )
     }
 
@@ -193,7 +193,7 @@ final class ToolbarStyleTests: XCTestCase {
         XCTAssertEqual(AddressDisplay.quickActionPillLabel(title: "Big News", url: url, hasPage: true), "example.com")
         XCTAssertEqual(AddressDisplay.quickActionPillLabel(title: "Reader", url: nil, hasPage: true), "Reader")
         XCTAssertEqual(AddressDisplay.quickActionPillLabel(title: " ", url: nil, hasPage: true), "Search")
-        XCTAssertEqual(AddressDisplay.quickActionPillLabel(title: "Big News", url: url, hasPage: false), "Search")
+        XCTAssertEqual(AddressDisplay.quickActionPillLabel(title: "Big News", url: url, hasPage: false), "Search or enter a website")
     }
 
     func testAddressDisplayPageSummary() {

@@ -5,6 +5,12 @@ struct NewTabView: View {
     @ObservedObject var tab: BrowserTab
     var onOpenLibrary: () -> Void
     var onOpenTabs: () -> Void = {}
+    var onBurn: () -> Void = {}
+    var onPrivateTab: () -> Void = {}
+    var onPrivacyReport: () -> Void = {}
+    var onReader: () -> Void = {}
+    var onFind: () -> Void = {}
+    var onDesktop: () -> Void = {}
     /// Height of the floating bar the home page must stay above.
     var bottomChromeInset: CGFloat = 0
 
@@ -20,6 +26,8 @@ struct NewTabView: View {
     @AppStorage(HomeWelcomeMode.userNameKey) private var userName = ""
     @AppStorage(HomeShortcuts.showSliderKey) private var showSlider = true
     @AppStorage(HomeShortcuts.showRecentHistoryKey) private var showRecentHistory = true
+    @AppStorage(HomeWidgets.toolsEnabledKey) private var showTools = true
+    @AppStorage(HomeWeather.enabledKey) private var showWeather = false
     @AppStorage(HomeShortcuts.hideAddHintKey) private var hideAddHint = false
     @AppStorage(HomeShortcuts.storageKey) private var storedShortcuts = Data()
     @AppStorage(NewTabBackground.storageKey) private var backgroundRaw = NewTabBackground.standard.storageValue
@@ -37,6 +45,9 @@ struct NewTabView: View {
     @State private var editingShortcut: HomeShortcut?
     @State private var showAddShortcut = false
     @State private var showLaterReminder = false
+    @State private var showWidgetCustomize = false
+    @State private var widgetTick = 0
+    @StateObject private var weatherModel = HomeWeatherModel()
     @FocusState private var searchFocused: Bool
 
     private var theme: ZallaTheme {
@@ -131,6 +142,14 @@ struct NewTabView: View {
             AddShortcutSheet(browser: browser, shortcuts: $shortcuts)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showWidgetCustomize) {
+            NavigationStack {
+                HomeWidgetsCustomizeView()
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .onDisappear { widgetTick += 1 }
         }
         .sheet(item: $editingShortcut) { shortcut in
             NavigationStack {
@@ -233,11 +252,16 @@ struct NewTabView: View {
     // MARK: - Home slider
 
     private var sliderPages: [HomeWidgets.Page] {
-        HomeWidgets.pages(
+        _ = widgetTick
+        return HomeWidgets.pages(
             sliderEnabled: showSlider,
             showRecentHistory: showRecentHistory,
             isPrivate: tab.isPrivate,
-            hasHistory: !browser.history.isEmpty
+            hasHistory: !browser.history.isEmpty,
+            showTools: showTools,
+            showWeather: showWeather,
+            order: HomeWidgets.storedOrder(),
+            hidden: HomeWidgets.hiddenPages()
         )
     }
 
@@ -285,6 +309,19 @@ struct NewTabView: View {
                 onOpen: { url in tab.load(url) },
                 onOpenLibrary: onOpenLibrary
             )
+        case .tools:
+            HomeToolsWidget(
+                tint: theme.primary,
+                hasPage: tab.hasPage,
+                onBurn: onBurn,
+                onPrivateTab: onPrivateTab,
+                onPrivacyReport: onPrivacyReport,
+                onReader: onReader,
+                onFind: onFind,
+                onDesktop: onDesktop
+            )
+        case .weather:
+            HomeWeatherWidget(tint: theme.primary, model: weatherModel)
         }
     }
 
@@ -393,7 +430,7 @@ struct NewTabView: View {
         case .xxLarge, .xxxLarge:
             return 230
         default:
-            return 200
+            return 228
         }
     }
 
@@ -512,6 +549,11 @@ struct NewTabView: View {
             } label: {
                 Label("Shortcuts", systemImage: "square.grid.2x2")
             }
+            Button {
+                showWidgetCustomize = true
+            } label: {
+                Label("Home widgets", systemImage: "rectangle.3.group")
+            }
         } label: {
             Image(systemName: "pencil")
                 .font(.subheadline.weight(.bold))
@@ -526,7 +568,7 @@ struct NewTabView: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("Edit new tab")
-        .accessibilityHint("Change the background or edit shortcuts")
+        .accessibilityHint("Change the background, shortcuts, or home widgets")
     }
 
     /// The pencil keeps a white glyph on a dark disc, and flips to a dark glyph on a light disc over bright wallpapers.

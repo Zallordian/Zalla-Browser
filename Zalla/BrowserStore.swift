@@ -1110,6 +1110,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     private var lastSnapshotAt: Date?
     /// The http address HTTPS-Only Mode upgraded, until the https load commits or fails.
     private var pendingHTTPSUpgrade: URL?
+    /// Unique request URLs already considered on this page load.
+    private var trackerTally = TrackerBlockTally()
     /// The last address whose tracking tags were removed, so a site that adds them back cannot cause a loop.
     private var lastStrippedSource: URL?
     /// Tag strips since the last committed page, so a site that keeps adding fresh tags cannot loop forever.
@@ -1153,6 +1155,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             newController.add(scriptHandlerProxy, contentWorld: ExternalLinks.world, name: ExternalLinks.gestureMessageName)
             newController.add(scriptHandlerProxy, name: CookieBannerDismiss.messageName)
             newController.add(scriptHandlerProxy, name: PageColor.messageName)
+            newController.add(scriptHandlerProxy, name: TrackerBlockWatch.messageName)
             if FeatureFlags.videoSaverEnabled {
                 newController.add(scriptHandlerProxy, name: VideoSaver.messageName)
             }
@@ -1201,6 +1204,13 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             controller.addUserScript(WKUserScript(
                 source: PageColor.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true
             ))
+            if ContentBlocker.shared.settings.shouldBlock(url: url) {
+                controller.addUserScript(WKUserScript(
+                    source: TrackerBlockWatch.script,
+                    injectionTime: .atDocumentStart,
+                    forMainFrameOnly: false
+                ))
+            }
             // Brave Search's metrics notice is hidden unless Settings asks to show it.
             if BraveSearchNotice.hidesNotice(for: url) {
                 controller.addUserScript(WKUserScript(
@@ -1464,6 +1474,23 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// opener's content controller, so the most recent main-frame load in either decides.
     func applyContentBlocking(for url: URL?) {
         ContentBlocker.shared.apply(to: webView.configuration.userContentController, for: url)
+    }
+
+    /// Counts a request only when blocking is on and the URL matches an active block rule.
+    private func considerTrackerBlock(_ body: Any) {
+        guard !isPrivate, let report = TrackerBlockWatch.report(from: body) else { return }
+        let page = webView.url ?? url
+        let blockingOn = ContentBlocker.shared.settings.shouldBlock(url: page)
+        let matcher = ContentBlocker.shared.trackerMatcher
+        if trackerTally.consider(
+            url: report.url,
+            pageURL: page,
+            resourceType: report.type,
+            matcher: matcher,
+            blockingOn: blockingOn
+        ) {
+            PrivacyReport.record(.trackerBlocked, host: page?.host)
+        }
     }
 
     /// Site the per-site blocking choice applies to, or nil on the new tab page and non-web pages.
@@ -1847,6 +1874,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             }
             return
         }
+        if message.name == TrackerBlockWatch.messageName {
+            considerTrackerBlock(message.body)
+            return
+        }
         if message.name == CookieBannerDismiss.messageName {
             if !isPrivate {
                 PrivacyReport.record(.cookieBannerDismissed, host: webView.url?.host)
@@ -1913,6 +1944,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         pendingHTTPSUpgrade = nil
         lastStrippedSource = nil
         stripCount = 0
+        trackerTally = TrackerBlockTally()
         applyStoredPageZoom()
         easePageIn()
         if transitionSnapshot != nil { clearTransitionSnapshot(after: 0.12) }

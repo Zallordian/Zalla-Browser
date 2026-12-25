@@ -59,6 +59,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     // Support and About
     case supportZalla, privacyPolicy, support, acknowledgements, about
     case searchShortcuts, settingsBackup, shareZalla
+    case homeWidgets, weatherWidget
 
     var id: String { rawValue }
 
@@ -74,6 +75,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
              .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade: return .toolbarAndTabs
         case .downloads, .networkSpeed, .widgets, .exportBookmarks, .howTo, .settingsBackup: return .tools
         case .supportZalla, .privacyPolicy, .support, .acknowledgements, .about, .shareZalla: return .support
+        case .homeWidgets, .weatherWidget: return .display
         }
     }
 
@@ -137,6 +139,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .searchShortcuts: return "Search Shortcuts"
         case .settingsBackup: return "Settings Backup"
         case .shareZalla: return "Share Zalla"
+        case .homeWidgets: return "Home Widgets"
+        case .weatherWidget: return "Weather Widget"
         }
     }
 
@@ -200,6 +204,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .searchShortcuts: return "textformat.abc"
         case .settingsBackup: return "arrow.up.arrow.down"
         case .shareZalla: return "square.and.arrow.up"
+        case .homeWidgets: return "rectangle.3.group"
+        case .weatherWidget: return "cloud.sun"
         }
     }
 
@@ -207,7 +213,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         switch self {
         case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .braveSearchNotice, .privateTabLock, .privacyCover, .burnEffect,
              .immersive, .statusBarColor, .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
-             .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade:
+             .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade,
+             .weatherWidget:
             return .toggle
         case .searchEngine, .websiteLocation, .appearance, .addressBar, .barLayout, .toolbarStyle:
             return .picker
@@ -239,6 +246,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .searchShortcuts: return "Short codes like !w and !yt"
         case .settingsBackup: return "A file on this iPhone"
         case .shareZalla: return "Send the App Store page"
+        case .homeWidgets: return "Choose and reorder new tab widgets"
+        case .weatherWidget: return "Off until you turn it on"
         default: return nil
         }
     }
@@ -278,6 +287,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .appIcon: return ["appIconPreference"]
         case .newTabPage: return ["homeShortcuts", "homeShowRecentHistory", "homeWashIntensity", "homeShowLogo",
                                   "homeShowSlider", "homeLogoStyle", "homeWelcomeMode", "homeUserName", "newTabBackground"]
+        case .homeWidgets: return ["homeWidgetOrder", "homeWidgetHidden", "homeShowToolsWidget"]
+        case .weatherWidget: return ["homeWeatherEnabled"]
         case .pageZoom: return ["pageZoomByHost"]
         case .addressBar: return ["addressBarPlacement"]
         case .barLayout: return ["bottomBarLayout"]

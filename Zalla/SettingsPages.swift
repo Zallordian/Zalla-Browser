@@ -4,42 +4,42 @@ import Foundation
 /// its own screen. Every SettingsRowID lives on exactly one page, and search finds any row from the main screen.
 /// Storage keys and defaults are untouched; this only decides where rows are drawn.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general
+    case library
     case appearance
     case toolbarAndTabs
     case homeAndNewTab
     case search
     case privacy
     case websites
-    case downloadsAndTools
+    case tools
     case about
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .general: return "General"
+        case .library: return "Library"
         case .appearance: return "Appearance"
         case .toolbarAndTabs: return "Toolbar and Tabs"
         case .homeAndNewTab: return "Home and New Tab"
         case .search: return "Search"
         case .privacy: return "Privacy and Security"
         case .websites: return "Websites"
-        case .downloadsAndTools: return "Downloads and Tools"
+        case .tools: return "Tools"
         case .about: return "About and Support"
         }
     }
 
     var symbol: String {
         switch self {
-        case .general: return "gearshape.fill"
+        case .library: return "books.vertical.fill"
         case .appearance: return "paintbrush.fill"
         case .toolbarAndTabs: return "menubar.rectangle"
         case .homeAndNewTab: return "house.fill"
         case .search: return "magnifyingglass"
         case .privacy: return "hand.raised.fill"
         case .websites: return "globe"
-        case .downloadsAndTools: return "arrow.down.circle.fill"
+        case .tools: return "wrench.and.screwdriver.fill"
         case .about: return "info.circle.fill"
         }
     }
@@ -47,23 +47,23 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Tile color name, mapped to a SwiftUI Color in the view so this file stays Foundation only.
     var tileColorName: String {
         switch self {
-        case .general: return "gray"
+        case .library: return "orange"
         case .appearance: return "indigo"
         case .toolbarAndTabs: return "orange"
         case .homeAndNewTab: return "green"
         case .search: return "blue"
         case .privacy: return "blue"
         case .websites: return "teal"
-        case .downloadsAndTools: return "cyan"
+        case .tools: return "cyan"
         case .about: return "pink"
         }
     }
 
     /// Main screen cards, iOS style: a few rows per card.
     static let mainScreenGroups: [[SettingsPage]] = [
-        [.general, .appearance, .toolbarAndTabs, .homeAndNewTab],
+        [.appearance, .toolbarAndTabs, .homeAndNewTab],
         [.search, .privacy, .websites],
-        [.downloadsAndTools],
+        [.library, .tools],
         [.about]
     ]
 
@@ -92,7 +92,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .toolbarAndTabs:
             return "Immersive Layout lets pages run edge to edge with controls floating on glass. Turn it off for solid bars. Collapse Toolbar shrinks the bar to the site name as you scroll down; tap it or scroll up to bring it back. Sleep Unused Tabs unloads tabs you have not opened for a while, and they reload when you open them."
         case .privacy:
-            return "Close Cookie Banners picks reject or necessary only, and never presses accept. Clear Browsing Data closes all tabs and removes history, cookies, website caches, and saved page zoom levels. Bookmarks and downloads are kept. Reset the App puts every setting back to its default and also deletes your tabs, history, downloads, and website data. Bookmarks are kept."
+            return "Each protection has its own switch. Close Cookie Banners picks reject or necessary only, and never presses accept. Clear Browsing Data closes all tabs and removes history, cookies, website caches, and saved page zoom levels. Bookmarks and downloads are kept. Reset the App puts every setting back to its default and also deletes your tabs, history, downloads, and website data. Bookmarks are kept."
         case .websites:
             return "Website Location decides whether sites may ask for your real location. Your location goes only to a site you allow, never to Zalla."
         case .about:
@@ -106,17 +106,17 @@ extension SettingsRowID {
     /// Build 46: the page this row lives on.
     var page: SettingsPage {
         switch self {
-        case .defaultBrowser, .importBookmarks, .exportBookmarks, .iconQuickActions, .settingsBackup: return .general
+        case .importBookmarks, .exportBookmarks, .settingsBackup, .downloads: return .library
         case .appearance, .themeAndAccent, .themePacks, .appIcon: return .appearance
-        case .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .collapseToolbar,
+        case .defaultBrowser, .iconQuickActions, .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .collapseToolbar,
              .statusBarColor, .pageUnderStatusBar, .sleepTabs, .edgeSwipes, .pullToRefresh,
              .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade: return .toolbarAndTabs
-        case .newTabPage, .addWidgets, .widgets: return .homeAndNewTab
+        case .newTabPage, .addWidgets, .widgets, .homeWidgets, .weatherWidget: return .homeAndNewTab
         case .searchEngine, .location, .searchShortcuts, .braveSearchNotice: return .search
         case .contentBlocking, .privacyShield, .privacyReport, .httpsOnly, .cookieBanners, .privateTabLock, .autoClear,
              .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
         case .websiteLocation, .pageZoom, .appBanners, .videoSaver: return .websites
-        case .downloads, .networkSpeed, .howTo: return .downloadsAndTools
+        case .networkSpeed, .howTo: return .tools
         case .zallaUnlock, .supportZalla, .privacyPolicy, .support, .acknowledgements, .about, .shareZalla: return .about
         }
     }
@@ -191,6 +191,8 @@ extension SettingsRowID {
         case .themeAndAccent: return ["color", "accent", "theme", "gradient"]
         case .appIcon: return ["icon"]
         case .newTabPage: return ["home", "shortcuts", "logo", "welcome", "background", "wallpaper"]
+        case .homeWidgets: return ["widgets", "tools", "reorder", "customize"]
+        case .weatherWidget: return ["weather", "forecast", "location"]
         case .pageZoom: return ["zoom", "text size", "font size"]
         case .addressBar: return ["top", "bottom", "url bar"]
         case .barLayout: return ["safari", "classic", "layout"]
