@@ -1,0 +1,7 @@
+Notices and pop-ups at the bottom of a page now sit above the toolbar, so you can always read and close them.
+
+Brave Search's usage notice is hidden by default. You can turn it back on in Settings, Search.
+
+The status bar stays easy to read after you scroll pages like Bing.
+
+Plus small fixes and polish throughout.
