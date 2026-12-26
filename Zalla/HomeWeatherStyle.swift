@@ -32,9 +32,9 @@ enum HomeWeatherLook: String, Equatable, CaseIterable {
         case .sunny: return HomeWeatherRGB(red: 0.38, green: 0.74, blue: 0.99)
         case .night: return HomeWeatherRGB(red: 0.62, green: 0.38, blue: 0.86)
         case .rain: return HomeWeatherRGB(red: 0.28, green: 0.84, blue: 0.52)
-        case .snow: return HomeWeatherRGB(red: 0.86, green: 0.84, blue: 0.96)
-        case .fog: return HomeWeatherRGB(red: 0.70, green: 0.78, blue: 0.86)
-        case .overcast: return HomeWeatherRGB(red: 0.62, green: 0.72, blue: 0.82)
+        case .snow: return HomeWeatherRGB(red: 0.58, green: 0.66, blue: 0.90)
+        case .fog: return HomeWeatherRGB(red: 0.52, green: 0.62, blue: 0.74)
+        case .overcast: return HomeWeatherRGB(red: 0.48, green: 0.58, blue: 0.70)
         }
     }
 

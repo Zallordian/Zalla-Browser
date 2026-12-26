@@ -177,6 +177,8 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertEqual(HomeWeatherStyles.look(for: "blizzard", isDaylight: false), .snow)
         XCTAssertEqual(HomeWeatherLook.sunny.gradientEnd.blue, 0.99, accuracy: 0.001)
         XCTAssertGreaterThan(HomeWeatherLook.night.gradientEnd.red, HomeWeatherLook.night.gradientStart.red)
+        XCTAssertLessThan(HomeWeatherLook.snow.gradientEnd.red, 0.7)
+        XCTAssertLessThan(HomeWeatherLook.fog.gradientEnd.blue, 0.8)
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
