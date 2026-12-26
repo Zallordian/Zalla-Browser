@@ -89,15 +89,14 @@ final class BurnFireTests: XCTestCase {
         XCTAssertGreaterThan(BurnFire.burnFront(at: end), 1)
     }
 
-    func testMetalShaderSourceIsBundledWithTheFireMath() throws {
-        let bundle = Bundle(for: BurnFireTests.self)
-        let metal = try XCTUnwrap(bundle.url(forResource: "BurnFire", withExtension: "metal"))
-        let source = try String(contentsOf: metal, encoding: .utf8)
-        XCTAssertTrue(source.contains("zallaBurnFire"), "The GPU fire shader is in the app target")
-        XCTAssertTrue(source.contains("zallaHeatShimmer"), "The heat shimmer shader is in the app target")
-        XCTAssertTrue(source.contains("stitchable"))
-        XCTAssertTrue(source.contains("snoise"), "The fire uses turbulent noise, not flat shapes")
-        XCTAssertFalse(source.contains("\u{2014}"))
+    func testMetalShaderIsCompiledIntoTheApp() throws {
+        let metallib = Bundle.main.url(forResource: "default", withExtension: "metallib")
+            ?? Bundle(for: BurnFireTests.self).url(forResource: "default", withExtension: "metallib")
+        let url = try XCTUnwrap(metallib, "The app should ship a default metallib with the burn shaders")
+        let data = try Data(contentsOf: url)
+        XCTAssertFalse(data.isEmpty)
+        XCTAssertNotNil(data.range(of: Data("zallaBurnFire".utf8)), "The GPU fire shader is linked into the app")
+        XCTAssertNotNil(data.range(of: Data("zallaHeatShimmer".utf8)), "The heat shimmer shader is linked into the app")
     }
 
     func testNoEmDashesInTheLabels() {
