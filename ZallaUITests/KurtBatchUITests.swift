@@ -33,6 +33,33 @@ final class KurtBatchUITests: ZallaUITestCase {
         session.shot("kurt", "newtab-google-bottom-bar")
     }
 
+    func testViewLibraryStaysAboveTheFloatingBar() {
+        session.launch(appearance: "light")
+        let library = session.app.buttons["View library"]
+        let identified = session.app.descendants(matching: .any)["home.library"]
+        XCTAssertTrue(
+            library.waitForExistence(timeout: 6) || identified.waitForExistence(timeout: 2),
+            "View library missing on the new tab"
+        )
+        let button = library.exists ? library : identified
+        let tallPhone = session.app.frame.height >= 840
+        if tallPhone {
+            XCTAssertTrue(button.isHittable, "View library should be on screen without scrolling")
+        } else if !button.isHittable {
+            session.app.swipeUp()
+            session.pause(0.3)
+        }
+        XCTAssertTrue(button.isHittable, "View library should stay reachable above the toolbar")
+        let menu = session.app.buttons["Browser menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 3), "Floating menu button missing")
+        XCTAssertLessThan(
+            button.frame.maxY,
+            menu.frame.minY,
+            "View library should sit above the floating bottom bar"
+        )
+        session.shot("kurt", "newtab-library-above-bar")
+    }
+
     func testHomeWidgetsToolsWeatherAndCustomize() {
         session.launch(appearance: "light")
         session.pause(0.6)
