@@ -153,7 +153,16 @@ struct NewTabView: View {
             weatherModel.refresh()
         }
         // Settings can reset the list while this page is still showing underneath.
-        .onChange(of: storedShortcuts) { _, _ in shortcuts = HomeShortcuts.load() }
+        .onChange(of: storedShortcuts) { _, _ in
+            shortcuts = HomeShortcuts.load()
+            if !tab.isPrivate {
+                FaviconStore.shared.prefetchKnownSites(
+                    shortcuts: shortcuts,
+                    bookmarks: browser.bookmarks,
+                    history: browser.history
+                )
+            }
+        }
         .sheet(isPresented: $showBackgroundPicker) {
             NewTabBackgroundSheet()
                 .presentationDetents([.large])
