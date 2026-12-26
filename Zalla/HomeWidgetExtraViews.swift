@@ -73,50 +73,112 @@ struct HomeToolsWidget: View {
 struct HomeWeatherWidget: View {
     let tint: Color
     @ObservedObject var model: HomeWeatherModel
+    var isActive: Bool = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        let settings = HomeWeatherSettings.load()
         HomeWidgetCard(tint: tint) {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Weather", systemImage: "cloud.sun")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .accessibilityAddTraits(.isHeader)
+            ZStack(alignment: .topLeading) {
                 if model.status == .ready, let snap = model.snapshot {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: snap.symbolName)
-                            .font(.largeTitle)
-                            .foregroundStyle(tint)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(snap.temperature)
-                                .font(.system(size: 36, weight: .bold, design: .rounded))
-                            Text(snap.condition)
-                                .font(.subheadline)
-                            Text(snap.place)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    HomeWeatherEffectCanvas(
+                        layers: HomeWeatherEffects.layers(condition: snap.conditionKey, isDaylight: snap.isDaylight),
+                        tint: tint,
+                        isActive: isActive && scenePhase == .active,
+                        reduceMotion: reduceMotion
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Weather", systemImage: "cloud.sun")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .accessibilityAddTraits(.isHeader)
+                    if model.status == .ready, let snap = model.snapshot {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Image(systemName: snap.symbolName)
+                                .font(.largeTitle)
+                                .foregroundStyle(tint)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(snap.temperature)
+                                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                                Text(snap.condition)
+                                    .font(.subheadline)
+                                Text(snap.place)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                if settings.showFeelsLike, let feels = snap.feelsLike {
+                                    Text("Feels like \(feels)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                if settings.showHighLow, let high = snap.high, let low = snap.low {
+                                    Text("H \(high)  L \(low)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(weatherLabel(snap, settings: settings))
+                        if settings.showHourly, !snap.hours.isEmpty {
+                            hourlyStrip(snap.hours)
+                        }
+                    } else {
+                        Text(model.message)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if model.status == .needsPermission {
+                            Button("Allow Location") { model.requestPermission() }
+                                .buttonStyle(.bordered)
+                                .tint(tint)
                         }
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(snap.temperature), \(snap.condition), \(snap.place)")
-                } else {
-                    Text(model.message)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if model.status == .needsPermission {
-                        Button("Allow Location") { model.requestPermission() }
-                            .buttonStyle(.bordered)
-                            .tint(tint)
-                    }
+                    Spacer(minLength: 0)
+                    attribution
                 }
-                Spacer(minLength: 0)
-                attribution
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Weather")
         .accessibilityIdentifier("home.widget.weather")
         .onAppear { model.refresh() }
+        .onChange(of: isActive) { _, active in
+            if active { model.refresh() }
+        }
+    }
+
+    private func weatherLabel(_ snap: HomeWeatherSnapshot, settings: HomeWeatherSettings.Snapshot) -> String {
+        var parts = [snap.temperature, snap.condition, snap.place]
+        if settings.showFeelsLike, let feels = snap.feelsLike {
+            parts.append("Feels like \(feels)")
+        }
+        if settings.showHighLow, let high = snap.high, let low = snap.low {
+            parts.append("High \(high), low \(low)")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private func hourlyStrip(_ hours: [HomeWeatherHour]) -> some View {
+        HStack(spacing: 8) {
+            ForEach(hours.prefix(5)) { hour in
+                VStack(spacing: 2) {
+                    Text(hour.label)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: hour.symbolName)
+                        .font(.caption)
+                        .foregroundStyle(tint)
+                    Text(hour.temperature)
+                        .font(.caption2.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Hourly forecast")
     }
 
     @ViewBuilder
@@ -150,6 +212,7 @@ struct HomeWidgetsCustomizeView: View {
     @AppStorage(HomeShortcuts.showSliderKey) private var showSlider = true
     @AppStorage(HomeShortcuts.showRecentHistoryKey) private var showRecentHistory = true
     @AppStorage(HomeWidgets.toolsEnabledKey) private var showTools = true
+    @AppStorage(HomeClock.enabledKey) private var showClock = HomeClock.defaultEnabled
     @AppStorage(HomeWeather.enabledKey) private var showWeather = false
     @State private var order: [HomeWidgets.Page] = HomeWidgets.storedOrder()
     @State private var hidden: Set<HomeWidgets.Page> = HomeWidgets.hiddenPages()
@@ -172,7 +235,7 @@ struct HomeWidgetsCustomizeView: View {
             } header: {
                 Text("Widgets")
             } footer: {
-                Text("Drag to reorder. Weather stays off until you turn it on. It uses Apple Weather and approximate location, and nothing is sent to Zalla.")
+                Text("Drag to reorder. Clock is on unless you hide it. Weather stays off until you turn it on. It uses Apple Weather and approximate location, and nothing is sent to Zalla.")
             }
         }
         .environment(\.editMode, .constant(.active))
@@ -183,6 +246,7 @@ struct HomeWidgetsCustomizeView: View {
             order = HomeWidgets.storedOrder()
             hidden = HomeWidgets.hiddenPages()
             showTools = HomeWidgets.toolsEnabled()
+            showClock = HomeClock.isEnabled()
             showWeather = HomeWeather.isEnabled()
         }
     }
@@ -195,6 +259,7 @@ struct HomeWidgetsCustomizeView: View {
                 case .tabs: return !hidden.contains(.tabs)
                 case .recent: return showRecentHistory && !hidden.contains(.recent)
                 case .tools: return showTools && !hidden.contains(.tools)
+                case .clock: return showClock && !hidden.contains(.clock)
                 case .weather: return showWeather
                 }
             },
@@ -210,6 +275,10 @@ struct HomeWidgetsCustomizeView: View {
                 case .tools:
                     showTools = on
                     setHidden(.tools, hidden: !on)
+                case .clock:
+                    showClock = on
+                    HomeClock.setEnabled(on)
+                    setHidden(.clock, hidden: !on)
                 case .weather:
                     showWeather = on
                     HomeWeather.setEnabled(on)

@@ -27,6 +27,7 @@ struct NewTabView: View {
     @AppStorage(HomeShortcuts.showSliderKey) private var showSlider = true
     @AppStorage(HomeShortcuts.showRecentHistoryKey) private var showRecentHistory = true
     @AppStorage(HomeWidgets.toolsEnabledKey) private var showTools = true
+    @AppStorage(HomeClock.enabledKey) private var showClock = HomeClock.defaultEnabled
     @AppStorage(HomeWeather.enabledKey) private var showWeather = false
     @AppStorage(HomeShortcuts.hideAddHintKey) private var hideAddHint = false
     @AppStorage(HomeShortcuts.storageKey) private var storedShortcuts = Data()
@@ -130,6 +131,10 @@ struct NewTabView: View {
             showLaterReminder = UnlockReminder.shouldShow(
                 surface: .later, record: UnlockReminder.load(), unlocked: unlock.isUnlocked
             )
+            applyHomePreviewPage()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: HomeWeatherSettings.didChange)) { _ in
+            weatherModel.refresh()
         }
         // Settings can reset the list while this page is still showing underneath.
         .onChange(of: storedShortcuts) { _, _ in shortcuts = HomeShortcuts.load() }
@@ -264,6 +269,7 @@ struct NewTabView: View {
             isPrivate: tab.isPrivate,
             hasHistory: !browser.history.isEmpty,
             showTools: showTools,
+            showClock: showClock,
             showWeather: showWeather,
             order: HomeWidgets.storedOrder(),
             hidden: HomeWidgets.hiddenPages()
@@ -279,7 +285,7 @@ struct NewTabView: View {
             VStack(spacing: 10) {
                 TabView(selection: $homePage) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-                        sliderPage(page)
+                        sliderPage(page, isActive: homePage == index)
                             .padding(.horizontal, 4)
                             .tag(index)
                     }
@@ -296,10 +302,12 @@ struct NewTabView: View {
     }
 
     @ViewBuilder
-    private func sliderPage(_ page: HomeWidgets.Page) -> some View {
+    private func sliderPage(_ page: HomeWidgets.Page, isActive: Bool = true) -> some View {
         switch page {
         case .welcome:
             welcomePage
+        case .clock:
+            HomeClockWidget(tint: theme.primary, isActive: isActive)
         case .tabs:
             HomeTabsWidget(
                 totalCount: browser.tabs.count,
@@ -327,7 +335,7 @@ struct NewTabView: View {
                 onDesktop: onDesktop
             )
         case .weather:
-            HomeWeatherWidget(tint: theme.primary, model: weatherModel)
+            HomeWeatherWidget(tint: theme.primary, model: weatherModel, isActive: isActive)
         }
     }
 
@@ -423,20 +431,29 @@ struct NewTabView: View {
         .accessibilityLabel("Add a shortcut")
     }
 
+    private func applyHomePreviewPage() {
+        #if DEBUG
+        guard let wanted = DebugLaunch.homePagePreview else { return }
+        if let index = sliderPages.firstIndex(where: { $0.rawValue == wanted }) {
+            homePage = index
+        }
+        #endif
+    }
+
     /// The welcome card grows with the text size so the saying and the shortcut stay fully on screen.
     private var heroHeight: CGFloat {
         switch dynamicTypeSize {
         case .accessibility5:
             // Leaves the search field, including both lines of the placeholder, above the toolbar.
-            return 300
+            return 320
         case .accessibility3, .accessibility4:
-            return 360
+            return 380
         case .accessibility1, .accessibility2:
-            return 280
+            return 300
         case .xxLarge, .xxxLarge:
-            return 230
+            return 268
         default:
-            return 228
+            return 268
         }
     }
 

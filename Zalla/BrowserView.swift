@@ -3676,7 +3676,6 @@ private struct SettingsView: View {
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
-    @AppStorage(HomeWeather.enabledKey) private var weatherWidgetOn = HomeWeather.defaultEnabled
     @State private var showThemeReminder = false
     @State private var confirmClear = false
     @State private var confirmReset = false
@@ -4114,7 +4113,7 @@ private struct SettingsView: View {
         case .homeWidgets:
             NavigationLink { HomeWidgetsCustomizeView() } label: { label(.homeWidgets) }
         case .weatherWidget:
-            Toggle(isOn: $weatherWidgetOn) { label(.weatherWidget) }
+            NavigationLink { HomeWeatherSettingsView() } label: { label(.weatherWidget) }
         default:
             EmptyView()
         }

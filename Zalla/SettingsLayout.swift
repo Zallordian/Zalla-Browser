@@ -140,7 +140,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .settingsBackup: return "Settings Backup"
         case .shareZalla: return "Share Zalla"
         case .homeWidgets: return "Home Widgets"
-        case .weatherWidget: return "Weather Widget"
+        case .weatherWidget: return "Weather"
         }
     }
 
@@ -213,8 +213,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         switch self {
         case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .braveSearchNotice, .privateTabLock, .privacyCover, .burnEffect,
              .immersive, .statusBarColor, .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
-             .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade,
-             .weatherWidget:
+             .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade:
             return .toggle
         case .searchEngine, .websiteLocation, .appearance, .addressBar, .barLayout, .toolbarStyle:
             return .picker
@@ -247,7 +246,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .settingsBackup: return "A file on this iPhone"
         case .shareZalla: return "Send the App Store page"
         case .homeWidgets: return "Choose and reorder new tab widgets"
-        case .weatherWidget: return "Off until you turn it on"
+        case .weatherWidget: return "Location, units, and extras"
         default: return nil
         }
     }
@@ -287,8 +286,12 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .appIcon: return ["appIconPreference"]
         case .newTabPage: return ["homeShortcuts", "homeShowRecentHistory", "homeWashIntensity", "homeShowLogo",
                                   "homeShowSlider", "homeLogoStyle", "homeWelcomeMode", "homeUserName", "newTabBackground"]
-        case .homeWidgets: return ["homeWidgetOrder", "homeWidgetHidden", "homeShowToolsWidget"]
-        case .weatherWidget: return ["homeWeatherEnabled"]
+        case .homeWidgets: return ["homeWidgetOrder", "homeWidgetHidden", "homeShowToolsWidget", "homeClockEnabled",
+                                  "homeClockStyle", "homeClockHour24", "homeClockShowSeconds", "homeClockShowDate",
+                                  "homeClockWorldOn", "homeClockWorldCity", "homeClockWorldZone"]
+        case .weatherWidget: return ["homeWeatherEnabled", "homeWeatherLocationMode", "homeWeatherCity",
+                                    "homeWeatherLatitude", "homeWeatherLongitude", "homeWeatherUnits",
+                                    "homeWeatherShowHourly", "homeWeatherShowHighLow", "homeWeatherShowFeelsLike"]
         case .pageZoom: return ["pageZoomByHost"]
         case .addressBar: return ["addressBarPlacement"]
         case .barLayout: return ["bottomBarLayout"]
