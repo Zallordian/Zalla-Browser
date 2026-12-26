@@ -382,15 +382,15 @@ enum SpaceFlight {
     }()
 }
 
-/// Burn It All: the fire effect, or a quick fade when Reduce Motion is on or the effect is switched off.
+/// Burn It All: the GPU fire effect, or a quick fade when Reduce Motion is on or the effect is switched off.
 struct BurnEffectPlan: Equatable {
     enum Style: Equatable {
         case fire
         case fade
     }
 
-    /// Flames rise, fill the screen, burn down to ash, and leave a fresh tab, in about three seconds.
-    static let fireDuration = 2.8
+    /// Fire ignites, a burn edge consumes the page, and the Zalla mark settles, in under two seconds.
+    static let fireDuration = 1.8
     static let fadeDuration = 0.3
     /// Set when Burn It All is confirmed and cleared once the wipe is done. If Zalla is closed in between,
     /// the next launch finishes the wipe and restores nothing.
