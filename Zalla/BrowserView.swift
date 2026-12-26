@@ -367,6 +367,11 @@ private struct TabContent: View {
                     onReader: { tab.toggleReaderMode(dark: colorScheme == .dark) },
                     onFind: { tab.findOnPage() },
                     onDesktop: { tab.toggleDesktopSite() },
+                    onDownloads: { sheet = .downloads },
+                    onHistory: { sheet = .history },
+                    onSettings: { sheet = .settings },
+                    onShare: { showShare = true },
+                    onSelectTab: { chosen in browser.selectedID = chosen.id },
                     bottomChromeInset: bottomContentInset
                 )
                 .fadesInOnAppear()
@@ -4111,7 +4116,7 @@ private struct SettingsView: View {
         case .widgets:
             NavigationLink { WidgetsSettingsView(browser: browser) } label: { label(.widgets) }
         case .homeWidgets:
-            NavigationLink { HomeWidgetsCustomizeView() } label: { label(.homeWidgets) }
+            NavigationLink { HomeWidgetsCustomizeView(bookmarks: browser.bookmarks) } label: { label(.homeWidgets) }
         case .weatherWidget:
             NavigationLink { HomeWeatherSettingsView() } label: { label(.weatherWidget) }
         default:

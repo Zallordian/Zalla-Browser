@@ -288,10 +288,13 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
                                   "homeShowSlider", "homeLogoStyle", "homeWelcomeMode", "homeUserName", "newTabBackground"]
         case .homeWidgets: return ["homeWidgetOrder", "homeWidgetHidden", "homeShowToolsWidget", "homeClockEnabled",
                                   "homeClockStyle", "homeClockHour24", "homeClockShowSeconds", "homeClockShowDate",
-                                  "homeClockWorldOn", "homeClockWorldCity", "homeClockWorldZone"]
+                                  "homeClockWorldOn", "homeClockWorldCity", "homeClockWorldZone", "homeClockDateFormat",
+                                  "homeToolsOrder", "homeTabsSettings", "homeRecentSettings",
+                                  "homeBookmarksSettings", "homeBookmarksEnabled"]
         case .weatherWidget: return ["homeWeatherEnabled", "homeWeatherLocationMode", "homeWeatherCity",
                                     "homeWeatherLatitude", "homeWeatherLongitude", "homeWeatherUnits",
-                                    "homeWeatherShowHourly", "homeWeatherShowHighLow", "homeWeatherShowFeelsLike"]
+                                    "homeWeatherShowHourly", "homeWeatherShowHighLow", "homeWeatherShowFeelsLike",
+                                    "homeWeatherShowEffects", "homeWeatherShowClock"]
         case .pageZoom: return ["pageZoomByHost"]
         case .addressBar: return ["addressBarPlacement"]
         case .barLayout: return ["bottomBarLayout"]

@@ -12,6 +12,31 @@ enum HomeClock {
     static let worldKey = "homeClockWorldOn"
     static let worldCityKey = "homeClockWorldCity"
     static let worldZoneKey = "homeClockWorldZone"
+    static let dateFormatKey = "homeClockDateFormat"
+
+    enum DateFormat: String, CaseIterable, Identifiable {
+        case weekdayMonthDay
+        case monthDay
+        case numeric
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .weekdayMonthDay: return "Weekday, month, day"
+            case .monthDay: return "Month and day"
+            case .numeric: return "Numbers"
+            }
+        }
+
+        var template: String {
+            switch self {
+            case .weekdayMonthDay: return "EEEEMMMd"
+            case .monthDay: return "MMMMd"
+            case .numeric: return "MdYYYY"
+            }
+        }
+    }
 
     enum Style: String, CaseIterable, Identifiable {
         case digital
@@ -35,6 +60,7 @@ enum HomeClock {
         var worldOn: Bool
         var worldCity: String
         var worldZoneID: String
+        var dateFormat: DateFormat
 
         static let defaults = Settings(
             style: .digital,
@@ -43,7 +69,8 @@ enum HomeClock {
             showDate: true,
             worldOn: false,
             worldCity: "",
-            worldZoneID: ""
+            worldZoneID: "",
+            dateFormat: .weekdayMonthDay
         )
 
         var worldTimeZone: TimeZone? {
@@ -82,6 +109,9 @@ enum HomeClock {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         settings.worldZoneID = (defaults.string(forKey: worldZoneKey) ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let raw = defaults.string(forKey: dateFormatKey), let format = DateFormat(rawValue: raw) {
+            settings.dateFormat = format
+        }
         return settings
     }
 
@@ -93,10 +123,11 @@ enum HomeClock {
         defaults.set(settings.worldOn, forKey: worldKey)
         defaults.set(settings.worldCity.trimmingCharacters(in: .whitespacesAndNewlines), forKey: worldCityKey)
         defaults.set(settings.worldZoneID.trimmingCharacters(in: .whitespacesAndNewlines), forKey: worldZoneKey)
+        defaults.set(settings.dateFormat.rawValue, forKey: dateFormatKey)
     }
 
     static func resetToDefaults(in defaults: UserDefaults = .standard) {
-        for key in [enabledKey, styleKey, hour24Key, secondsKey, dateKey, worldKey, worldCityKey, worldZoneKey] {
+        for key in [enabledKey, styleKey, hour24Key, secondsKey, dateKey, worldKey, worldCityKey, worldZoneKey, dateFormatKey] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -125,12 +156,13 @@ enum HomeClockFormat {
     static func dateLine(
         date: Date,
         timeZone: TimeZone = .current,
-        locale: Locale = .current
+        locale: Locale = .current,
+        format: HomeClock.DateFormat = .weekdayMonthDay
     ) -> String {
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.timeZone = timeZone
-        formatter.setLocalizedDateFormatFromTemplate("EEEEMMMd")
+        formatter.setLocalizedDateFormatFromTemplate(format.template)
         return formatter.string(from: date)
     }
 
@@ -233,7 +265,7 @@ struct HomeClockWidget: View {
                             .font(.system(size: 28, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                         if settings.showDate {
-                            Text(HomeClockFormat.dateLine(date: now))
+                            Text(HomeClockFormat.dateLine(date: now, format: settings.dateFormat))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -247,7 +279,7 @@ struct HomeClockWidget: View {
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 if settings.showDate {
-                    Text(HomeClockFormat.dateLine(date: now))
+                    Text(HomeClockFormat.dateLine(date: now, format: settings.dateFormat))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -274,7 +306,7 @@ struct HomeClockWidget: View {
     private func accessibilityTime(_ now: Date) -> String {
         var parts = [HomeClockFormat.digital(date: now, hour24: settings.hour24, seconds: settings.showSeconds)]
         if settings.showDate {
-            parts.append(HomeClockFormat.dateLine(date: now))
+            parts.append(HomeClockFormat.dateLine(date: now, format: settings.dateFormat))
         }
         return parts.joined(separator: ", ")
     }
@@ -349,6 +381,13 @@ struct HomeClockCustomizeView: View {
                 Toggle("24 hour time", isOn: $settings.hour24)
                 Toggle("Show seconds", isOn: $settings.showSeconds)
                 Toggle("Show the date", isOn: $settings.showDate)
+                if settings.showDate {
+                    Picker("Date format", selection: $settings.dateFormat) {
+                        ForEach(HomeClock.DateFormat.allCases) { format in
+                            Text(format.title).tag(format)
+                        }
+                    }
+                }
             } header: {
                 Text("Clock")
             }

@@ -11,6 +11,11 @@ struct NewTabView: View {
     var onReader: () -> Void = {}
     var onFind: () -> Void = {}
     var onDesktop: () -> Void = {}
+    var onDownloads: () -> Void = {}
+    var onHistory: () -> Void = {}
+    var onSettings: () -> Void = {}
+    var onShare: () -> Void = {}
+    var onSelectTab: (BrowserTab) -> Void = { _ in }
     /// Height of the floating bar the home page must stay above.
     var bottomChromeInset: CGFloat = 0
 
@@ -28,7 +33,9 @@ struct NewTabView: View {
     @AppStorage(HomeShortcuts.showRecentHistoryKey) private var showRecentHistory = true
     @AppStorage(HomeWidgets.toolsEnabledKey) private var showTools = true
     @AppStorage(HomeClock.enabledKey) private var showClock = HomeClock.defaultEnabled
+    @AppStorage(HomeBookmarksSettings.enabledKey) private var showBookmarks = HomeBookmarksSettings.defaultEnabled
     @AppStorage(HomeWeather.enabledKey) private var showWeather = false
+    @State private var showUnlock = false
     @AppStorage(HomeShortcuts.hideAddHintKey) private var hideAddHint = false
     @AppStorage(HomeShortcuts.storageKey) private var storedShortcuts = Data()
     @AppStorage(NewTabBackground.storageKey) private var backgroundRaw = NewTabBackground.standard.storageValue
@@ -150,7 +157,7 @@ struct NewTabView: View {
         }
         .sheet(isPresented: $showWidgetCustomize) {
             NavigationStack {
-                HomeWidgetsCustomizeView()
+                HomeWidgetsCustomizeView(bookmarks: browser.bookmarks)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showWidgetCustomize = false }
@@ -160,6 +167,9 @@ struct NewTabView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .onDisappear { widgetTick += 1 }
+        }
+        .sheet(isPresented: $showUnlock) {
+            ZallaUnlockSheet()
         }
         .sheet(item: $editingShortcut) { shortcut in
             NavigationStack {
@@ -270,6 +280,7 @@ struct NewTabView: View {
             hasHistory: !browser.history.isEmpty,
             showTools: showTools,
             showClock: showClock,
+            showBookmarks: showBookmarks,
             showWeather: showWeather,
             order: HomeWidgets.storedOrder(),
             hidden: HomeWidgets.hiddenPages()
@@ -310,15 +321,22 @@ struct NewTabView: View {
             HomeClockWidget(tint: theme.primary, isActive: isActive)
         case .tabs:
             HomeTabsWidget(
-                totalCount: browser.tabs.count,
-                privateCount: browser.tabs.filter(\.isPrivate).count,
+                tabs: browser.tabs,
                 tint: theme.primary,
                 onOpenTabs: onOpenTabs,
-                onNewTab: { browser.addTab() }
+                onNewTab: { browser.addTab() },
+                onOpenTab: onSelectTab
             )
         case .recent:
             HomeRecentWidget(
-                pages: HomeWidgets.recentPages(browser.history),
+                pages: visibleRecentPages,
+                tint: theme.primary,
+                onOpen: { url in tab.load(url) },
+                onOpenLibrary: onOpenLibrary
+            )
+        case .bookmarks:
+            HomeBookmarksWidget(
+                pages: HomeBookmarksSettings.load().visible(from: browser.bookmarks),
                 tint: theme.primary,
                 onOpen: { url in tab.load(url) },
                 onOpenLibrary: onOpenLibrary
@@ -327,12 +345,9 @@ struct NewTabView: View {
             HomeToolsWidget(
                 tint: theme.primary,
                 hasPage: tab.hasPage,
-                onBurn: onBurn,
-                onPrivateTab: onPrivateTab,
-                onPrivacyReport: onPrivacyReport,
-                onReader: onReader,
-                onFind: onFind,
-                onDesktop: onDesktop
+                unlocked: unlock.isUnlocked,
+                onTool: runTool,
+                onLocked: { showUnlock = true }
             )
         case .weather:
             HomeWeatherWidget(tint: theme.primary, model: weatherModel, isActive: isActive)
@@ -429,6 +444,40 @@ struct NewTabView: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityLabel("Add a shortcut")
+    }
+
+    private var visibleRecentPages: [SavedPage] {
+        let settings = HomeRecentSettings.load()
+        let filtered = browser.history.filter { page in
+            if let cleared = settings.clearedAt, page.visitedAt <= cleared { return false }
+            return !HomeHostList.contains(settings.excludedHosts, url: page.url)
+        }
+        return HomeWidgets.recentPages(filtered, limit: settings.itemCount)
+    }
+
+    private func runTool(_ tool: HomeToolID) {
+        switch tool {
+        case .burn: onBurn()
+        case .privateTab: onPrivateTab()
+        case .privacyReport: onPrivacyReport()
+        case .reader: onReader()
+        case .find: onFind()
+        case .desktop: onDesktop()
+        case .listen:
+            if unlock.isUnlocked {
+                tab.listen(using: browser.speaker)
+            } else {
+                showUnlock = true
+            }
+        case .downloads: onDownloads()
+        case .bookmarks, .history: 
+            if tool == .history { onHistory() } else { onOpenLibrary() }
+        case .settings, .howTo, .networkSpeed: onSettings()
+        case .newTab: browser.addTab()
+        case .share: onShare()
+        case .tabGroups:
+            if unlock.isUnlocked { onOpenTabs() } else { showUnlock = true }
+        }
     }
 
     private func applyHomePreviewPage() {

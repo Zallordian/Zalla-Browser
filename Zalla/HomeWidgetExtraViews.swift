@@ -4,12 +4,10 @@ import SwiftUI
 struct HomeToolsWidget: View {
     let tint: Color
     let hasPage: Bool
-    let onBurn: () -> Void
-    let onPrivateTab: () -> Void
-    let onPrivacyReport: () -> Void
-    let onReader: () -> Void
-    let onFind: () -> Void
-    let onDesktop: () -> Void
+    let unlocked: Bool
+    var tools: [HomeToolID] = HomeToolsSettings.load()
+    let onTool: (HomeToolID) -> Void
+    var onLocked: () -> Void = {}
 
     var body: some View {
         HomeWidgetCard(tint: tint) {
@@ -18,16 +16,16 @@ struct HomeToolsWidget: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(tint)
                     .accessibilityAddTraits(.isHeader)
-                toolButton("Burn It All", symbol: "flame", enabled: true, action: onBurn)
-                toolButton("New Private Tab", symbol: "eye.slash", enabled: true, action: onPrivateTab)
-                toolButton("Privacy Report", symbol: "checklist", enabled: true, action: onPrivacyReport)
-                HStack(spacing: 8) {
-                    compactTool("Reader", symbol: "doc.plaintext", enabled: hasPage, action: onReader)
-                    compactTool("Find", symbol: "text.magnifyingglass", enabled: hasPage, action: onFind)
-                    compactTool("Desktop", symbol: "desktopcomputer", enabled: hasPage, action: onDesktop)
+                if tools.isEmpty {
+                    Text("Add tools from Home widgets.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                if !hasPage {
-                    Text("Reader, Find, and Desktop Site need a page open.")
+                ForEach(tools) { tool in
+                    toolButton(tool)
+                }
+                if tools.contains(where: \.needsPage), !hasPage {
+                    Text("Some tools need a page open.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -39,33 +37,33 @@ struct HomeToolsWidget: View {
         .accessibilityIdentifier("home.widget.tools")
     }
 
-    private func toolButton(_ title: String, symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 6)
-        }
-        .buttonStyle(.bordered)
-        .tint(tint)
-        .disabled(!enabled)
-    }
-
-    private func compactTool(_ title: String, symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol)
-                Text(title)
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
+    private func toolButton(_ tool: HomeToolID) -> some View {
+        let locked = tool.needsUnlock && !unlocked
+        let enabled = locked || !tool.needsPage || hasPage
+        return Button {
+            if locked {
+                onLocked()
+            } else {
+                onTool(tool)
             }
-            .frame(maxWidth: .infinity)
+        } label: {
+            HStack {
+                Label(tool.title, systemImage: tool.symbol)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                if locked {
+                    Image(systemName: "lock.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 6)
         }
         .buttonStyle(.bordered)
         .tint(tint)
         .disabled(!enabled)
-        .accessibilityLabel(title == "Find" ? "Find on Page" : title == "Desktop" ? "Request Desktop Site" : "Reader")
+        .accessibilityLabel(locked ? "\(tool.title), locked" : tool.title)
     }
 }
 
@@ -79,9 +77,10 @@ struct HomeWeatherWidget: View {
 
     var body: some View {
         let settings = HomeWeatherSettings.load()
+        let clock = HomeClock.load()
         HomeWidgetCard(tint: tint) {
             ZStack(alignment: .topLeading) {
-                if model.status == .ready, let snap = model.snapshot {
+                if settings.showEffects, model.status == .ready, let snap = model.snapshot {
                     HomeWeatherEffectCanvas(
                         layers: HomeWeatherEffects.layers(condition: snap.conditionKey, isDaylight: snap.isDaylight),
                         tint: tint,
@@ -91,6 +90,9 @@ struct HomeWeatherWidget: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 8) {
+                    if settings.showClock {
+                        weatherClock(clock)
+                    }
                     Label("Weather", systemImage: "cloud.sun")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(tint)
@@ -150,6 +152,28 @@ struct HomeWeatherWidget: View {
         }
     }
 
+    private func weatherClock(_ clock: HomeClock.Settings) -> some View {
+        TimelineView(.periodic(from: .now, by: isActive ? HomeClockFormat.tickInterval(showSeconds: clock.showSeconds, style: clock.style) : 60)) { context in
+            HStack(alignment: .firstTextBaseline) {
+                if clock.style == .analog {
+                    HomeAnalogClockFace(date: context.date, tint: tint, showSeconds: clock.showSeconds)
+                        .frame(width: 36, height: 36)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(HomeClockFormat.digital(date: context.date, hour24: clock.hour24, seconds: clock.showSeconds))
+                        .font(.headline.monospacedDigit())
+                    if clock.showDate {
+                        Text(HomeClockFormat.dateLine(date: context.date, format: clock.dateFormat))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private func weatherLabel(_ snap: HomeWeatherSnapshot, settings: HomeWeatherSettings.Snapshot) -> String {
         var parts = [snap.temperature, snap.condition, snap.place]
         if settings.showFeelsLike, let feels = snap.feelsLike {
@@ -207,12 +231,14 @@ struct HomeWeatherWidget: View {
     }
 }
 
-/// Pick which new tab widgets show, and drag to reorder them.
+/// Pick which new tab widgets show, drag to reorder them, and tap one to edit it.
 struct HomeWidgetsCustomizeView: View {
+    var bookmarks: [SavedPage] = []
     @AppStorage(HomeShortcuts.showSliderKey) private var showSlider = true
     @AppStorage(HomeShortcuts.showRecentHistoryKey) private var showRecentHistory = true
     @AppStorage(HomeWidgets.toolsEnabledKey) private var showTools = true
     @AppStorage(HomeClock.enabledKey) private var showClock = HomeClock.defaultEnabled
+    @AppStorage(HomeBookmarksSettings.enabledKey) private var showBookmarks = HomeBookmarksSettings.defaultEnabled
     @AppStorage(HomeWeather.enabledKey) private var showWeather = false
     @State private var order: [HomeWidgets.Page] = HomeWidgets.storedOrder()
     @State private var hidden: Set<HomeWidgets.Page> = HomeWidgets.hiddenPages()
@@ -226,28 +252,51 @@ struct HomeWidgetsCustomizeView: View {
             }
             Section {
                 ForEach(order) { page in
-                    Toggle(isOn: visibleBinding(page)) {
-                        Text(page.title)
+                    HStack {
+                        Toggle(isOn: visibleBinding(page)) {
+                            EmptyView()
+                        }
+                        .labelsHidden()
+                        .disabled(!showSlider || page == .welcome)
+                        NavigationLink {
+                            editor(for: page)
+                        } label: {
+                            Text(page.title)
+                        }
                     }
-                    .disabled(!showSlider || page == .welcome)
                 }
                 .onMove(perform: move)
             } header: {
                 Text("Widgets")
             } footer: {
-                Text("Drag to reorder. Clock is on unless you hide it. Weather stays off until you turn it on. It uses Apple Weather and approximate location, and nothing is sent to Zalla.")
+                Text("Tap a widget to edit it. Drag to reorder. Clock is on unless you hide it. Weather stays off until you turn it on. It uses Apple Weather and approximate location, and nothing is sent to Zalla.")
             }
         }
         .environment(\.editMode, .constant(.active))
         .navigationTitle("Home widgets")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("home.widgets.customize")
         .onChange(of: showRecentHistory) { _, _ in }
         .onAppear {
             order = HomeWidgets.storedOrder()
             hidden = HomeWidgets.hiddenPages()
             showTools = HomeWidgets.toolsEnabled()
             showClock = HomeClock.isEnabled()
+            showBookmarks = HomeBookmarksSettings.isEnabled()
             showWeather = HomeWeather.isEnabled()
+        }
+    }
+
+    @ViewBuilder
+    private func editor(for page: HomeWidgets.Page) -> some View {
+        switch page {
+        case .welcome: HomeWelcomeEditorView()
+        case .clock: HomeClockEditorView()
+        case .tabs: HomeTabsEditorView()
+        case .recent: HomeRecentEditorView()
+        case .bookmarks: HomeBookmarksEditorView(bookmarks: bookmarks)
+        case .tools: HomeToolsEditorView()
+        case .weather: HomeWeatherEditorView()
         }
     }
 
@@ -260,6 +309,7 @@ struct HomeWidgetsCustomizeView: View {
                 case .recent: return showRecentHistory && !hidden.contains(.recent)
                 case .tools: return showTools && !hidden.contains(.tools)
                 case .clock: return showClock && !hidden.contains(.clock)
+                case .bookmarks: return showBookmarks && !hidden.contains(.bookmarks)
                 case .weather: return showWeather
                 }
             },
@@ -279,6 +329,10 @@ struct HomeWidgetsCustomizeView: View {
                     showClock = on
                     HomeClock.setEnabled(on)
                     setHidden(.clock, hidden: !on)
+                case .bookmarks:
+                    showBookmarks = on
+                    HomeBookmarksSettings.setEnabled(on)
+                    setHidden(.bookmarks, hidden: !on)
                 case .weather:
                     showWeather = on
                     HomeWeather.setEnabled(on)

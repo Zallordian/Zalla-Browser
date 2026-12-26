@@ -72,4 +72,29 @@ final class ClockWeatherUITests: ZallaUITestCase {
         )
         session.shot("kurt", "settings-weather")
     }
+
+    func testWidgetEditorsFromCustomizePanel() {
+        session.launch(appearance: "light")
+        XCTAssertTrue(session.tap("Edit new tab", timeout: 3))
+        session.pause(0.4)
+        XCTAssertTrue(session.tap("Home widgets", timeout: 3))
+        session.pause(0.5)
+        session.shot("kurt", "widget-customize-editors")
+        if session.tap("Clock", timeout: 3) {
+            session.pause(0.5)
+            session.shot("kurt", "editor-clock")
+            session.back()
+            session.pause(0.3)
+        }
+        if session.tap("Tools", timeout: 3) {
+            session.pause(0.5)
+            session.shot("kurt", "editor-tools")
+            session.back()
+            session.pause(0.3)
+        }
+        if session.tap("Weather", timeout: 3) {
+            session.pause(0.5)
+            session.shot("kurt", "editor-weather")
+        }
+    }
 }

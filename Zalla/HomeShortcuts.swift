@@ -114,6 +114,10 @@ enum HomeShortcuts {
         HomeWeather.setEnabled(false, in: defaults)
         HomeWeatherSettings.resetToDefaults(in: defaults)
         HomeClock.resetToDefaults(in: defaults)
+        HomeToolsSettings.resetToDefaults(in: defaults)
+        HomeTabsSettings.resetToDefaults(in: defaults)
+        HomeRecentSettings.resetToDefaults(in: defaults)
+        HomeBookmarksSettings.resetToDefaults(in: defaults)
     }
 
     /// Pure helper for tests: the default (empty) list when nothing is stored, else the stored list.
@@ -135,6 +139,7 @@ enum HomeWidgets {
         case clock
         case tabs
         case recent
+        case bookmarks
         case tools
         case weather
 
@@ -146,6 +151,7 @@ enum HomeWidgets {
             case .clock: return "Clock"
             case .tabs: return "Your tabs"
             case .recent: return "Recently visited"
+            case .bookmarks: return "Bookmarks"
             case .tools: return "Tools"
             case .weather: return "Weather"
             }
@@ -153,7 +159,7 @@ enum HomeWidgets {
     }
 
     /// Today's widgets stay on. Clock and Tools are on. Weather stays off until you turn it on.
-    static let defaultOrder: [Page] = [.welcome, .clock, .tabs, .recent, .tools, .weather]
+    static let defaultOrder: [Page] = [.welcome, .clock, .tabs, .recent, .bookmarks, .tools, .weather]
 
     static func storedOrder(in defaults: UserDefaults = .standard) -> [Page] {
         guard let raw = defaults.array(forKey: orderKey) as? [String] else { return defaultOrder }
@@ -197,6 +203,7 @@ enum HomeWidgets {
         hasHistory: Bool,
         showTools: Bool = false,
         showClock: Bool = true,
+        showBookmarks: Bool = true,
         showWeather: Bool = false,
         order: [Page] = defaultOrder,
         hidden: Set<Page> = []
@@ -212,6 +219,8 @@ enum HomeWidgets {
                 if showClock { result.append(page) }
             case .recent:
                 if showRecentHistory, !isPrivate, hasHistory { result.append(page) }
+            case .bookmarks:
+                if showBookmarks { result.append(page) }
             case .tools:
                 if showTools { result.append(page) }
             case .weather:

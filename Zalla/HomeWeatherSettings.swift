@@ -11,6 +11,8 @@ enum HomeWeatherSettings {
     static let hourlyKey = "homeWeatherShowHourly"
     static let highLowKey = "homeWeatherShowHighLow"
     static let feelsLikeKey = "homeWeatherShowFeelsLike"
+    static let effectsKey = "homeWeatherShowEffects"
+    static let clockKey = "homeWeatherShowClock"
 
     enum LocationMode: String, CaseIterable, Identifiable {
         case current
@@ -51,6 +53,8 @@ enum HomeWeatherSettings {
         var showHourly: Bool
         var showHighLow: Bool
         var showFeelsLike: Bool
+        var showEffects: Bool
+        var showClock: Bool
 
         static let defaults = Snapshot(
             locationMode: .current,
@@ -60,7 +64,9 @@ enum HomeWeatherSettings {
             units: .auto,
             showHourly: true,
             showHighLow: true,
-            showFeelsLike: true
+            showFeelsLike: true,
+            showEffects: true,
+            showClock: true
         )
 
         var hasCityCoordinate: Bool {
@@ -91,6 +97,12 @@ enum HomeWeatherSettings {
         if defaults.object(forKey: feelsLikeKey) != nil {
             snapshot.showFeelsLike = defaults.bool(forKey: feelsLikeKey)
         }
+        if defaults.object(forKey: effectsKey) != nil {
+            snapshot.showEffects = defaults.bool(forKey: effectsKey)
+        }
+        if defaults.object(forKey: clockKey) != nil {
+            snapshot.showClock = defaults.bool(forKey: clockKey)
+        }
         return snapshot
     }
 
@@ -110,11 +122,13 @@ enum HomeWeatherSettings {
         defaults.set(snapshot.showHourly, forKey: hourlyKey)
         defaults.set(snapshot.showHighLow, forKey: highLowKey)
         defaults.set(snapshot.showFeelsLike, forKey: feelsLikeKey)
+        defaults.set(snapshot.showEffects, forKey: effectsKey)
+        defaults.set(snapshot.showClock, forKey: clockKey)
         NotificationCenter.default.post(name: didChange, object: nil)
     }
 
     static func resetToDefaults(in defaults: UserDefaults = .standard) {
-        for key in [locationModeKey, cityKey, latitudeKey, longitudeKey, unitsKey, hourlyKey, highLowKey, feelsLikeKey] {
+        for key in [locationModeKey, cityKey, latitudeKey, longitudeKey, unitsKey, hourlyKey, highLowKey, feelsLikeKey, effectsKey, clockKey] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -237,6 +251,8 @@ struct HomeWeatherSettingsView: View {
                 Toggle("Hourly forecast", isOn: $settings.showHourly)
                 Toggle("High and low", isOn: $settings.showHighLow)
                 Toggle("Feels like", isOn: $settings.showFeelsLike)
+                Toggle("Animated effects", isOn: $settings.showEffects)
+                Toggle("Clock and date", isOn: $settings.showClock)
             } header: {
                 Text("Extras")
             }

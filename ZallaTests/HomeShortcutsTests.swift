@@ -62,20 +62,20 @@ final class HomeShortcutsTests: XCTestCase {
         )
         XCTAssertEqual(
             HomeWidgets.pages(sliderEnabled: true, showRecentHistory: true, isPrivate: false, hasHistory: true),
-            [.welcome, .clock, .tabs, .recent]
+            [.welcome, .clock, .tabs, .recent, .bookmarks]
         )
         XCTAssertEqual(
             HomeWidgets.pages(sliderEnabled: true, showRecentHistory: false, isPrivate: false, hasHistory: true),
-            [.welcome, .clock, .tabs]
+            [.welcome, .clock, .tabs, .bookmarks]
         )
         XCTAssertEqual(
             HomeWidgets.pages(sliderEnabled: true, showRecentHistory: true, isPrivate: true, hasHistory: true),
-            [.welcome, .clock, .tabs],
+            [.welcome, .clock, .tabs, .bookmarks],
             "Private tabs never surface history"
         )
         XCTAssertEqual(
             HomeWidgets.pages(sliderEnabled: true, showRecentHistory: true, isPrivate: false, hasHistory: false),
-            [.welcome, .clock, .tabs]
+            [.welcome, .clock, .tabs, .bookmarks]
         )
     }
 

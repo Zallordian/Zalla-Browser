@@ -38,7 +38,7 @@ final class KurtBatchTests: XCTestCase {
             showTools: true,
             showWeather: false
         )
-        XCTAssertEqual(defaults, [.welcome, .clock, .tabs, .recent, .tools])
+        XCTAssertEqual(defaults, [.welcome, .clock, .tabs, .recent, .bookmarks, .tools])
         let weather = HomeWidgets.pages(
             sliderEnabled: true,
             showRecentHistory: false,
@@ -47,7 +47,7 @@ final class KurtBatchTests: XCTestCase {
             showTools: true,
             showWeather: true
         )
-        XCTAssertEqual(weather, [.welcome, .clock, .tabs, .tools, .weather])
+        XCTAssertEqual(weather, [.welcome, .clock, .tabs, .bookmarks, .tools, .weather])
         let privatePages = HomeWidgets.pages(
             sliderEnabled: true,
             showRecentHistory: true,
