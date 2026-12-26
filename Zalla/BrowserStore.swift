@@ -371,6 +371,7 @@ final class BrowserStore: ObservableObject {
             self.history.insert(page, at: 0)
             self.history = Array(self.history.prefix(500))
             self.save()
+            FaviconStore.shared.fetchKnownSite(page.url)
         }
         tab.onImageExport = { [weak self] request in
             guard let self, self.imageExport == nil else { return }
