@@ -180,6 +180,12 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertLessThan(HomeWeatherLook.snow.gradientEnd.red, 0.7)
         XCTAssertLessThan(HomeWeatherLook.fog.gradientEnd.blue, 0.8)
 
+        let redSunny = HomeWidgetChrome.weatherPalette(look: .sunny, primaryHex: ZallaThemeID.zallaRed.primaryHex)
+        let spaceSunny = HomeWidgetChrome.weatherPalette(look: .sunny, primaryHex: ZallaThemeID.space.primaryHex)
+        XCTAssertNotEqual(redSunny.start, spaceSunny.start)
+        XCTAssertGreaterThanOrEqual(redSunny.start.contrastAgainstWhite, HomeWidgetChrome.whiteContrastMinimum)
+        XCTAssertGreaterThanOrEqual(spaceSunny.end.contrastAgainstWhite, HomeWidgetChrome.whiteContrastMinimum)
+
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 15))!

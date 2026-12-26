@@ -14,13 +14,13 @@ struct HomeToolsWidget: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Tools", systemImage: "wrench.and.screwdriver")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 if tools.isEmpty {
                     Text("Add tools from Home widgets.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
                 }
                 ForEach(tools) { tool in
                     toolButton(tool)
@@ -28,7 +28,7 @@ struct HomeToolsWidget: View {
                 if tools.contains(where: \.needsPage), !hasPage {
                     Text("Some tools need a page open.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -55,14 +55,14 @@ struct HomeToolsWidget: View {
                 if locked {
                     Image(systemName: "lock.fill")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 6)
         }
         .buttonStyle(.bordered)
-        .tint(tint)
+        .tint(.white)
         .disabled(!enabled)
         .accessibilityLabel(locked ? "\(tool.title), locked" : tool.title)
     }
@@ -122,53 +122,42 @@ struct HomeWeatherWidget: View {
         now: Date,
         motionOn: Bool
     ) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return ZStack(alignment: .topLeading) {
-            LinearGradient(
-                colors: [Color(style.look.gradientStart), Color(style.look.gradientEnd)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            if settings.showEffects, model.status == .ready, let snap {
-                HomeWeatherEffectCanvas(
-                    layers: HomeWeatherEffects.layers(condition: snap.conditionKey, isDaylight: snap.isDaylight),
-                    tint: .white,
-                    isActive: motionOn,
-                    reduceMotion: reduceMotion
-                )
-            }
-            HomeWeatherIllustrationView(
-                kind: style.illustration,
-                reduceMotion: reduceMotion,
-                isActive: motionOn
-            )
-            .frame(width: 150, height: 150)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .offset(x: 28, y: 8)
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if model.status == .ready, let snap {
-                        readyHeader(snap: snap, settings: settings, clock: clock, place: place, style: style, now: now)
-                        extras(snap: snap, settings: settings)
-                    } else {
-                        fallbackHeader(place: place, settings: settings, clock: clock, now: now)
-                    }
-                    Spacer(minLength: 8)
-                    attribution
+        return HomeWidgetCardSurface(weatherLook: style.look) {
+            ZStack(alignment: .topLeading) {
+                if settings.showEffects, model.status == .ready, let snap {
+                    HomeWeatherEffectCanvas(
+                        layers: HomeWeatherEffects.layers(condition: snap.conditionKey, isDaylight: snap.isDaylight),
+                        tint: .white,
+                        isActive: motionOn,
+                        reduceMotion: reduceMotion
+                    )
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
-                .padding(.bottom, 12)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                HomeWeatherIllustrationView(
+                    kind: style.illustration,
+                    reduceMotion: reduceMotion,
+                    isActive: motionOn
+                )
+                .frame(width: 150, height: 150)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .offset(x: 28, y: 8)
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if model.status == .ready, let snap {
+                            readyHeader(snap: snap, settings: settings, clock: clock, place: place, style: style, now: now)
+                            extras(snap: snap, settings: settings)
+                        } else {
+                            fallbackHeader(place: place, settings: settings, clock: clock, now: now)
+                        }
+                        Spacer(minLength: 8)
+                        attribution
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 16)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipShape(shape)
-        .overlay {
-            shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-            shape.strokeBorder(tint.opacity(0.08), lineWidth: 1)
-        }
-        .shadow(color: Color(style.look.glow).opacity(0.38), radius: 16, y: 8)
     }
 
     private func readyHeader(

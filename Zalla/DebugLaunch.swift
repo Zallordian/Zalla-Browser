@@ -19,6 +19,7 @@ enum DebugLaunch {
     static let weatherPreviewFlag = "-zallaWeatherPreview"
     static let clockStyleFlag = "-zallaClockStyle"
     static let homePageFlag = "-zallaHomePage"
+    static let themeFlag = "-zallaTheme"
 
     /// Skip restoring the last session, so a test opens the address it asked for.
     private(set) static var skipsSessionRestore = false
@@ -38,6 +39,8 @@ enum DebugLaunch {
     private(set) static var clockStylePreview: String?
     /// Home slider page to open: clock, weather, tools.
     private(set) static var homePagePreview: String?
+    /// Installed theme for screenshots, such as space or deepOcean.
+    private(set) static var themePreview: String?
 
     private static var pendingURL: URL?
     private static var pendingPrivate = false
@@ -92,6 +95,15 @@ enum DebugLaunch {
         weatherPreview = value(after: weatherPreviewFlag, in: args)
         clockStylePreview = value(after: clockStyleFlag, in: args)
         homePagePreview = value(after: homePageFlag, in: args)
+        themePreview = value(after: themeFlag, in: args)
+        if let raw = themePreview, let id = ZallaThemeID(rawValue: raw) {
+            defaults.set(id.rawValue, forKey: "themeID")
+            defaults.set(false, forKey: "useCustomAccent")
+            if id.requiresUnlock {
+                defaults.set(true, forKey: "zallaUnlockEntitled")
+                forcesUnlock = true
+            }
+        }
         if weatherPreview != nil {
             HomeWeather.setEnabled(true, in: defaults)
         }

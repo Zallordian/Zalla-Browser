@@ -210,7 +210,7 @@ struct HomeClockWidget: View {
                 HStack {
                     Label("Clock", systemImage: "clock")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button {
@@ -218,7 +218,7 @@ struct HomeClockWidget: View {
                     } label: {
                         Image(systemName: "slider.horizontal.3")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(tint)
+                            .foregroundStyle(.white)
                             .frame(width: 32, height: 32)
                     }
                     .buttonStyle(.plain)
@@ -256,7 +256,7 @@ struct HomeClockWidget: View {
                 HStack(spacing: 16) {
                     HomeAnalogClockFace(
                         date: now,
-                        tint: tint,
+                        tint: .white,
                         showSeconds: settings.showSeconds
                     )
                     .frame(width: 108, height: 108)
@@ -267,7 +267,7 @@ struct HomeClockWidget: View {
                         if settings.showDate {
                             Text(HomeClockFormat.dateLine(date: now, format: settings.dateFormat))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.white.opacity(0.78))
                         }
                     }
                     Spacer(minLength: 0)
@@ -281,7 +281,7 @@ struct HomeClockWidget: View {
                 if settings.showDate {
                     Text(HomeClockFormat.dateLine(date: now, format: settings.dateFormat))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
                 }
             }
             if let zone = settings.worldTimeZone {
@@ -289,7 +289,7 @@ struct HomeClockWidget: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(city)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(.white)
                     Spacer()
                     Text(HomeClockFormat.digital(date: now, hour24: settings.hour24, seconds: false, timeZone: zone))
                         .font(.subheadline.weight(.semibold).monospacedDigit())

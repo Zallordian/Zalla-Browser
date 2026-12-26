@@ -20,28 +20,23 @@ struct HomePageDots: View {
     }
 }
 
-/// Shared card chrome for home widgets. System materials, soft accent edge.
+/// Shared card chrome for home widgets. Theme-matched gradient, white type, soft glow.
 /// Content that is taller than the card scrolls inside it, so the header and the page dots stay clear.
+/// Future widgets inherit this look by using HomeWidgetCard.
 struct HomeWidgetCard<Content: View>: View {
     let tint: Color
+    var weatherLook: HomeWeatherLook? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            content
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+        HomeWidgetCardSurface(weatherLook: weatherLook) {
+            ScrollView(.vertical, showsIndicators: false) {
+                content
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            Color(uiColor: .secondarySystemGroupedBackground).opacity(0.85),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(tint.opacity(0.14), lineWidth: 1)
-        }
+        .tint(.white)
     }
 }
 
@@ -71,7 +66,7 @@ struct HomeTabsWidget: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Your tabs", systemImage: "square.on.square")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(.white)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(totalCount)")
                         .font(.system(size: 32, weight: .bold, design: .rounded))
@@ -82,7 +77,7 @@ struct HomeTabsWidget: View {
                         if let privateLabel = HomeWidgets.privateTabLabel(privateCount) {
                             Text(privateLabel)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.white.opacity(0.78))
                         }
                     }
                 }
@@ -108,7 +103,7 @@ struct HomeTabsWidget: View {
                             .padding(.vertical, 8)
                     }
                     .buttonStyle(.bordered)
-                    .tint(tint)
+                    .tint(.white)
                     Button(action: onNewTab) {
                         Image(systemName: "plus")
                             .font(.subheadline.weight(.semibold))
@@ -116,7 +111,7 @@ struct HomeTabsWidget: View {
                             .padding(.vertical, 8)
                     }
                     .buttonStyle(.bordered)
-                    .tint(tint)
+                    .tint(.white)
                     .accessibilityLabel("New tab")
                 }
             }
@@ -134,7 +129,7 @@ struct HomeTabsWidget: View {
                 }
                 Text(tab.title.isEmpty ? "New tab" : tab.title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -152,6 +147,7 @@ struct HomeTabsWidget: View {
                 }
                 Text(tab.title.isEmpty ? "New tab" : tab.title)
                     .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
@@ -175,7 +171,7 @@ struct HomeRecentWidget: View {
                 HStack {
                     Label("Recently visited", systemImage: "clock.arrow.circlepath")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(.white)
                     Spacer()
                     Button("History", action: onOpenLibrary)
                         .font(.caption.weight(.semibold))
@@ -207,18 +203,18 @@ struct HomeRecentWidget: View {
                 } else {
                     Image(systemName: "globe")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
                         .frame(width: 18)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(HomeWidgets.displayTitle(for: page))
                         .font(.subheadline)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                     if let host = AddressDisplay.friendlyHost(from: page.url) {
                         Text(host)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.78))
                             .lineLimit(1)
                     }
                 }
@@ -239,6 +235,7 @@ struct HomeRecentWidget: View {
                 }
                 Text(HomeWidgets.displayTitle(for: page))
                     .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
@@ -262,7 +259,7 @@ struct HomeBookmarksWidget: View {
                 HStack {
                     Label("Bookmarks", systemImage: "book")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(.white)
                     Spacer()
                     Button("Library", action: onOpenLibrary)
                         .font(.caption.weight(.semibold))
@@ -270,7 +267,7 @@ struct HomeBookmarksWidget: View {
                 if pages.isEmpty {
                     Text("No bookmarks yet.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
                 } else if settings.layout == .grid {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
                         ForEach(pages) { page in
@@ -296,7 +293,7 @@ struct HomeBookmarksWidget: View {
                 FaviconView(host: page.url.host, size: settings.iconSize.points)
                 Text(HomeWidgets.displayTitle(for: page))
                     .font(.subheadline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -312,6 +309,7 @@ struct HomeBookmarksWidget: View {
                 FaviconView(host: page.url.host, size: settings.iconSize.points)
                 Text(HomeWidgets.displayTitle(for: page))
                     .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
