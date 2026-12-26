@@ -184,6 +184,19 @@ struct HomeWeatherSnapshot: Equatable {
 enum HomeWeatherPreview {
     static func snapshot(kind: String, units: HomeWeatherSettings.Units = .fahrenheit) -> HomeWeatherSnapshot? {
         switch kind {
+        case "sunny":
+            return HomeWeatherSnapshot(
+                temperature: HomeWeatherUnits.format(celsius: 25, units: units, locale: Locale(identifier: "en_US")),
+                condition: "Clear",
+                conditionKey: "clear",
+                symbolName: "sun.max.fill",
+                place: "Your area",
+                feelsLike: HomeWeatherUnits.format(celsius: 26, units: units, locale: Locale(identifier: "en_US")),
+                high: HomeWeatherUnits.format(celsius: 27, units: units, locale: Locale(identifier: "en_US")),
+                low: HomeWeatherUnits.format(celsius: 16, units: units, locale: Locale(identifier: "en_US")),
+                hours: previewHours(base: 25, symbol: "sun.max.fill", units: units),
+                isDaylight: true
+            )
         case "snow":
             return HomeWeatherSnapshot(
                 temperature: HomeWeatherUnits.format(celsius: -2, units: units, locale: Locale(identifier: "en_US")),

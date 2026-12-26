@@ -32,7 +32,7 @@ enum DebugLaunch {
     private(set) static var suppressesReview = false
     /// Preview runs show the shelf price on the Unlock sheet when the App Store has not answered.
     private(set) static var showsSamplePrice = false
-    /// Canned weather for screenshots: snow, clearNight, or rain.
+    /// Canned weather for screenshots: sunny, snow, clearNight, or rain.
     private(set) static var weatherPreview: String?
     /// Clock style for screenshots: digital or analog.
     private(set) static var clockStylePreview: String?

@@ -31,7 +31,7 @@ enum Changelog {
                 "Ask Siri or Shortcuts for a private tab, Search, or Burn It All. Burn It All still asks first",
                 "Burn It All has a richer fire, then a quiet finish with the Zalla mark"
             ],
-            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find. Haptics now cover Burn It All, closing tabs, and reorder, with a switch in Settings, Appearance.",
+            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find. Haptics now cover Burn It All, closing tabs, and reorder, with a switch in Settings, Appearance. The Weather widget uses a full color card for sun, night, rain, snow, and fog, with the city, date, and Apple Weather credit still on the card.",
             fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read. The last Unlock row stays clear of the Unlock button. Home widgets keep their headers and tools on screen, the pencil opens the widget list, and Weather shows the city it is reporting. Shortcuts, bookmarks, and recently visited pages can show the site's own icon."
         ),
         ChangelogEntry(
