@@ -10,7 +10,7 @@ The workflow:
 - leaves the live 1.0.1 version unchanged
 - sets only en-US What's New from `metadata/en-US/release_notes.txt`
 - replaces the 6.9-inch (`APP_IPHONE_67`, 1290x2796) and 6.5-inch (`APP_IPHONE_65`, 1284x2778) screenshot sets, in filename order 01 to 08
-- attaches build 56 when App Store Connect reports it as processed
+- attaches the newest VALID build for version 1.0.2, or APP_STORE_BUILD when that override is set
 - logs the current age rating declaration
 - never submits for review, never releases, and never changes pricing, in-app purchases, or age ratings
 

@@ -6,6 +6,8 @@ struct MenuPrivacyCard: View {
     let counts: PrivacyReport.Counts
     let blockingOn: Bool
     let secure: Bool
+    /// False on the new tab, where there is no site yet.
+    var hasSite: Bool = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -52,6 +54,14 @@ struct MenuPrivacyCard: View {
     }
 
     private var statusLine: String {
+        MenuPrivacyCard.statusText(blockingOn: blockingOn, secure: secure, hasSite: hasSite)
+    }
+
+    /// New tab has no site, so the card reports the master switch instead of "off for this site".
+    static func statusText(blockingOn: Bool, secure: Bool, hasSite: Bool) -> String {
+        if !hasSite {
+            return blockingOn ? "Blocking on." : "Blocking off."
+        }
         let blocking = blockingOn ? "Blocking on for this site" : "Blocking off for this site"
         return secure ? blocking + ". Secure connection." : blocking + "."
     }

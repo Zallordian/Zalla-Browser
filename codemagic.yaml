@@ -93,7 +93,8 @@ workflows:
         BUNDLE_ID: com.zalla.browser
         APP_STORE_APPLE_ID: 6814680880
         APP_STORE_VERSION: "1.0.2"
-        APP_STORE_BUILD: "56"
+        # Optional override. Leave unset to attach the newest VALID 1.0.2 build.
+        # APP_STORE_BUILD: "57"
         ASC_LISTING_DIR: appstore/1.0.2
     scripts:
       - name: Check App Store Connect API credentials
@@ -135,5 +136,5 @@ workflows:
         script: |
           set -euo pipefail
           python3 -m pip install --quiet "PyJWT[crypto]"
-          python3 -m unittest "$CM_BUILD_DIR/tools/test_asc_private_key.py"
+          python3 -m unittest "$CM_BUILD_DIR/tools/test_asc_private_key.py" "$CM_BUILD_DIR/tools/test_asc_listing_build.py"
           python3 "$CM_BUILD_DIR/tools/asc_update_listing.py" --listing-dir "$CM_BUILD_DIR/$ASC_LISTING_DIR"
