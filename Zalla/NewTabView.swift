@@ -216,74 +216,82 @@ struct NewTabView: View {
     }
 
     private var browseModeBody: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                header
-                if showLaterReminder {
-                    UnlockReminderBanner(surface: .later, onDismiss: { showLaterReminder = false })
-                }
-                Spacer(minLength: 12)
-                homeHero
-                searchField
-                if shortcuts.isEmpty {
-                    emptyShortcutTile
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 14)], spacing: 16) {
-                        ForEach(shortcuts) { shortcut in
-                            Button {
-                                if let url = shortcut.url { tab.load(url) }
-                            } label: {
-                                VStack(spacing: 10) {
-                                    shortcutIcon(shortcut)
-                                    Text(shortcut.title)
-                                        .font(.caption.weight(.semibold))
-                                        .lineLimit(1)
-                                        .foregroundStyle(wallpaperInk ?? Color.primary)
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        addMoreTile
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: HomeLayout.stackSpacing) {
+                    header
+                    if showLaterReminder {
+                        UnlockReminderBanner(surface: .later, onDismiss: { showLaterReminder = false })
                     }
+                    homeHero(canvas: geo.size)
+                    searchField
+                    if shortcuts.isEmpty {
+                        emptyShortcutTile
+                    } else {
+                        LazyVGrid(
+                            columns: [GridItem(.adaptive(minimum: HomeLayout.shortcutColumnMinimum), spacing: HomeLayout.stackSpacing)],
+                            spacing: HomeLayout.shortcutRowSpacing
+                        ) {
+                            ForEach(shortcuts) { shortcut in
+                                Button {
+                                    if let url = shortcut.url { tab.load(url) }
+                                } label: {
+                                    VStack(spacing: 10) {
+                                        shortcutIcon(shortcut)
+                                        Text(shortcut.title)
+                                            .font(.caption.weight(.semibold))
+                                            .lineLimit(1)
+                                            .foregroundStyle(wallpaperInk ?? Color.primary)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            addMoreTile
+                        }
+                    }
+                    Button("View library") { onOpenLibrary() }
+                        .font(.subheadline.weight(.semibold))
+                        .tint(wallpaperInk ?? theme.primary)
+                        .accessibilityIdentifier("home.library")
                 }
-                Button("View library") { onOpenLibrary() }
-                    .font(.subheadline.weight(.semibold))
-                    .tint(wallpaperInk ?? theme.primary)
-                Spacer(minLength: 40)
+                .padding(HomeLayout.outerPadding)
+                .padding(.bottom, HomeLayout.bottomGap)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
             }
-            .padding(24)
-            .contentShape(Rectangle())
-            .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
-        }
-        .scrollDismissesKeyboard(.interactively)
-        // The clear inset alone still lets this first screen draw under the floating buttons.
-        // A little padding shortens the scroll view so the shortcut stops above Tabs and Menu.
-        // More than this, stacked on the toolbar inset, cut the search words off.
-        .padding(.bottom, isLargestAccessibilityText ? 12 : 0)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear
-                .frame(height: bottomReserve)
-                .accessibilityHidden(true)
+            .scrollDismissesKeyboard(.interactively)
+            // The clear inset alone still lets this first screen draw under the floating buttons.
+            // A little padding shortens the scroll view so the shortcut stops above Tabs and Menu.
+            // More than this, stacked on the toolbar inset, cut the search words off.
+            .padding(.bottom, isLargestAccessibilityText ? 12 : 0)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear
+                    .frame(height: bottomReserve)
+                    .accessibilityHidden(true)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 
-    /// Room under the home page so the shortcut and the search field stay above the toolbar.
+    /// Room under the home page so the shortcut, View library, and the search field stay above the toolbar.
     private var bottomReserve: CGFloat {
-        let extra: CGFloat
+        HomeLayout.bottomReserve(chromeInset: bottomChromeInset, typeScale: typeScale)
+    }
+
+    private var typeScale: HomeLayout.TypeScale {
         switch dynamicTypeSize {
         case .accessibility5:
-            extra = 0
+            return .accessibilityMax
         case .accessibility3, .accessibility4:
-            extra = 72
+            return .accessibilityLarge
         case .accessibility1, .accessibility2:
-            extra = 40
+            return .accessibility
         case .xxLarge, .xxxLarge:
-            extra = 24
+            return .large
         default:
-            extra = 12
+            return .regular
         }
-        return bottomChromeInset + extra
     }
 
     /// The largest accessibility size. The placeholder and the engine chip need their own arrangement there.
@@ -310,12 +318,12 @@ struct NewTabView: View {
     }
 
     @ViewBuilder
-    private var homeHero: some View {
+    private func homeHero(canvas: CGSize) -> some View {
         let pages = sliderPages
         if pages.count <= 1 {
             welcomePage
         } else {
-            VStack(spacing: 12) {
+            VStack(spacing: HomeLayout.heroInnerSpacing) {
                 TabView(selection: $homePage) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
                         sliderPage(page, isActive: homePage == index)
@@ -324,7 +332,7 @@ struct NewTabView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: heroHeight)
+                .frame(height: heroHeight(canvas: canvas))
                 .clipped()
                 .accessibilityIdentifier("home.hero")
                 HomePageDots(count: pages.count, selection: homePage, tint: theme.primary)
@@ -380,7 +388,7 @@ struct NewTabView: View {
     }
 
     private var welcomePage: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: HomeLayout.welcomeSpacing) {
             if showLogo {
                 Image(logoImageName)
                     .resizable()
@@ -514,21 +522,18 @@ struct NewTabView: View {
         #endif
     }
 
-    /// The welcome card grows with the text size so the saying and the shortcut stay fully on screen.
-    private var heroHeight: CGFloat {
-        switch dynamicTypeSize {
-        case .accessibility5:
-            // Leaves the search field, including both lines of the placeholder, above the toolbar.
-            return 360
-        case .accessibility3, .accessibility4:
-            return 400
-        case .accessibility1, .accessibility2:
-            return 340
-        case .xxLarge, .xxxLarge:
-            return 320
-        default:
-            return 336
-        }
+    /// The welcome card grows with the text size so the saying stays fully on screen, and shrinks
+    /// on a short phone so View library stays above the floating bar.
+    private func heroHeight(canvas: CGSize) -> CGFloat {
+        HomeLayout.heroHeight(
+            availableHeight: canvas.height,
+            availableWidth: canvas.width,
+            bottomReserve: bottomReserve,
+            shortcutCount: shortcuts.count,
+            showsSlider: sliderPages.count > 1,
+            showsReminder: showLaterReminder,
+            typeScale: typeScale
+        )
     }
 
     @ViewBuilder
@@ -643,7 +648,7 @@ struct NewTabView: View {
             Spacer()
             editMenu
         }
-        .padding(.top, 12)
+        .padding(.top, HomeLayout.headerTopPadding)
     }
 
     /// The one control in the corner. It sits on a material circle with a soft shadow so it reads on
