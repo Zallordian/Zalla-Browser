@@ -161,6 +161,8 @@ enum HomeWeatherUnits {
         formatter.numberFormatter.maximumFractionDigits = 0
         formatter.numberFormatter.minimumFractionDigits = 0
         return formatter.string(from: measurement)
+            .replacingOccurrences(of: "°", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func unitSymbol(_ units: HomeWeatherSettings.Units, locale: Locale = .current) -> String {

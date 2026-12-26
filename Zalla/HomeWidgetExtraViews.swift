@@ -253,16 +253,15 @@ struct HomeWidgetsCustomizeView: View {
             Section {
                 ForEach(order) { page in
                     HStack {
-                        Toggle(isOn: visibleBinding(page)) {
-                            EmptyView()
-                        }
-                        .labelsHidden()
-                        .disabled(!showSlider || page == .welcome)
+                        Toggle(page.title, isOn: visibleBinding(page))
+                            .disabled(!showSlider || page == .welcome)
                         NavigationLink {
                             editor(for: page)
                         } label: {
-                            Text(page.title)
+                            Image(systemName: "slider.horizontal.3")
+                                .foregroundStyle(.secondary)
                         }
+                        .accessibilityLabel("Edit \(page.title)")
                     }
                 }
                 .onMove(perform: move)
