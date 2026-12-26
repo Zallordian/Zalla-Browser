@@ -850,6 +850,83 @@ def resolve_placement_group(ref: dict[str, Any] | None, screenshot_spec: dict[st
     return fallback
 
 
+READY_IMAGE_STATES = {
+    "PREPARE_FOR_SUBMISSION",
+    "COMPLETE",
+    "READY_FOR_REVIEW",
+    "WAITING_FOR_REVIEW",
+    "IN_REVIEW",
+    "ACCEPTED",
+    "APPROVED",
+}
+MAX_SCREENSHOTS_PER_GROUP = 10
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def screenshot_reference_name(folder: str, path: Path) -> str:
+    return f"Zalla {TARGET_VERSION} {folder} {path.stem} {file_sha256(path)[:12]}"
+
+
+def legacy_screenshot_reference_name(folder: str, path: Path) -> str:
+    return f"Zalla {TARGET_VERSION} {folder} {path.stem}"
+
+
+def is_duplicate_reference_error(exc: AscError) -> bool:
+    text = str(exc)
+    return exc.status == 409 and "DUPLICATE" in text and "Reference name" in text
+
+
+def image_matches_file(image: dict[str, Any], path: Path) -> bool:
+    attrs = image.get("attributes") or {}
+    if attrs.get("fileSize") != path.stat().st_size:
+        return False
+    file_name = attrs.get("fileName")
+    if file_name and file_name != path.name:
+        return False
+    asset = attrs.get("imageAsset") or {}
+    width, height, _color = png_info(path)
+    if asset.get("width") not in (None, width) or asset.get("height") not in (None, height):
+        return False
+    return True
+
+
+def find_library_images_by_reference(
+    client: Any,
+    library_id: str,
+    reference_name: str,
+) -> list[dict[str, Any]]:
+    payload = client.get_all(
+        f"/v1/appAssetLibraries/{library_id}/images",
+        {
+            "filter[referenceName]": reference_name,
+            "filter[category]": "APP_SCREENSHOTS_AND_PREVIEWS",
+            "limit": 50,
+        },
+    )
+    return payload["data"]
+
+
+def reusable_library_image(
+    client: Any,
+    library_id: str,
+    path: Path,
+    reference_names: list[str],
+) -> dict[str, Any] | None:
+    for reference_name in reference_names:
+        for image in find_library_images_by_reference(client, library_id, reference_name):
+            state = (image.get("attributes") or {}).get("state")
+            if state in READY_IMAGE_STATES and image_matches_file(image, path):
+                return image
+    return None
+
+
 def wait_for_library_image(client: AscClient, image_id: str, timeout: int = 180) -> dict[str, Any]:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -909,6 +986,134 @@ def upload_library_image(
     return wait_for_library_image(client, reserved["id"])
 
 
+def ensure_library_image(
+    client: Any,
+    library_id: str,
+    folder: str,
+    path: Path,
+) -> dict[str, Any]:
+    hashed_name = screenshot_reference_name(folder, path)
+    legacy_name = legacy_screenshot_reference_name(folder, path)
+    existing = reusable_library_image(client, library_id, path, [hashed_name, legacy_name])
+    if existing is not None:
+        log(f"  Reusing library image {existing['id']} for {folder}/{path.name}")
+        return existing
+    log(f"  Uploading {folder}/{path.name}")
+    try:
+        return upload_library_image(client, library_id, path, hashed_name)
+    except AscError as exc:
+        if not is_duplicate_reference_error(exc):
+            raise
+        reused = reusable_library_image(client, library_id, path, [hashed_name, legacy_name])
+        if reused is None:
+            raise AscError(
+                f"Reference name for {path.name} is already in use, "
+                "but no matching library image with the same size was found"
+            ) from exc
+        log(f"  Reusing library image {reused['id']} after duplicate reference name for {path.name}")
+        return reused
+
+
+def placement_image_id(placement: dict[str, Any]) -> str | None:
+    return (((placement.get("relationships") or {}).get("image") or {}).get("data") or {}).get("id")
+
+
+def list_group_placements(client: Any, localization_id: str, group: str) -> dict[str, Any]:
+    return client.get_all(
+        f"/v1/appStoreVersionLocalizations/{localization_id}/placements",
+        {
+            "filter[placementType]": "APP_SCREENSHOT",
+            "filter[placementGroup]": group,
+            "sort": "placementGroupPosition",
+            "include": "image",
+            "limit": 200,
+        },
+    )
+
+
+def placements_already_match(
+    placements: list[dict[str, Any]],
+    included: list[dict[str, Any]],
+    files: list[Path],
+    prepared_images: list[dict[str, Any]],
+) -> bool:
+    if len(placements) != len(files) or len(prepared_images) != len(files):
+        return False
+    images_by_id = {item.get("id"): item for item in included if item.get("type") == "appAssetLibraryImages"}
+    for placement, path, prepared in zip(placements, files, prepared_images):
+        image_id = placement_image_id(placement)
+        if image_id == prepared.get("id"):
+            continue
+        image = images_by_id.get(image_id) or {}
+        if not image_matches_file(image, path):
+            return False
+    return True
+
+
+def create_screenshot_placement(
+    client: Any,
+    localization_id: str,
+    group: str,
+    image_id: str,
+) -> dict[str, Any]:
+    return client.request(
+        "POST",
+        "/v1/appAssetLibraryPlacements",
+        body={
+            "data": {
+                "type": "appAssetLibraryPlacements",
+                "attributes": {
+                    "placementType": "APP_SCREENSHOT",
+                    "placementGroup": group,
+                },
+                "relationships": {
+                    "image": {"data": {"type": "appAssetLibraryImages", "id": image_id}},
+                    "appStoreVersionLocalization": {
+                        "data": {
+                            "type": "appStoreVersionLocalizations",
+                            "id": localization_id,
+                        }
+                    },
+                },
+            }
+        },
+        expected=(201,),
+    )["data"]
+
+
+def order_screenshot_placements(
+    client: Any,
+    localization_id: str,
+    group: str,
+    placement_ids: list[str],
+) -> None:
+    client.request(
+        "POST",
+        "/v1/appAssetLibraryPlacementOrderingRequests",
+        body={
+            "data": {
+                "type": "appAssetLibraryPlacementOrderingRequests",
+                "attributes": {"placementGroup": group},
+                "relationships": {
+                    "orderedPlacements": {
+                        "data": [
+                            {"type": "appAssetLibraryPlacements", "id": placement_id}
+                            for placement_id in placement_ids
+                        ]
+                    },
+                    "appStoreVersionLocalization": {
+                        "data": {
+                            "type": "appStoreVersionLocalizations",
+                            "id": localization_id,
+                        }
+                    },
+                },
+            }
+        },
+        expected=(201,),
+    )
+
+
 def replace_screenshots_asset_library(
     client: AscClient,
     library_id: str,
@@ -918,78 +1123,87 @@ def replace_screenshots_asset_library(
     ref = load_ref_data(client)
     for spec in SCREENSHOT_SPECS:
         group = resolve_placement_group(ref, spec)
-        existing = client.get_all(
-            f"/v1/appStoreVersionLocalizations/{localization_id}/placements",
-            {
-                "filter[placementType]": "APP_SCREENSHOT",
-                "filter[placementGroup]": group,
-                "limit": 200,
-            },
-        )["data"]
-        log(f"Replacing {len(existing)} existing {group} screenshot placement(s) on {TARGET_VERSION} {LOCALE}.")
-        for placement in existing:
-            client.request("DELETE", f"/v1/appAssetLibraryPlacements/{placement['id']}", expected=(204,))
+        files = listing["screenshots"][spec["folder"]]
+        log(f"Preparing {len(files)} {group} screenshot image(s) before changing placements.")
+        prepared = [ensure_library_image(client, library_id, spec["folder"], path) for path in files]
 
-        placement_ids = []
-        for path in listing["screenshots"][spec["folder"]]:
-            log(f"  Uploading {spec['folder']}/{path.name}")
-            image = upload_library_image(
-                client,
-                library_id,
-                path,
-                f"Zalla {TARGET_VERSION} {spec['folder']} {path.stem}",
+        payload = list_group_placements(client, localization_id, group)
+        existing = payload["data"]
+        if placements_already_match(existing, payload.get("included") or [], files, prepared):
+            log(f"{group} already has the same {len(files)} screenshots in order. Skipping.")
+            continue
+
+        if len(existing) + 1 > MAX_SCREENSHOTS_PER_GROUP and existing:
+            raise AscError(
+                f"{group} already has {len(existing)} screenshots, so a safe swap cannot add another "
+                "without exceeding Apple's limit of 10."
             )
-            created = client.request(
-                "POST",
-                "/v1/appAssetLibraryPlacements",
-                body={
-                    "data": {
-                        "type": "appAssetLibraryPlacements",
-                        "attributes": {
-                            "placementType": "APP_SCREENSHOT",
-                            "placementGroup": group,
-                        },
-                        "relationships": {
-                            "image": {"data": {"type": "appAssetLibraryImages", "id": image["id"]}},
-                            "appStoreVersionLocalization": {
-                                "data": {
-                                    "type": "appStoreVersionLocalizations",
-                                    "id": localization_id,
-                                }
-                            },
-                        },
-                    }
-                },
-                expected=(201,),
-            )["data"]
-            placement_ids.append(created["id"])
 
-        client.request(
-            "POST",
-            "/v1/appAssetLibraryPlacementOrderingRequests",
-            body={
-                "data": {
-                    "type": "appAssetLibraryPlacementOrderingRequests",
-                    "attributes": {"placementGroup": group},
-                    "relationships": {
-                        "orderedPlacements": {
-                            "data": [
-                                {"type": "appAssetLibraryPlacements", "id": placement_id}
-                                for placement_id in placement_ids
-                            ]
-                        },
-                        "appStoreVersionLocalization": {
-                            "data": {
-                                "type": "appStoreVersionLocalizations",
-                                "id": localization_id,
-                            }
-                        },
-                    },
-                }
-            },
-            expected=(201,),
+        log(
+            f"Swapping {len(existing)} existing {group} screenshot placement(s) on "
+            f"{TARGET_VERSION} {LOCALE} after all new images finished processing."
         )
-        log(f"  Ordered {len(placement_ids)} screenshots in {group}.")
+        new_placement_ids: list[str] = []
+        for index, image in enumerate(prepared):
+            created = create_screenshot_placement(client, localization_id, group, image["id"])
+            new_placement_ids.append(created["id"])
+            if index < len(existing):
+                client.request(
+                    "DELETE",
+                    f"/v1/appAssetLibraryPlacements/{existing[index]['id']}",
+                    expected=(204,),
+                )
+        for leftover in existing[len(prepared) :]:
+            client.request("DELETE", f"/v1/appAssetLibraryPlacements/{leftover['id']}", expected=(204,))
+
+        order_screenshot_placements(client, localization_id, group, new_placement_ids)
+        log(f"  Ordered {len(new_placement_ids)} screenshots in {group}.")
+
+
+def legacy_screenshots_already_match(screenshots: list[dict[str, Any]], files: list[Path]) -> bool:
+    if len(screenshots) != len(files):
+        return False
+    for screenshot, path in zip(screenshots, files):
+        attrs = screenshot.get("attributes") or {}
+        if attrs.get("fileName") != path.name or attrs.get("fileSize") != path.stat().st_size:
+            return False
+    return True
+
+
+def upload_legacy_screenshot(client: Any, set_id: str, display_type: str, path: Path) -> str:
+    blob = path.read_bytes()
+    log(f"  Uploading {display_type}/{path.name}")
+    reserved = client.request(
+        "POST",
+        "/v1/appScreenshots",
+        body={
+            "data": {
+                "type": "appScreenshots",
+                "attributes": {"fileName": path.name, "fileSize": len(blob)},
+                "relationships": {
+                    "appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}
+                },
+            }
+        },
+        expected=(201,),
+    )["data"]
+    operations = (reserved.get("attributes") or {}).get("uploadOperations") or []
+    for operation in operations:
+        client.upload_bytes(operation, blob)
+    checksum = hashlib.md5(blob).hexdigest()
+    client.request(
+        "PATCH",
+        f"/v1/appScreenshots/{reserved['id']}",
+        body={
+            "data": {
+                "type": "appScreenshots",
+                "id": reserved["id"],
+                "attributes": {"uploaded": True, "sourceFileChecksum": checksum},
+            }
+        },
+    )
+    wait_for_legacy_screenshot(client, reserved["id"])
+    return reserved["id"]
 
 
 def wait_for_legacy_screenshot(client: AscClient, screenshot_id: str, timeout: int = 180) -> None:
@@ -1047,47 +1261,38 @@ def replace_screenshots_legacy(
                 f"/v1/appScreenshotSets/{screenshot_set['id']}/appScreenshots",
                 {"limit": 50},
             )["data"]
-            log(f"Deleting {len(existing)} existing {display_type} screenshot(s) on {TARGET_VERSION}.")
-            for screenshot in existing:
-                client.request("DELETE", f"/v1/appScreenshots/{screenshot['id']}", expected=(204,))
+            files = listing["screenshots"][spec["folder"]]
+            if legacy_screenshots_already_match(existing, files):
+                log(f"{display_type} already has the same {len(files)} screenshots in order. Skipping.")
+                continue
+            if len(existing) + 1 > MAX_SCREENSHOTS_PER_GROUP and existing:
+                raise AscError(
+                    f"{display_type} already has {len(existing)} screenshots, so a safe swap cannot add another "
+                    "without exceeding Apple's limit of 10."
+                )
+            log(
+                f"Swapping {len(existing)} existing {display_type} screenshot(s) on {TARGET_VERSION} "
+                "one at a time so the slot is never emptied first."
+            )
+            uploaded_ids = []
+            for index, path in enumerate(files):
+                uploaded_ids.append(upload_legacy_screenshot(client, screenshot_set["id"], display_type, path))
+                if index < len(existing):
+                    client.request("DELETE", f"/v1/appScreenshots/{existing[index]['id']}", expected=(204,))
+            for leftover in existing[len(files) :]:
+                client.request("DELETE", f"/v1/appScreenshots/{leftover['id']}", expected=(204,))
+            client.request(
+                "PATCH",
+                f"/v1/appScreenshotSets/{screenshot_set['id']}/relationships/appScreenshots",
+                body={"data": [{"type": "appScreenshots", "id": screenshot_id} for screenshot_id in uploaded_ids]},
+                expected=(204,),
+            )
+            log(f"  Ordered {len(uploaded_ids)} screenshots in {display_type}.")
+            continue
 
         uploaded_ids = []
         for path in listing["screenshots"][spec["folder"]]:
-            blob = path.read_bytes()
-            log(f"  Uploading {display_type}/{path.name}")
-            reserved = client.request(
-                "POST",
-                "/v1/appScreenshots",
-                body={
-                    "data": {
-                        "type": "appScreenshots",
-                        "attributes": {"fileName": path.name, "fileSize": len(blob)},
-                        "relationships": {
-                            "appScreenshotSet": {
-                                "data": {"type": "appScreenshotSets", "id": screenshot_set["id"]}
-                            }
-                        },
-                    }
-                },
-                expected=(201,),
-            )["data"]
-            operations = (reserved.get("attributes") or {}).get("uploadOperations") or []
-            for operation in operations:
-                client.upload_bytes(operation, blob)
-            checksum = hashlib.md5(blob).hexdigest()
-            client.request(
-                "PATCH",
-                f"/v1/appScreenshots/{reserved['id']}",
-                body={
-                    "data": {
-                        "type": "appScreenshots",
-                        "id": reserved["id"],
-                        "attributes": {"uploaded": True, "sourceFileChecksum": checksum},
-                    }
-                },
-            )
-            wait_for_legacy_screenshot(client, reserved["id"])
-            uploaded_ids.append(reserved["id"])
+            uploaded_ids.append(upload_legacy_screenshot(client, screenshot_set["id"], display_type, path))
 
         client.request(
             "PATCH",
