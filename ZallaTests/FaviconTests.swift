@@ -183,10 +183,7 @@ final class FaviconTests: XCTestCase {
     func testDecodeRejectsNonImages() {
         XCTAssertNil(FaviconStore.decode(Data("<svg></svg>".utf8)))
         XCTAssertNil(FaviconStore.decode(Data("<!doctype html><html></html>".utf8)))
-        let png = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { ctx in
-            UIColor.blue.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
-        }.pngData()!
-        let decoded = FaviconStore.decode(png)
+        let decoded = FaviconStore.decode(png(side: 32, color: .blue))
         XCTAssertEqual(decoded?.image.size, CGSize(width: 32, height: 32))
         XCTAssertEqual(decoded?.sourceSide, 32)
     }
@@ -201,7 +198,7 @@ final class FaviconTests: XCTestCase {
     }
 
     @MainActor
-    func testNewShortcutFetchStoresTheSiteIconAndRefreshes() async {
+    func testNewShortcutFetchStoresTheSiteIconAndRefreshes() async throws {
         FaviconMockProtocol.reset()
         let pageHTML = """
         <html><head>
@@ -271,7 +268,9 @@ final class FaviconTests: XCTestCase {
     }
 
     private func png(side: Int, color: UIColor) -> Data {
-        UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { ctx in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { ctx in
             color.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
         }.pngData()!
