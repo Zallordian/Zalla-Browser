@@ -20,11 +20,15 @@ final class HomeWidgetChromeTests: XCTestCase {
 
     func testCustomAccentAndLockedPacksResolveSafely() {
         XCTAssertEqual(
-            HomeWidgetChrome.themePrimaryHex(themeID: "space", useCustom: false, customHex: "E33B4F", unlocked: false),
+            HomeWidgetChrome.themePrimaryHex(themeID: "jungle", useCustom: false, customHex: "E33B4F", unlocked: false),
             ZallaThemeID.zallaRed.primaryHex
         )
         XCTAssertEqual(
-            HomeWidgetChrome.themePrimaryHex(themeID: "space", useCustom: false, customHex: "E33B4F", unlocked: true),
+            HomeWidgetChrome.themePrimaryHex(themeID: "jungle", useCustom: false, customHex: "E33B4F", unlocked: true),
+            ZallaThemeID.jungle.primaryHex
+        )
+        XCTAssertEqual(
+            HomeWidgetChrome.themePrimaryHex(themeID: "space", useCustom: false, customHex: "E33B4F", unlocked: false),
             ZallaThemeID.space.primaryHex
         )
         XCTAssertEqual(
