@@ -142,8 +142,8 @@ final class ThemeTransitionTests: XCTestCase {
 
     func testBurnPlanRules() {
         XCTAssertEqual(BurnEffectPlan.make(reduceMotion: false).style, .fire)
-        XCTAssertGreaterThanOrEqual(BurnEffectPlan.make(reduceMotion: false).duration, 2.5)
-        XCTAssertLessThanOrEqual(BurnEffectPlan.make(reduceMotion: false).duration, 3.5)
+        XCTAssertGreaterThanOrEqual(BurnEffectPlan.make(reduceMotion: false).duration, 1.4)
+        XCTAssertLessThanOrEqual(BurnEffectPlan.make(reduceMotion: false).duration, 2.0)
         XCTAssertEqual(BurnEffectPlan.make(reduceMotion: true).style, .fade)
         XCTAssertLessThan(BurnEffectPlan.make(reduceMotion: true).duration, 0.5)
     }

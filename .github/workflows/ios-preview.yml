@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - "Zalla/**"
+      - "Zalla/**/*.metal"
       - "ZallaTests/**"
       - "ZallaUITests/**"
       - "Shared/**"
@@ -47,7 +48,7 @@ jobs:
           path: |
             DerivedData
             ~/Library/Caches/org.swift.swiftpm
-          key: ios-derived-${{ runner.os }}-${{ hashFiles('project.yml', 'Zalla/**/*.swift', 'ZallaTests/**/*.swift', 'ZallaUITests/**/*.swift', 'Shared/**/*.swift', 'ZallaWidgets/**/*.swift') }}
+          key: ios-derived-${{ runner.os }}-${{ hashFiles('project.yml', 'Zalla/**/*.swift', 'Zalla/**/*.metal', 'ZallaTests/**/*.swift', 'ZallaUITests/**/*.swift', 'Shared/**/*.swift', 'ZallaWidgets/**/*.swift') }}
           restore-keys: |
             ios-derived-${{ runner.os }}-
 

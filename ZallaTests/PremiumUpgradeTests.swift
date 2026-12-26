@@ -84,13 +84,14 @@ final class PremiumUpgradeTests: XCTestCase {
     func testBurnFinishAddsSmokeAndLogoWithoutChangingWipeTimingKeys() {
         XCTAssertEqual(BurnEffectPlan.pendingKey, "burnPending")
         XCTAssertEqual(BurnEffectPlan.animationKey, "burnAnimation")
-        XCTAssertGreaterThanOrEqual(BurnEffectPlan.fireDuration, 2.5)
-        XCTAssertLessThanOrEqual(BurnEffectPlan.fireDuration, 3.5)
+        XCTAssertGreaterThanOrEqual(BurnEffectPlan.fireDuration, 1.4)
+        XCTAssertLessThanOrEqual(BurnEffectPlan.fireDuration, 2.0)
         XCTAssertEqual(BurnFire.smoke(at: 0.2), 0, accuracy: 0.0001)
         XCTAssertGreaterThan(BurnFire.smoke(at: 0.75), 0.2)
         XCTAssertEqual(BurnFire.logoOpacity(at: 0.5), 0, accuracy: 0.0001)
         XCTAssertEqual(BurnFire.logoOpacity(at: 1), 1, accuracy: 0.0001)
         XCTAssertGreaterThan(BurnFire.charCurl(at: 0.6), 0.5)
+        XCTAssertGreaterThan(BurnFire.burnFront(at: 0.64), 1)
     }
 
     func testTabSwipeStillWorksForBottomBars() {

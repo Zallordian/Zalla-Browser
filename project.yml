@@ -16,6 +16,8 @@ targets:
   Zalla:
     type: application
     platform: iOS
+    # The Zalla folder includes BurnFire.metal. XcodeGen adds .metal files to Compile Sources
+    # so the stitchable SwiftUI shaders land in the app's default metallib for Debug and Release.
     sources: [Zalla, Shared]
     dependencies:
       - target: ZallaWidgets
