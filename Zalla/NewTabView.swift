@@ -281,7 +281,7 @@ struct NewTabView: View {
             showTools: showTools,
             showClock: showClock,
             showBookmarks: showBookmarks,
-            showWeather: showWeather,
+            showWeather: showWeather || HomeWeather.isEnabled(),
             order: HomeWidgets.storedOrder(),
             hidden: HomeWidgets.hiddenPages()
         )
@@ -494,15 +494,15 @@ struct NewTabView: View {
         switch dynamicTypeSize {
         case .accessibility5:
             // Leaves the search field, including both lines of the placeholder, above the toolbar.
-            return 320
+            return 360
         case .accessibility3, .accessibility4:
-            return 380
+            return 400
         case .accessibility1, .accessibility2:
-            return 300
+            return 340
         case .xxLarge, .xxxLarge:
-            return 268
+            return 320
         default:
-            return 268
+            return 320
         }
     }
 

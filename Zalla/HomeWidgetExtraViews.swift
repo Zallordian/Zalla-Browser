@@ -21,8 +21,13 @@ struct HomeToolsWidget: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(tools) { tool in
+                ForEach(tools.prefix(5)) { tool in
                     toolButton(tool)
+                }
+                if tools.count > 5 {
+                    Text("\(tools.count - 5) more in the editor")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
                 if tools.contains(where: \.needsPage), !hasPage {
                     Text("Some tools need a page open.")

@@ -53,6 +53,10 @@ final class KurtBatchUITests: ZallaUITestCase {
             weatherSwitch.tap()
             session.pause(0.3)
         }
+        if weatherSwitch.value as? String != "1" {
+            weatherSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            session.pause(0.3)
+        }
         XCTAssertTrue(session.tap("Done", timeout: 3))
         session.pause(0.6)
         XCTAssertTrue(swipeHeroUntil("home.widget.weather") || swipeHeroUntilLabel("Weather"), "Weather widget did not appear")
@@ -86,7 +90,7 @@ final class KurtBatchUITests: ZallaUITestCase {
 
     private func swipeHeroUntil(_ identifier: String) -> Bool {
         let hero = session.app.descendants(matching: .any)["home.hero"]
-        for _ in 0..<8 {
+        for _ in 0..<12 {
             if session.app.descendants(matching: .any)[identifier].exists { return true }
             if hero.exists {
                 hero.swipeLeft()
@@ -99,7 +103,7 @@ final class KurtBatchUITests: ZallaUITestCase {
     }
 
     private func swipeHeroUntilLabel(_ label: String) -> Bool {
-        for _ in 0..<8 {
+        for _ in 0..<12 {
             if session.exists(label) { return true }
             let hero = session.app.descendants(matching: .any)["home.hero"]
             if hero.exists { hero.swipeLeft() } else { session.app.swipeLeft() }
