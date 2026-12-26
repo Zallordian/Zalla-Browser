@@ -14,16 +14,7 @@ workflows:
       - name: Generate Xcode project
         script: xcodegen generate
       - name: Install Metal Toolchain
-        script: |
-          set -euo pipefail
-          if xcrun metal --version >/dev/null 2>&1; then
-            echo "Metal Toolchain is already installed."
-            xcrun metal --version
-          else
-            echo "Metal Toolchain is missing; downloading..."
-            xcodebuild -downloadComponent MetalToolchain
-            xcrun metal --version
-          fi
+        script: bash "$CM_BUILD_DIR/tools/install_metal_toolchain.sh"
       - name: Build for iOS Simulator
         script: xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Run unit tests
@@ -79,16 +70,7 @@ workflows:
           echo "Setting CFBundleVersion to $NEW_BUILD"
           agvtool new-version -all "$NEW_BUILD"
       - name: Install Metal Toolchain
-        script: |
-          set -euo pipefail
-          if xcrun metal --version >/dev/null 2>&1; then
-            echo "Metal Toolchain is already installed."
-            xcrun metal --version
-          else
-            echo "Metal Toolchain is missing; downloading..."
-            xcodebuild -downloadComponent MetalToolchain
-            xcrun metal --version
-          fi
+        script: bash "$CM_BUILD_DIR/tools/install_metal_toolchain.sh"
       - name: Build IPA
         script: |
           xcode-project build-ipa \
