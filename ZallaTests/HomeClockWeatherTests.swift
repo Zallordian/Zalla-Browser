@@ -123,7 +123,7 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertTrue(SettingsRowID.homeWidgets.storageKeys.contains("homeClockStyle"))
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "snow")?.conditionKey, "snow")
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "clearNight")?.isDaylight, false)
-        XCTAssertEqual(HomeWeather.displayCondition("mostlyClear"), "Mostly Clear")
+        XCTAssertEqual(HomeWeatherModel.displayCondition("mostlyClear"), "Mostly Clear")
         XCTAssertEqual(Changelog.releases.first?.version, "1.0.2")
     }
 }
