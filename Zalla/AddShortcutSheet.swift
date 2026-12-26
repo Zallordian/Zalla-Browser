@@ -80,7 +80,7 @@ struct AddShortcutSheet: View {
         if let url = shortcut.url {
             FaviconStore.shared.fetchAddedSite(url)
         }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        ZallaHaptics.play(.light)
         return true
     }
 }

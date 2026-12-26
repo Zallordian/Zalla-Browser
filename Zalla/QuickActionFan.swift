@@ -51,7 +51,7 @@ struct QuickActionFan: View {
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, dismiss)
         .onAppear {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            ZallaHaptics.play(.light)
             withMotion(.fade, reduceMotion: reduceMotion) { spread = true }
         }
     }
@@ -111,7 +111,7 @@ struct QuickActionFan: View {
     }
 
     private func dismiss() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        ZallaHaptics.play(.light)
         withMotion(.fade, reduceMotion: reduceMotion) { spread = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
             onDismiss()
@@ -134,7 +134,7 @@ struct QuickActionFan: View {
                 heldEntryID = nil
                 return
             }
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            ZallaHaptics.play(.light)
             onDismiss()
             entry.action()
         } label: {
@@ -187,7 +187,7 @@ struct QuickActionFan: View {
             .onEnded { _ in
                 guard entry.enabled, let onHold = entry.onHold else { return }
                 heldEntryID = entry.id
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                ZallaHaptics.play(.medium)
                 onDismiss()
                 onHold()
             }

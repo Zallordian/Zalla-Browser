@@ -389,8 +389,8 @@ struct BurnEffectPlan: Equatable {
         case fade
     }
 
-    /// Flames rise, fill the screen, break apart, and fade to embers, in about two and a half seconds.
-    static let fireDuration = 2.4
+    /// Flames rise, fill the screen, burn down to ash, and leave a fresh tab, in about three seconds.
+    static let fireDuration = 2.8
     static let fadeDuration = 0.3
     /// Set when Burn It All is confirmed and cleared once the wipe is done. If Zalla is closed in between,
     /// the next launch finishes the wipe and restores nothing.

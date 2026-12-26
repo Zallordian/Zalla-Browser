@@ -51,7 +51,7 @@ final class EdgeNavigationRecognizer: UIScreenEdgePanGestureRecognizer, UIGestur
             cue?.update(progress: progress, y: location(in: webView).y)
             if progress >= 1, !armed {
                 armed = true
-                UISelectionFeedbackGenerator().selectionChanged()
+                ZallaHaptics.play(.selection)
             }
         case .ended:
             let commit = EdgeSwipe.shouldCommit(translation: x, velocity: Double(velocity(in: webView).x), side: side)

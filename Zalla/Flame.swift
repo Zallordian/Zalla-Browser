@@ -33,6 +33,7 @@ extension View {
     func flameConfirmation(isPresented: Binding<Bool>, browser: BrowserStore, onBurn: @escaping () -> Void = {}) -> some View {
         alert("Burn It All?", isPresented: isPresented) {
             Button("Burn It All", role: .destructive) {
+                ZallaHaptics.play(.warning)
                 onBurn()
                 Task { await browser.burnEverything() }
             }

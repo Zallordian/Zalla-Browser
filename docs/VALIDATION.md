@@ -142,6 +142,16 @@ Needs the Apple Developer portal steps in docs/WIDGETS.md done first, then a Tes
 - Private tabs: open a private tab and visit sites. No widget shows any address or count from it. Reset Zalla clears the snapshot.
 - Airplane mode: widgets look the same (they never use the network).
 
+## Premium upgrades (1.0.2)
+
+- Settings, Appearance, Haptics off: Burn It All, closing a tab, toggles, reorder, and long press menus stay quiet. On: those moments give a light tap. System Haptics off in iOS Settings also stays quiet.
+- Two or more tabs, address bar at the bottom: swipe the bar left or right in Safari Style, Classic, Compact, and Quick Action. Tap the bar to edit. One tab does nothing.
+- Shortcuts and Siri: New Private Tab, Open Zalla Search, Burn It All. Burn It All still asks first. On iOS 18, add the Control Center controls for New Private Tab and Burn It All.
+- Menu, Translate Page on iOS 18: the visible text changes on this iPhone, then Show Original puts it back. On iOS 17 the action says it needs iOS 18.
+- Settings, Websites, Dark Mode for Websites, and Menu, Dark Mode for This Site. Images and video keep their colors. Default is off.
+- Reader Mode, Aa: Sans, Serif, Rounded, text size, line spacing, Theme, Sepia, White, Black. The choice stays after leaving Reader.
+- Burn It All: richer fire, then ash and the Zalla mark, then one fresh tab. Reduce Motion is a quick fade. The confirm dialog is unchanged.
+
 ## Quick actions, default browser, Video Saver (Build 29)
 
 - Press and hold the Zalla icon on the Home Screen: New Tab, New Private Tab, Search, Bookmarks, Burn It All appear with their icons.

@@ -39,7 +39,7 @@ enum BrowsingHaptic {
 
     static func play(_ haptic: BrowsingHaptic, enabled: Bool = BrowsingPolish.hapticsOn) {
         guard shouldPlay(haptic, enabled: enabled) else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        ZallaHaptics.play(.light, enabled: enabled)
     }
 }
 

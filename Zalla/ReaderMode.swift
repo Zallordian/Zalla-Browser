@@ -157,11 +157,13 @@ enum ReaderMode {
         byline: String,
         site: String,
         paragraphs: [[String: String]],
-        dark: Bool
+        dark: Bool,
+        settings: ReaderSettings = ReaderSettings.load()
     ) -> String {
-        let bg = dark ? "#111111" : "#F7F5F2"
-        let fg = dark ? "#F2F2F2" : "#1C1C1E"
-        let muted = dark ? "#A0A0A5" : "#6C6C70"
+        let palette = settings.colors(themeDark: dark)
+        let bg = palette.background
+        let fg = palette.text
+        let muted = palette.muted
         let accent = "#E33B4F"
         func escape(_ value: String) -> String {
             value
@@ -202,16 +204,17 @@ enum ReaderMode {
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <title>\(escape(title))</title>
         <style>
-          :root { color-scheme: \(dark ? "dark" : "light"); }
+          :root { color-scheme: \(palette.scheme); }
           body {
             margin: 0 auto;
             padding: 28px 22px 80px;
             max-width: 40rem;
             font: -apple-system-body;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+            font-family: \(settings.font.cssFamily);
+            font-size: \(String(format: "%.2f", settings.textSize))rem;
             background: \(bg);
             color: \(fg);
-            line-height: 1.55;
+            line-height: \(String(format: "%.2f", settings.lineSpacing));
           }
           h1 {
             font-size: 1.75rem;
@@ -236,7 +239,7 @@ enum ReaderMode {
             overflow-x: auto;
             padding: 12px;
             border-radius: 12px;
-            background: \(dark ? "#1C1C1E" : "#EBE7E1");
+            background: \(palette.code);
             font-size: 0.9rem;
           }
           a { color: \(accent); }

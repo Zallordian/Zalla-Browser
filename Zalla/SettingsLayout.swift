@@ -49,7 +49,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     // Privacy
     case privateTabLock, autoClear, privacyCover, burnEffect, clearData, resetApp
     // Display
-    case appearance, themeAndAccent, appIcon, newTabPage, pageZoom
+    case appearance, themeAndAccent, appIcon, newTabPage, pageZoom, forceDarkWebsites
     // Toolbar and Tabs
     case addressBar, barLayout, toolbarStyle, customizeToolbar, customizeActions, immersive, statusBarColor
     case pageUnderStatusBar, collapseToolbar, sleepTabs, edgeSwipes, pullToRefresh
@@ -70,10 +70,10 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .contentBlocking, .privacyShield, .privacyReport, .zallaUnlock, .themePacks, .videoSaver: return .features
         case .searchEngine, .location, .websiteLocation, .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .searchShortcuts, .braveSearchNotice: return .general
         case .privateTabLock, .autoClear, .privacyCover, .burnEffect, .clearData, .resetApp, .showSiteIcons: return .privacy
-        case .appearance, .themeAndAccent, .appIcon, .newTabPage, .pageZoom: return .display
+        case .appearance, .themeAndAccent, .appIcon, .newTabPage, .pageZoom, .forceDarkWebsites, .browsingHaptics: return .display
         case .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .statusBarColor,
              .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
-             .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade: return .toolbarAndTabs
+             .pillSwipeTabs, .pageSnapshots, .quietAccent, .titleCrossfade: return .toolbarAndTabs
         case .downloads, .networkSpeed, .widgets, .exportBookmarks, .howTo, .settingsBackup: return .tools
         case .supportZalla, .privacyPolicy, .support, .acknowledgements, .about, .shareZalla: return .support
         case .homeWidgets, .weatherWidget: return .display
@@ -110,6 +110,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .appIcon: return "Change App Icon"
         case .newTabPage: return "New Tab Page"
         case .pageZoom: return "Page Zoom"
+        case .forceDarkWebsites: return "Dark Mode for Websites"
         case .addressBar: return "Address Bar"
         case .barLayout: return "Layout"
         case .toolbarStyle: return "Toolbar Style"
@@ -176,6 +177,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .appIcon: return "app"
         case .newTabPage: return "rectangle.on.rectangle"
         case .pageZoom: return "textformat.size"
+        case .forceDarkWebsites: return "moon.fill"
         case .addressBar: return "rectangle.bottomhalf.inset.filled"
         case .barLayout: return "rectangle.bottomthird.inset.filled"
         case .toolbarStyle: return "menubar.rectangle"
@@ -216,7 +218,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         switch self {
         case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .braveSearchNotice, .privateTabLock, .privacyCover, .burnEffect, .showSiteIcons,
              .immersive, .statusBarColor, .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
-             .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade:
+             .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade,
+             .forceDarkWebsites:
             return .toggle
         case .searchEngine, .websiteLocation, .appearance, .addressBar, .barLayout, .toolbarStyle:
             return .picker
@@ -243,7 +246,8 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .resetApp: return "Deletes downloads, keeps bookmarks"
         case .pageZoom: return "Saved per site"
         case .pageSnapshots: return "Kept in memory, never for private tabs"
-        case .browsingHaptics: return "Tab switch, pull to refresh, and Back"
+        case .browsingHaptics: return "Tabs, Burn It All, and menus"
+        case .forceDarkWebsites: return "Off until you turn it on"
         case .quietAccent: return "Gray icons, accent when pressed"
         case .searchShortcuts: return "Short codes like !w and !yt"
         case .settingsBackup: return "A file on this iPhone"
@@ -301,6 +305,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
                                     "homeWeatherShowEffects", "homeWeatherShowClock"]
         case .showSiteIcons: return [FaviconSettings.storageKey]
         case .pageZoom: return ["pageZoomByHost"]
+        case .forceDarkWebsites: return [ForceDarkMode.globalKey, ForceDarkMode.sitesKey]
         case .addressBar: return ["addressBarPlacement"]
         case .barLayout: return ["bottomBarLayout"]
         case .toolbarStyle: return ["toolbarStyle"]
@@ -332,7 +337,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         switch self {
         case .appBanners, .iconQuickActions, .privacyCover, .burnEffect, .pageZoom,
              .statusBarColor, .pageUnderStatusBar, .sleepTabs, .edgeSwipes, .pullToRefresh,
-             .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade,
+             .pillSwipeTabs, .pageSnapshots, .quietAccent, .titleCrossfade,
              .networkSpeed, .exportBookmarks:
             return true
         default:

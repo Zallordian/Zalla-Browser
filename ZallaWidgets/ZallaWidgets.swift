@@ -8,6 +8,10 @@ struct ZallaWidgetsBundle: WidgetBundle {
         ZallaFavoritesWidget()
         ZallaBurnWidget()
         ZallaPrivacyWidget()
+        if #available(iOS 18.0, *) {
+            NewPrivateTabControl()
+            BurnItAllControl()
+        }
     }
 }
 
