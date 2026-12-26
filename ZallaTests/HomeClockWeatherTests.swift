@@ -122,6 +122,9 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertTrue(SettingsRowID.weatherWidget.storageKeys.contains("homeWeatherUnits"))
         XCTAssertTrue(SettingsRowID.homeWidgets.storageKeys.contains("homeClockStyle"))
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "snow")?.conditionKey, "snow")
+        XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "sunny")?.conditionKey, "clear")
+        XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "sunny")?.isDaylight, true)
+        XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "rain")?.conditionKey, "rain")
         var city = HomeWeatherSettings.Snapshot.defaults
         city.locationMode = .city
         city.city = "Duluth"
@@ -133,5 +136,64 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "clearNight")?.isDaylight, false)
         XCTAssertEqual(HomeWeather.displayCondition("mostlyClear"), "Mostly Clear")
         XCTAssertEqual(Changelog.releases.first?.version, "1.0.2")
+    }
+
+    func testConditionMapsToWeatherCardStyle() {
+        let sunny = HomeWeatherStyles.style(condition: "clear", isDaylight: true)
+        XCTAssertEqual(sunny.look, .sunny)
+        XCTAssertEqual(sunny.title, "Sunny")
+        XCTAssertEqual(sunny.illustration, .sun)
+        XCTAssertEqual(sunny.look.gradientStart, HomeWeatherLook.sunny.gradientStart)
+
+        let night = HomeWeatherStyles.style(condition: "clear", isDaylight: false)
+        XCTAssertEqual(night.look, .night)
+        XCTAssertEqual(night.title, "Clear Night")
+        XCTAssertEqual(night.illustration, .moon)
+
+        let cloudyNight = HomeWeatherStyles.style(condition: "partlyCloudy", isDaylight: false)
+        XCTAssertEqual(cloudyNight.look, .night)
+        XCTAssertEqual(cloudyNight.title, "Cloudy Night")
+        XCTAssertEqual(cloudyNight.illustration, .cloudyNight)
+
+        let rain = HomeWeatherStyles.style(condition: "Heavy Rain", isDaylight: true)
+        XCTAssertEqual(rain.look, .rain)
+        XCTAssertEqual(rain.illustration, .rain)
+
+        let storm = HomeWeatherStyles.style(condition: "thunderstorms", isDaylight: false)
+        XCTAssertEqual(storm.look, .rain)
+
+        let snow = HomeWeatherStyles.style(condition: "snow", isDaylight: true)
+        XCTAssertEqual(snow.look, .snow)
+        XCTAssertEqual(snow.illustration, .snow)
+
+        let fog = HomeWeatherStyles.style(condition: "foggy", isDaylight: true)
+        XCTAssertEqual(fog.look, .fog)
+        XCTAssertEqual(fog.illustration, .fog)
+
+        let overcast = HomeWeatherStyles.style(condition: "cloudy", isDaylight: true)
+        XCTAssertEqual(overcast.look, .overcast)
+        XCTAssertEqual(overcast.illustration, .overcast)
+
+        XCTAssertEqual(HomeWeatherStyles.look(for: "blizzard", isDaylight: false), .snow)
+        XCTAssertEqual(HomeWeatherLook.sunny.gradientEnd.blue, 0.99, accuracy: 0.001)
+        XCTAssertGreaterThan(HomeWeatherLook.night.gradientEnd.red, HomeWeatherLook.night.gradientStart.red)
+        XCTAssertLessThan(HomeWeatherLook.snow.gradientEnd.red, 0.7)
+        XCTAssertLessThan(HomeWeatherLook.fog.gradientEnd.blue, 0.8)
+
+        let redSunny = HomeWidgetChrome.weatherPalette(look: .sunny, primaryHex: ZallaThemeID.zallaRed.primaryHex)
+        let spaceSunny = HomeWidgetChrome.weatherPalette(look: .sunny, primaryHex: ZallaThemeID.space.primaryHex)
+        XCTAssertNotEqual(redSunny.start, spaceSunny.start)
+        XCTAssertGreaterThanOrEqual(redSunny.start.contrastAgainstWhite, HomeWidgetChrome.whiteContrastMinimum)
+        XCTAssertGreaterThanOrEqual(spaceSunny.end.contrastAgainstWhite, HomeWidgetChrome.whiteContrastMinimum)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 15))!
+        let line = HomeWeatherStyles.cardDate(date, locale: Locale(identifier: "en_US"), timeZone: TimeZone(secondsFromGMT: 0)!)
+        XCTAssertTrue(line.contains("Saturday"), line)
+        XCTAssertTrue(line.contains("December"), line)
+        XCTAssertTrue(line.contains("26"), line)
+        XCTAssertFalse(line.contains("\u{2014}"))
+        XCTAssertFalse(sunny.title.contains("\u{2014}"))
     }
 }

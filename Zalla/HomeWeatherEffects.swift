@@ -194,7 +194,7 @@ struct HomeWeatherEffectCanvas: View {
             var streak = Path()
             streak.move(to: CGPoint(x: x, y: CGFloat(fall)))
             streak.addLine(to: CGPoint(x: x + 2, y: CGFloat(fall) + 10))
-            context.stroke(streak, with: .color(tint.opacity(0.28)), lineWidth: 1.1)
+            context.stroke(streak, with: .color(Color.white.opacity(0.38)), lineWidth: 1.1)
         }
     }
 
@@ -204,7 +204,7 @@ struct HomeWeatherEffectCanvas: View {
         let glow = Path(ellipseIn: CGRect(x: center.x - 46, y: center.y - 46, width: 92, height: 92))
         context.fill(glow, with: .color(Color.yellow.opacity(pulse)))
         let core = Path(ellipseIn: CGRect(x: center.x - 16, y: center.y - 16, width: 32, height: 32))
-        context.fill(core, with: .color(Color.orange.opacity(0.22)))
+        context.fill(core, with: .color(Color.orange.opacity(0.16)))
     }
 
     private func drawStars(in context: inout GraphicsContext, size: CGSize, time: TimeInterval) {

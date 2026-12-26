@@ -32,6 +32,18 @@ final class ClockWeatherUITests: ZallaUITestCase {
     func testWeatherSnowAndClearNight() {
         session.launch(
             appearance: "light",
+            extraArguments: ["-zallaWeatherPreview", "sunny", "-zallaHomePage", "weather"]
+        )
+        session.pause(0.8)
+        XCTAssertTrue(
+            session.app.descendants(matching: .any)["home.widget.weather"].waitForExistence(timeout: 5)
+                || session.exists("Weather"),
+            "Sunny weather widget did not appear"
+        )
+        session.shot("kurt", "widget-weather-sunny")
+
+        session.launch(
+            appearance: "light",
             extraArguments: ["-zallaWeatherPreview", "snow", "-zallaHomePage", "weather"]
         )
         session.pause(0.8)
@@ -53,6 +65,18 @@ final class ClockWeatherUITests: ZallaUITestCase {
             "Clear night weather widget did not appear"
         )
         session.shot("kurt", "widget-weather-clear-night")
+
+        session.launch(
+            appearance: "light",
+            extraArguments: ["-zallaWeatherPreview", "rain", "-zallaHomePage", "weather"]
+        )
+        session.pause(0.8)
+        XCTAssertTrue(
+            session.app.descendants(matching: .any)["home.widget.weather"].waitForExistence(timeout: 5)
+                || session.exists("Weather"),
+            "Rain weather widget did not appear"
+        )
+        session.shot("kurt", "widget-weather-rain")
     }
 
     func testWeatherSettingsScreen() {

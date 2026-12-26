@@ -86,7 +86,7 @@ struct HomeWeatherEditorView: View {
     var body: some View {
         HomeWidgetEditorChrome(title: "Weather") {
             HomeWeatherWidget(tint: .accentColor, model: previewModel, isActive: true)
-                .frame(height: 200)
+                .frame(height: 280)
         } controls: {
             Section {
                 Picker("Location", selection: $settings.locationMode) {
