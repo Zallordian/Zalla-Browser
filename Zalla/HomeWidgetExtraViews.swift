@@ -191,8 +191,9 @@ struct HomeWeatherWidget: View {
                     Text(HomeWeatherStyles.cardDate(now))
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.95))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 4) {
                         Image(systemName: "mappin")
                             .font(.caption.weight(.semibold))

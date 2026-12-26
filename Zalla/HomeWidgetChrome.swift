@@ -95,10 +95,12 @@ enum HomeWidgetChrome {
         let theme = themePalette(primaryHex: primaryHex)
         let conditionStart = HomeWidgetRGB(red: look.gradientStart.red, green: look.gradientStart.green, blue: look.gradientStart.blue)
         let conditionEnd = HomeWidgetRGB(red: look.gradientEnd.red, green: look.gradientEnd.green, blue: look.gradientEnd.blue)
-        let start = conditionStart.mixed(with: theme.start, amount: 0.42).ensuringWhiteContrast(whiteContrastMinimum)
-        let end = conditionEnd.mixed(with: theme.end, amount: 0.42).ensuringWhiteContrast(whiteContrastMinimum)
-        let glow = HomeWidgetRGB(red: look.glow.red, green: look.glow.green, blue: look.glow.blue)
-            .mixed(with: theme.glow, amount: 0.4)
+        let start = theme.start.mixed(with: conditionStart, amount: 0.22).ensuringWhiteContrast(whiteContrastMinimum)
+        let end = theme.end.mixed(with: conditionEnd, amount: 0.22).ensuringWhiteContrast(whiteContrastMinimum)
+        let glow = theme.glow.mixed(
+            with: HomeWidgetRGB(red: look.glow.red, green: look.glow.green, blue: look.glow.blue),
+            amount: 0.22
+        )
         return HomeWidgetPalette(start: start, end: end, glow: glow)
     }
 

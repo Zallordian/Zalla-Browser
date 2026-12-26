@@ -50,6 +50,13 @@ final class HomeWidgetChromeTests: XCTestCase {
         let night = HomeWidgetChrome.weatherPalette(look: .night, primaryHex: ZallaThemeID.deepOcean.primaryHex)
         XCTAssertNotEqual(sunny.start, rain.start)
         XCTAssertNotEqual(rain.start, night.start)
+        let redTheme = HomeWidgetChrome.themePalette(primaryHex: ZallaThemeID.zallaRed.primaryHex)
+        let redSunny = HomeWidgetChrome.weatherPalette(look: .sunny, primaryHex: ZallaThemeID.zallaRed.primaryHex)
+        let sky = HomeWidgetRGB(red: HomeWeatherLook.sunny.gradientStart.red, green: HomeWeatherLook.sunny.gradientStart.green, blue: HomeWeatherLook.sunny.gradientStart.blue)
+        XCTAssertLessThan(
+            abs(redSunny.start.red - redTheme.start.red) + abs(redSunny.start.blue - redTheme.start.blue),
+            abs(redSunny.start.red - sky.red) + abs(redSunny.start.blue - sky.blue)
+        )
         for look in HomeWeatherLook.allCases {
             let palette = HomeWidgetChrome.weatherPalette(look: look, primaryHex: ZallaThemeID.arcade.primaryHex)
             XCTAssertGreaterThanOrEqual(palette.start.contrastAgainstWhite, HomeWidgetChrome.whiteContrastMinimum, look.rawValue)
