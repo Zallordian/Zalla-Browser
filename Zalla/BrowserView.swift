@@ -2541,8 +2541,11 @@ private struct BrowserMenuSheet: View {
             } label: {
                 MenuPrivacyCard(
                     counts: PrivacyReport.load().overall,
-                    blockingOn: ContentBlocker.shared.settings.shouldBlock(url: tab.url),
-                    secure: tab.hasOnlySecureContent && tab.hasPage
+                    blockingOn: tab.hasPage
+                        ? ContentBlocker.shared.settings.shouldBlock(url: tab.url)
+                        : ContentBlocker.shared.settings.isEnabled,
+                    secure: tab.hasOnlySecureContent && tab.hasPage,
+                    hasSite: tab.hasPage
                 )
             }
             if tab.hasPage {

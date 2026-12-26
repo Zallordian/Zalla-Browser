@@ -155,4 +155,13 @@ final class KurtBatchTests: XCTestCase {
     func testMarketingVersionStaysOneOhTwo() {
         XCTAssertEqual(Changelog.releases.first?.version, "1.0.2")
     }
+
+    func testPrivacyGlanceDoesNotCallTheNewTabBlockingOff() {
+        XCTAssertEqual(MenuPrivacyCard.statusText(blockingOn: true, secure: false, hasSite: false), "Blocking on.")
+        XCTAssertEqual(MenuPrivacyCard.statusText(blockingOn: false, secure: false, hasSite: false), "Blocking off.")
+        XCTAssertEqual(
+            MenuPrivacyCard.statusText(blockingOn: true, secure: true, hasSite: true),
+            "Blocking on for this site. Secure connection."
+        )
+    }
 }
