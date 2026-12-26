@@ -23,8 +23,8 @@ final class FaviconTests: XCTestCase {
         ]
         let order = FaviconPicker.ordered(FaviconPicker.candidates(from: links, pageURL: page), pageURL: page)
         XCTAssertEqual(order.map(\.absoluteString), [
-            "https://www.wps.com/icon-180.png",
             "https://www.wps.com/apple-touch-icon.png",
+            "https://www.wps.com/icon-180.png",
             "https://www.wps.com/fav-16.png",
             "https://cdn.wps.com/i/192.webp",
             "https://www.wps.com/favicon.ico",
