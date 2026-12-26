@@ -15,6 +15,25 @@ enum HomeWeather {
     static func setEnabled(_ on: Bool, in defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: enabledKey)
     }
+
+    static func displayCondition(_ raw: String) -> String {
+        var words = ""
+        for character in raw {
+            if character.isUppercase, !words.isEmpty {
+                words.append(" ")
+            }
+            words.append(character)
+        }
+        return words.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
+    static func hourLabel(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "ha"
+        return formatter.string(from: date).lowercased()
+    }
 }
 
 /// Short copy for the Weather widget. Real errors stay in the console.
@@ -283,7 +302,7 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
             let units = settings.units
             let hours = weather.hourlyForecast.prefix(6).map { hour in
                 HomeWeatherHour(
-                    label: Self.hourLabel(hour.date),
+                    label: HomeWeather.hourLabel(hour.date),
                     temperature: HomeWeatherUnits.format(celsius: hour.temperature.converted(to: .celsius).value, units: units),
                     symbolName: hour.symbolName
                 )
@@ -291,7 +310,7 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
             let today = weather.dailyForecast.first
             snapshot = HomeWeatherSnapshot(
                 temperature: HomeWeatherUnits.format(celsius: current.temperature.converted(to: .celsius).value, units: units),
-                condition: Self.displayCondition(current.condition.rawValue),
+                condition: HomeWeather.displayCondition(current.condition.rawValue),
                 conditionKey: current.condition.rawValue,
                 symbolName: current.symbolName,
                 place: place,
@@ -318,24 +337,5 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
         status = failure.status
         snapshot = nil
         message = failure.message
-    }
-
-    static func displayCondition(_ raw: String) -> String {
-        var words = ""
-        for character in raw {
-            if character.isUppercase, !words.isEmpty {
-                words.append(" ")
-            }
-            words.append(character)
-        }
-        return words.replacingOccurrences(of: "_", with: " ").capitalized
-    }
-
-    static func hourLabel(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "ha"
-        return formatter.string(from: date).lowercased()
     }
 }
