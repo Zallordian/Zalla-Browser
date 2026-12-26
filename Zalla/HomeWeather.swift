@@ -15,6 +15,25 @@ enum HomeWeather {
     static func setEnabled(_ on: Bool, in defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: enabledKey)
     }
+
+    static func displayCondition(_ raw: String) -> String {
+        var words = ""
+        for character in raw {
+            if character.isUppercase, !words.isEmpty {
+                words.append(" ")
+            }
+            words.append(character)
+        }
+        return words.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
+    static func hourLabel(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "ha"
+        return formatter.string(from: date).lowercased()
+    }
 }
 
 /// Short copy for the Weather widget. Real errors stay in the console.
@@ -25,9 +44,10 @@ enum HomeWeatherCopy {
     static let noNetwork = "Weather needs a network connection. Try again when you are online."
     static let unavailable = "Weather isn't available right now. Try again in a bit."
     static let checking = "Checking the weather..."
+    static let needsCity = "Pick a city in Settings, Home and New Tab, Weather."
 
     static var all: [String] {
-        [off, needsPermission, denied, noNetwork, unavailable, checking]
+        [off, needsPermission, denied, noNetwork, unavailable, checking, needsCity]
     }
 }
 
@@ -99,14 +119,87 @@ enum HomeWeatherStatus: Equatable {
     case needsPermission
     case denied
     case unavailable
+    case needsCity
     case ready
+}
+
+struct HomeWeatherHour: Equatable, Identifiable {
+    var id: String { label + temperature }
+    var label: String
+    var temperature: String
+    var symbolName: String
 }
 
 struct HomeWeatherSnapshot: Equatable {
     var temperature: String
     var condition: String
+    var conditionKey: String
     var symbolName: String
     var place: String
+    var feelsLike: String?
+    var high: String?
+    var low: String?
+    var hours: [HomeWeatherHour]
+    var isDaylight: Bool
+}
+
+/// Debug and screenshot previews. Compiled into Debug only through the caller.
+enum HomeWeatherPreview {
+    static func snapshot(kind: String, units: HomeWeatherSettings.Units = .fahrenheit) -> HomeWeatherSnapshot? {
+        switch kind {
+        case "snow":
+            return HomeWeatherSnapshot(
+                temperature: HomeWeatherUnits.format(celsius: -2, units: units, locale: Locale(identifier: "en_US")),
+                condition: "Snow",
+                conditionKey: "snow",
+                symbolName: "cloud.snow.fill",
+                place: "Nearby",
+                feelsLike: HomeWeatherUnits.format(celsius: -5, units: units, locale: Locale(identifier: "en_US")),
+                high: HomeWeatherUnits.format(celsius: 1, units: units, locale: Locale(identifier: "en_US")),
+                low: HomeWeatherUnits.format(celsius: -6, units: units, locale: Locale(identifier: "en_US")),
+                hours: previewHours(base: -2, symbol: "cloud.snow.fill", units: units),
+                isDaylight: true
+            )
+        case "clearNight":
+            return HomeWeatherSnapshot(
+                temperature: HomeWeatherUnits.format(celsius: 8, units: units, locale: Locale(identifier: "en_US")),
+                condition: "Clear",
+                conditionKey: "clear",
+                symbolName: "moon.stars.fill",
+                place: "Nearby",
+                feelsLike: HomeWeatherUnits.format(celsius: 7, units: units, locale: Locale(identifier: "en_US")),
+                high: HomeWeatherUnits.format(celsius: 12, units: units, locale: Locale(identifier: "en_US")),
+                low: HomeWeatherUnits.format(celsius: 4, units: units, locale: Locale(identifier: "en_US")),
+                hours: previewHours(base: 8, symbol: "moon.stars.fill", units: units),
+                isDaylight: false
+            )
+        case "rain":
+            return HomeWeatherSnapshot(
+                temperature: HomeWeatherUnits.format(celsius: 11, units: units, locale: Locale(identifier: "en_US")),
+                condition: "Rain",
+                conditionKey: "rain",
+                symbolName: "cloud.rain.fill",
+                place: "Nearby",
+                feelsLike: HomeWeatherUnits.format(celsius: 10, units: units, locale: Locale(identifier: "en_US")),
+                high: HomeWeatherUnits.format(celsius: 13, units: units, locale: Locale(identifier: "en_US")),
+                low: HomeWeatherUnits.format(celsius: 8, units: units, locale: Locale(identifier: "en_US")),
+                hours: previewHours(base: 11, symbol: "cloud.rain.fill", units: units),
+                isDaylight: true
+            )
+        default:
+            return nil
+        }
+    }
+
+    private static func previewHours(base: Double, symbol: String, units: HomeWeatherSettings.Units) -> [HomeWeatherHour] {
+        (1...5).map { offset in
+            HomeWeatherHour(
+                label: "\(offset + 2) PM",
+                temperature: HomeWeatherUnits.format(celsius: base + Double(offset) * 0.4, units: units, locale: Locale(identifier: "en_US")),
+                symbolName: symbol
+            )
+        }
+    }
 }
 
 @MainActor
@@ -127,10 +220,33 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func refresh() {
+        #if DEBUG
+        if let preview = DebugLaunch.weatherPreview,
+           let canned = HomeWeatherPreview.snapshot(kind: preview, units: HomeWeatherSettings.load().units) {
+            snapshot = canned
+            status = .ready
+            message = ""
+            attributionLegalURL = URL(string: "https://weatherkit.apple.com/legal-attribution.html")
+            return
+        }
+        #endif
         guard HomeWeather.isEnabled() else {
             status = .idle
             snapshot = nil
             message = HomeWeatherCopy.off
+            return
+        }
+        let settings = HomeWeatherSettings.load()
+        if settings.locationMode == .city {
+            guard settings.hasCityCoordinate, let latitude = settings.latitude, let longitude = settings.longitude else {
+                status = .needsCity
+                snapshot = nil
+                message = HomeWeatherCopy.needsCity
+                return
+            }
+            status = .idle
+            self.message = HomeWeatherCopy.checking
+            Task { await loadWeather(for: CLLocation(latitude: latitude, longitude: longitude), place: settings.city) }
             return
         }
         switch manager.authorizationStatus {
@@ -167,7 +283,7 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
         Task { @MainActor in
-            await self.loadWeather(for: location)
+            await self.loadWeather(for: location, place: "Nearby")
         }
     }
 
@@ -177,19 +293,32 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
     }
 
-    private func loadWeather(for location: CLLocation) async {
+    private func loadWeather(for location: CLLocation, place: String) async {
         do {
             // Native WeatherKit. Apple issues the JWT from the signed WeatherKit entitlement.
             let weather = try await WeatherService.shared.weather(for: location)
             let current = weather.currentWeather
-            let formatter = MeasurementFormatter()
-            formatter.unitOptions = .temperatureWithoutUnit
-            formatter.numberFormatter.maximumFractionDigits = 0
+            let settings = HomeWeatherSettings.load()
+            let units = settings.units
+            let hours = weather.hourlyForecast.prefix(6).map { hour in
+                HomeWeatherHour(
+                    label: HomeWeather.hourLabel(hour.date),
+                    temperature: HomeWeatherUnits.format(celsius: hour.temperature.converted(to: .celsius).value, units: units),
+                    symbolName: hour.symbolName
+                )
+            }
+            let today = weather.dailyForecast.first
             snapshot = HomeWeatherSnapshot(
-                temperature: formatter.string(from: current.temperature),
-                condition: String(describing: current.condition).replacingOccurrences(of: "_", with: " ").capitalized,
+                temperature: HomeWeatherUnits.format(celsius: current.temperature.converted(to: .celsius).value, units: units),
+                condition: HomeWeather.displayCondition(current.condition.rawValue),
+                conditionKey: current.condition.rawValue,
                 symbolName: current.symbolName,
-                place: "Nearby"
+                place: place,
+                feelsLike: HomeWeatherUnits.format(celsius: current.apparentTemperature.converted(to: .celsius).value, units: units),
+                high: today.map { HomeWeatherUnits.format(celsius: $0.highTemperature.converted(to: .celsius).value, units: units) },
+                low: today.map { HomeWeatherUnits.format(celsius: $0.lowTemperature.converted(to: .celsius).value, units: units) },
+                hours: Array(hours),
+                isDaylight: current.isDaylight
             )
             status = .ready
             message = ""

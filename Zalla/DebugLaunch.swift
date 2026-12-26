@@ -16,6 +16,9 @@ enum DebugLaunch {
     static let appearanceFlag = "-zallaAppearance"
     static let forcePrivateLockFlag = "-zallaForcePrivateLock"
     static let clearWebsiteDataFlag = "-zallaClearWebsiteData"
+    static let weatherPreviewFlag = "-zallaWeatherPreview"
+    static let clockStyleFlag = "-zallaClockStyle"
+    static let homePageFlag = "-zallaHomePage"
 
     /// Skip restoring the last session, so a test opens the address it asked for.
     private(set) static var skipsSessionRestore = false
@@ -29,6 +32,12 @@ enum DebugLaunch {
     private(set) static var suppressesReview = false
     /// Preview runs show the shelf price on the Unlock sheet when the App Store has not answered.
     private(set) static var showsSamplePrice = false
+    /// Canned weather for screenshots: snow, clearNight, or rain.
+    private(set) static var weatherPreview: String?
+    /// Clock style for screenshots: digital or analog.
+    private(set) static var clockStylePreview: String?
+    /// Home slider page to open: clock, weather, tools.
+    private(set) static var homePagePreview: String?
 
     private static var pendingURL: URL?
     private static var pendingPrivate = false
@@ -79,6 +88,19 @@ enum DebugLaunch {
         } else if let raw = value(after: openURLFlag, in: args), let url = URL(string: raw) {
             pendingURL = url
             pendingPrivate = false
+        }
+        weatherPreview = value(after: weatherPreviewFlag, in: args)
+        clockStylePreview = value(after: clockStyleFlag, in: args)
+        homePagePreview = value(after: homePageFlag, in: args)
+        if weatherPreview != nil {
+            HomeWeather.setEnabled(true, in: defaults)
+        }
+        if let style = clockStylePreview, let parsed = HomeClock.Style(rawValue: style) {
+            var clock = HomeClock.load(from: defaults)
+            clock.style = parsed
+            clock.showDate = true
+            HomeClock.save(clock, in: defaults)
+            HomeClock.setEnabled(true, in: defaults)
         }
     }
 

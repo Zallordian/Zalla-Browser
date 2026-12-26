@@ -86,7 +86,7 @@ final class KurtBatchUITests: ZallaUITestCase {
 
     private func swipeHeroUntil(_ identifier: String) -> Bool {
         let hero = session.app.descendants(matching: .any)["home.hero"]
-        for _ in 0..<6 {
+        for _ in 0..<8 {
             if session.app.descendants(matching: .any)[identifier].exists { return true }
             if hero.exists {
                 hero.swipeLeft()
@@ -99,7 +99,7 @@ final class KurtBatchUITests: ZallaUITestCase {
     }
 
     private func swipeHeroUntilLabel(_ label: String) -> Bool {
-        for _ in 0..<6 {
+        for _ in 0..<8 {
             if session.exists(label) { return true }
             let hero = session.app.descendants(matching: .any)["home.hero"]
             if hero.exists { hero.swipeLeft() } else { session.app.swipeLeft() }
