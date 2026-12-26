@@ -120,7 +120,8 @@ final class ZallaSession {
         dynamicType: Bool = false,
         interfaceStyle: String? = nil,
         forcePrivateLock: Bool = false,
-        clearWebsiteData: Bool = false
+        clearWebsiteData: Bool = false,
+        extraArguments: [String] = []
     ) {
         self.appearance = appearance
         if app.state == .runningForeground || app.state == .runningBackground {
@@ -150,6 +151,7 @@ final class ZallaSession {
         }
         let style = interfaceStyle ?? (appearance == "dark" ? "Dark" : "Light")
         args.append(contentsOf: ["-zallaAppearance", style])
+        args.append(contentsOf: extraArguments)
         app.launchArguments = args
         app.launch()
         _ = app.wait(for: .runningForeground, timeout: 20)

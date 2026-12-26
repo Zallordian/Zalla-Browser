@@ -40,15 +40,28 @@ struct HomeWidgetCard<Content: View>: View {
     }
 }
 
-/// Local-only widget: how many tabs are open right now.
+/// Local-only widget: open tabs, with optional list or grid.
 struct HomeTabsWidget: View {
-    let totalCount: Int
-    let privateCount: Int
+    let tabs: [BrowserTab]
     let tint: Color
     let onOpenTabs: () -> Void
     let onNewTab: () -> Void
+    let onOpenTab: (BrowserTab) -> Void
+
+    private var settings: HomeTabsSettings { HomeTabsSettings.load() }
+
+    private var visibleTabs: [BrowserTab] {
+        tabs.filter { tab in
+            if tab.isPrivate { return false }
+            return !HomeHostList.contains(settings.excludedHosts, url: tab.url)
+        }
+        .prefix(settings.itemCount)
+        .map { $0 }
+    }
 
     var body: some View {
+        let totalCount = tabs.count
+        let privateCount = tabs.filter(\.isPrivate).count
         HomeWidgetCard(tint: tint) {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Your tabs", systemImage: "square.on.square")
@@ -56,7 +69,7 @@ struct HomeTabsWidget: View {
                     .foregroundStyle(tint)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(totalCount)")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
                         .contentTransition(.numericText())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(totalCount == 1 ? "tab open" : "tabs open")
@@ -70,6 +83,17 @@ struct HomeTabsWidget: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(HomeWidgets.tabCountLabel(totalCount))
+                if settings.layout == .grid {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
+                        ForEach(visibleTabs) { tab in
+                            tabChip(tab)
+                        }
+                    }
+                } else {
+                    ForEach(visibleTabs) { tab in
+                        tabRow(tab)
+                    }
+                }
                 Spacer(minLength: 0)
                 HStack(spacing: 10) {
                     Button(action: onOpenTabs) {
@@ -92,6 +116,42 @@ struct HomeTabsWidget: View {
                 }
             }
         }
+        .accessibilityIdentifier("home.widget.tabs")
+    }
+
+    private func tabRow(_ tab: BrowserTab) -> some View {
+        Button {
+            onOpenTab(tab)
+        } label: {
+            HStack(spacing: 8) {
+                if settings.showFavicons {
+                    FaviconView(host: tab.url?.host, size: 18, isPrivate: tab.isPrivate)
+                }
+                Text(tab.title.isEmpty ? "New tab" : tab.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tabChip(_ tab: BrowserTab) -> some View {
+        Button {
+            onOpenTab(tab)
+        } label: {
+            VStack(spacing: 4) {
+                if settings.showFavicons {
+                    FaviconView(host: tab.url?.host, size: 22, isPrivate: tab.isPrivate)
+                }
+                Text(tab.title.isEmpty ? "New tab" : tab.title)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -101,6 +161,8 @@ struct HomeRecentWidget: View {
     let tint: Color
     let onOpen: (URL) -> Void
     let onOpenLibrary: () -> Void
+
+    private var settings: HomeRecentSettings { HomeRecentSettings.load() }
 
     var body: some View {
         HomeWidgetCard(tint: tint) {
@@ -113,35 +175,142 @@ struct HomeRecentWidget: View {
                     Button("History", action: onOpenLibrary)
                         .font(.caption.weight(.semibold))
                 }
-                ForEach(pages) { page in
-                    Button {
-                        onOpen(page.url)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "globe")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 18)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(HomeWidgets.displayTitle(for: page))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                if let host = AddressDisplay.friendlyHost(from: page.url) {
-                                    Text(host)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                            }
-                            Spacer(minLength: 0)
+                if settings.layout == .grid {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
+                        ForEach(pages) { page in
+                            recentChip(page)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                } else {
+                    ForEach(pages) { page in
+                        recentRow(page)
+                    }
                 }
                 Spacer(minLength: 0)
             }
         }
+        .accessibilityIdentifier("home.widget.recent")
+    }
+
+    private func recentRow(_ page: SavedPage) -> some View {
+        Button {
+            onOpen(page.url)
+        } label: {
+            HStack(spacing: 10) {
+                if settings.showFavicons {
+                    FaviconView(host: page.url.host, size: 18)
+                } else {
+                    Image(systemName: "globe")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(HomeWidgets.displayTitle(for: page))
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if let host = AddressDisplay.friendlyHost(from: page.url) {
+                        Text(host)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func recentChip(_ page: SavedPage) -> some View {
+        Button {
+            onOpen(page.url)
+        } label: {
+            VStack(spacing: 4) {
+                if settings.showFavicons {
+                    FaviconView(host: page.url.host, size: 22)
+                }
+                Text(HomeWidgets.displayTitle(for: page))
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Local-only bookmarks on the new tab.
+struct HomeBookmarksWidget: View {
+    let pages: [SavedPage]
+    let tint: Color
+    let onOpen: (URL) -> Void
+    let onOpenLibrary: () -> Void
+
+    private var settings: HomeBookmarksSettings { HomeBookmarksSettings.load() }
+
+    var body: some View {
+        HomeWidgetCard(tint: tint) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("Bookmarks", systemImage: "book")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(tint)
+                    Spacer()
+                    Button("Library", action: onOpenLibrary)
+                        .font(.caption.weight(.semibold))
+                }
+                if pages.isEmpty {
+                    Text("No bookmarks yet.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else if settings.layout == .grid {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
+                        ForEach(pages) { page in
+                            bookmarkChip(page)
+                        }
+                    }
+                } else {
+                    ForEach(pages) { page in
+                        bookmarkRow(page)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .accessibilityIdentifier("home.widget.bookmarks")
+    }
+
+    private func bookmarkRow(_ page: SavedPage) -> some View {
+        Button {
+            onOpen(page.url)
+        } label: {
+            HStack(spacing: 10) {
+                FaviconView(host: page.url.host, size: settings.iconSize.points)
+                Text(HomeWidgets.displayTitle(for: page))
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func bookmarkChip(_ page: SavedPage) -> some View {
+        Button {
+            onOpen(page.url)
+        } label: {
+            VStack(spacing: 4) {
+                FaviconView(host: page.url.host, size: settings.iconSize.points)
+                Text(HomeWidgets.displayTitle(for: page))
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
     }
 }

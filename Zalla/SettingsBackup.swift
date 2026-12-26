@@ -23,6 +23,7 @@ enum SettingsBackup {
         var themeTransitions: Bool
         var themeTransitionSpeed: String
         var quickThemeFullLook: Bool
+        var homeWidgets: HomeWidgetBackup?
     }
 
     enum Failure: Error, Equatable {
@@ -40,7 +41,7 @@ enum SettingsBackup {
 
     enum Copy {
         static let title = "Settings Backup"
-        static let footer = "Export writes a file on this iPhone. Import reads a file you pick. The file holds your toolbar, search shortcuts, custom block and allow rules, and theme. Bookmarks and history stay where they are."
+        static let footer = "Export writes a file on this iPhone. Import reads a file you pick. The file holds your toolbar, search shortcuts, custom block and allow rules, theme, and home widgets. Bookmarks and history stay where they are."
         static let locked = "Settings backup is part of Zalla Unlock."
         static let export = "Export Settings"
         static let `import` = "Import Settings"
@@ -66,7 +67,8 @@ enum SettingsBackup {
             newTabBackground: background,
             themeTransitions: defaults.object(forKey: ThemePacks.transitionsKey) as? Bool ?? true,
             themeTransitionSpeed: defaults.string(forKey: ThemeTransitionSpeed.storageKey) ?? ThemeTransitionSpeed.normal.rawValue,
-            quickThemeFullLook: defaults.object(forKey: QuickTheme.storageKey) as? Bool ?? QuickTheme.defaultEnabled
+            quickThemeFullLook: defaults.object(forKey: QuickTheme.storageKey) as? Bool ?? QuickTheme.defaultEnabled,
+            homeWidgets: HomeWidgetBackup.capture(from: defaults)
         )
     }
 
@@ -138,6 +140,7 @@ enum SettingsBackup {
         defaults.set(document.themeTransitions, forKey: ThemePacks.transitionsKey)
         defaults.set(document.themeTransitionSpeed, forKey: ThemeTransitionSpeed.storageKey)
         defaults.set(document.quickThemeFullLook, forKey: QuickTheme.storageKey)
+        document.homeWidgets?.apply(to: defaults)
     }
 
     static func message(for failure: Failure) -> String {

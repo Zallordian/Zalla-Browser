@@ -84,7 +84,7 @@ targets:
         NSCameraUsageDescription: Zalla uses the camera only when a website you are visiting asks for it and you allow it.
         NSFaceIDUsageDescription: Zalla uses Face ID only to unlock your private tabs, if you turn that on in Settings.
         NSMicrophoneUsageDescription: Zalla uses the microphone only when a website you are visiting asks for it and you allow it.
-        NSLocationWhenInUseUsageDescription: If you turn on the Weather widget, Zalla uses approximate location to show conditions for your area. Sites you choose can also ask for your location. Zalla asks you first. Your location is never sent to Zalla.
+        NSLocationWhenInUseUsageDescription: If you turn on Weather and use current location, Zalla uses approximate location for your area. You can pick a city instead. Sites you choose can also ask for your location. Zalla asks you first. Your location is never sent to Zalla.
         NSLocationDefaultAccuracyReduced: true
         NSLocalNetworkUsageDescription: Zalla connects to devices on your local network only when you open their address.
         # No background mode. Listen to page speaks only while Zalla is open. Apple rejected a background

@@ -23,6 +23,9 @@ enum Changelog {
                 "After you have used Zalla for a while, it may ask for an App Store rating. The question stays on your iPhone",
                 "The new tab shows the same search bar as every other page, with the current search engine logo in the middle box",
                 "New tab widgets for Tools and optional Weather, plus a simple way to choose and reorder them",
+                "A Clock widget with digital or analog style, 12 or 24 hour time, seconds, the date, and an optional second city",
+                "Weather shows gentle condition effects, the next few hours, and today's high and low. Settings can use your area or a city you pick, and Fahrenheit, Celsius, or Auto",
+                "Tap a home widget to edit it. Tools can be added and reordered, and a Bookmarks widget can sit on the new tab",
                 "Privacy at a glance now counts trackers blocked on this iPhone"
             ],
             improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find.",

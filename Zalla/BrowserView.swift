@@ -367,6 +367,11 @@ private struct TabContent: View {
                     onReader: { tab.toggleReaderMode(dark: colorScheme == .dark) },
                     onFind: { tab.findOnPage() },
                     onDesktop: { tab.toggleDesktopSite() },
+                    onDownloads: { sheet = .downloads },
+                    onHistory: { sheet = .history },
+                    onSettings: { sheet = .settings },
+                    onShare: { showShare = true },
+                    onSelectTab: { chosen in browser.selectedID = chosen.id },
                     bottomChromeInset: bottomContentInset
                 )
                 .fadesInOnAppear()
@@ -3676,7 +3681,6 @@ private struct SettingsView: View {
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
-    @AppStorage(HomeWeather.enabledKey) private var weatherWidgetOn = HomeWeather.defaultEnabled
     @State private var showThemeReminder = false
     @State private var confirmClear = false
     @State private var confirmReset = false
@@ -4112,9 +4116,9 @@ private struct SettingsView: View {
         case .widgets:
             NavigationLink { WidgetsSettingsView(browser: browser) } label: { label(.widgets) }
         case .homeWidgets:
-            NavigationLink { HomeWidgetsCustomizeView() } label: { label(.homeWidgets) }
+            NavigationLink { HomeWidgetsCustomizeView(bookmarks: browser.bookmarks) } label: { label(.homeWidgets) }
         case .weatherWidget:
-            Toggle(isOn: $weatherWidgetOn) { label(.weatherWidget) }
+            NavigationLink { HomeWeatherSettingsView() } label: { label(.weatherWidget) }
         default:
             EmptyView()
         }

@@ -109,7 +109,8 @@ enum HowToTopic: String, CaseIterable, Identifiable {
                 "Tap the pencil in the corner to change the background or edit shortcuts.",
                 "Tap the plus tile to add a shortcut from a popular list, your bookmarks, or a web address.",
                 "In Shortcuts, drag the handles to reorder and swipe to delete.",
-                "Logo style in \(SettingsRowID.newTabPage.settingsPath) picks the red, white, or black Zalla logo. Auto chooses the one that stands out on your background."
+                "Logo style in \(SettingsRowID.newTabPage.settingsPath) picks the red, white, or black Zalla logo. Auto chooses the one that stands out on your background.",
+                "Swipe the welcome card to see Clock, Tools, and other widgets. Choose and reorder them in \(SettingsRowID.homeWidgets.settingsPath). Weather options live in \(SettingsRowID.weatherWidget.settingsPath)."
             ]
         case .addToDashboard:
             return [
