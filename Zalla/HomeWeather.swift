@@ -45,9 +45,46 @@ enum HomeWeatherCopy {
     static let unavailable = "Weather isn't available right now. Try again in a bit."
     static let checking = "Checking the weather..."
     static let needsCity = "Pick a city in Settings, Home and New Tab, Weather."
+    static let currentLocation = "Current location"
 
     static var all: [String] {
-        [off, needsPermission, denied, noNetwork, unavailable, checking, needsCity]
+        [off, needsPermission, denied, noNetwork, unavailable, checking, needsCity, currentLocation]
+    }
+}
+
+/// The place name shown on the Weather widget. Reverse geocoding stays on this iPhone with Apple's geocoder.
+enum HomeWeatherPlace {
+    static let resolvedKey = "homeWeatherResolvedPlace"
+
+    static func displayName(settings: HomeWeatherSettings.Snapshot, resolved: String?) -> String {
+        if settings.locationMode == .city {
+            let city = settings.city.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !city.isEmpty { return city }
+        }
+        let place = (resolved ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !place.isEmpty { return place }
+        return HomeWeatherCopy.currentLocation
+    }
+
+    static func name(locality: String?, subAdministrativeArea: String?, administrativeArea: String?) -> String {
+        for value in [locality, subAdministrativeArea, administrativeArea] {
+            let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return HomeWeatherCopy.currentLocation
+    }
+
+    static func loadResolved(from defaults: UserDefaults = .standard) -> String? {
+        let value = defaults.string(forKey: resolvedKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return value.isEmpty ? nil : value
+    }
+
+    static func saveResolved(_ name: String, in defaults: UserDefaults = .standard) {
+        defaults.set(name.trimmingCharacters(in: .whitespacesAndNewlines), forKey: resolvedKey)
+    }
+
+    static func reset(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: resolvedKey)
     }
 }
 
@@ -153,7 +190,7 @@ enum HomeWeatherPreview {
                 condition: "Snow",
                 conditionKey: "snow",
                 symbolName: "cloud.snow.fill",
-                place: "Nearby",
+                place: "Your area",
                 feelsLike: HomeWeatherUnits.format(celsius: -5, units: units, locale: Locale(identifier: "en_US")),
                 high: HomeWeatherUnits.format(celsius: 1, units: units, locale: Locale(identifier: "en_US")),
                 low: HomeWeatherUnits.format(celsius: -6, units: units, locale: Locale(identifier: "en_US")),
@@ -166,7 +203,7 @@ enum HomeWeatherPreview {
                 condition: "Clear",
                 conditionKey: "clear",
                 symbolName: "moon.stars.fill",
-                place: "Nearby",
+                place: "Your area",
                 feelsLike: HomeWeatherUnits.format(celsius: 7, units: units, locale: Locale(identifier: "en_US")),
                 high: HomeWeatherUnits.format(celsius: 12, units: units, locale: Locale(identifier: "en_US")),
                 low: HomeWeatherUnits.format(celsius: 4, units: units, locale: Locale(identifier: "en_US")),
@@ -179,7 +216,7 @@ enum HomeWeatherPreview {
                 condition: "Rain",
                 conditionKey: "rain",
                 symbolName: "cloud.rain.fill",
-                place: "Nearby",
+                place: "Your area",
                 feelsLike: HomeWeatherUnits.format(celsius: 10, units: units, locale: Locale(identifier: "en_US")),
                 high: HomeWeatherUnits.format(celsius: 13, units: units, locale: Locale(identifier: "en_US")),
                 low: HomeWeatherUnits.format(celsius: 8, units: units, locale: Locale(identifier: "en_US")),
@@ -222,7 +259,11 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
     func refresh() {
         #if DEBUG
         if let preview = DebugLaunch.weatherPreview,
-           let canned = HomeWeatherPreview.snapshot(kind: preview, units: HomeWeatherSettings.load().units) {
+           var canned = HomeWeatherPreview.snapshot(kind: preview, units: HomeWeatherSettings.load().units) {
+            canned.place = HomeWeatherPlace.displayName(
+                settings: HomeWeatherSettings.load(),
+                resolved: HomeWeatherPlace.loadResolved()
+            )
             snapshot = canned
             status = .ready
             message = ""
@@ -283,7 +324,8 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
         Task { @MainActor in
-            await self.loadWeather(for: location, place: "Nearby")
+            let place = await self.reverseGeocode(location)
+            await self.loadWeather(for: location, place: place)
         }
     }
 
@@ -291,6 +333,20 @@ final class HomeWeatherModel: NSObject, ObservableObject, CLLocationManagerDeleg
         Task { @MainActor in
             self.applyFailure(error, context: "location")
         }
+    }
+
+    private func reverseGeocode(_ location: CLLocation) async -> String {
+        let geocoder = CLGeocoder()
+        if let marks = try? await geocoder.reverseGeocodeLocation(location), let mark = marks.first {
+            let name = HomeWeatherPlace.name(
+                locality: mark.locality,
+                subAdministrativeArea: mark.subAdministrativeArea,
+                administrativeArea: mark.administrativeArea
+            )
+            HomeWeatherPlace.saveResolved(name)
+            return name
+        }
+        return HomeWeatherPlace.loadResolved() ?? HomeWeatherCopy.currentLocation
     }
 
     private func loadWeather(for location: CLLocation, place: String) async {

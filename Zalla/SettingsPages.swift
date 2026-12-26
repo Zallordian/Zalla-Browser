@@ -114,7 +114,7 @@ extension SettingsRowID {
         case .newTabPage, .addWidgets, .widgets, .homeWidgets, .weatherWidget: return .homeAndNewTab
         case .searchEngine, .location, .searchShortcuts, .braveSearchNotice: return .search
         case .contentBlocking, .privacyShield, .privacyReport, .httpsOnly, .cookieBanners, .privateTabLock, .autoClear,
-             .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
+             .privacyCover, .burnEffect, .clearData, .resetApp, .showSiteIcons: return .privacy
         case .websiteLocation, .pageZoom, .appBanners, .videoSaver: return .websites
         case .networkSpeed, .howTo: return .tools
         case .zallaUnlock, .supportZalla, .privacyPolicy, .support, .acknowledgements, .about, .shareZalla: return .about
@@ -222,6 +222,7 @@ extension SettingsRowID {
         case .searchShortcuts: return ["bang", "shortcut", "wikipedia", "youtube"]
         case .settingsBackup: return ["export", "import", "backup"]
         case .shareZalla: return ["share", "app store"]
+        case .showSiteIcons: return ["favicon", "icon", "shortcut", "bookmark"]
         }
     }
 

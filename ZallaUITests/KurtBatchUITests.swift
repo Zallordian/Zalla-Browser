@@ -42,9 +42,9 @@ final class KurtBatchUITests: ZallaUITestCase {
         session.shot("kurt", "widget-tools")
         XCTAssertTrue(session.exists("Burn It All") || session.app.buttons["Burn It All"].exists)
 
-        XCTAssertTrue(session.tap("Edit new tab", timeout: 3))
+        XCTAssertTrue(session.tap("Edit new tab", timeout: 3), "Pencil did not open the edit choices")
         session.pause(0.4)
-        XCTAssertTrue(session.tap("Home widgets", timeout: 3))
+        XCTAssertTrue(session.tap("Home widgets", timeout: 3), "Home widgets choice missing")
         session.pause(0.5)
         session.shot("kurt", "widget-customize")
         let weatherSwitch = session.app.switches["Weather"]

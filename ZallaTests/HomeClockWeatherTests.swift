@@ -122,6 +122,14 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertTrue(SettingsRowID.weatherWidget.storageKeys.contains("homeWeatherUnits"))
         XCTAssertTrue(SettingsRowID.homeWidgets.storageKeys.contains("homeClockStyle"))
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "snow")?.conditionKey, "snow")
+        var city = HomeWeatherSettings.Snapshot.defaults
+        city.locationMode = .city
+        city.city = "Duluth"
+        XCTAssertEqual(HomeWeatherPlace.displayName(settings: city, resolved: "Nearby"), "Duluth")
+        XCTAssertEqual(HomeWeatherPlace.displayName(settings: .defaults, resolved: "Superior"), "Superior")
+        XCTAssertEqual(HomeWeatherPlace.displayName(settings: .defaults, resolved: nil), "Current location")
+        XCTAssertEqual(HomeWeatherPlace.name(locality: "Duluth", subAdministrativeArea: nil, administrativeArea: "MN"), "Duluth")
+        XCTAssertEqual(HomeWeatherPlace.name(locality: nil, subAdministrativeArea: nil, administrativeArea: nil), "Current location")
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "clearNight")?.isDaylight, false)
         XCTAssertEqual(HomeWeather.displayCondition("mostlyClear"), "Mostly Clear")
         XCTAssertEqual(Changelog.releases.first?.version, "1.0.2")

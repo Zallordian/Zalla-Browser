@@ -60,6 +60,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     case supportZalla, privacyPolicy, support, acknowledgements, about
     case searchShortcuts, settingsBackup, shareZalla
     case homeWidgets, weatherWidget
+    case showSiteIcons
 
     var id: String { rawValue }
 
@@ -68,7 +69,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .defaultBrowser, .addWidgets, .importBookmarks: return .top
         case .contentBlocking, .privacyShield, .privacyReport, .zallaUnlock, .themePacks, .videoSaver: return .features
         case .searchEngine, .location, .websiteLocation, .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .searchShortcuts, .braveSearchNotice: return .general
-        case .privateTabLock, .autoClear, .privacyCover, .burnEffect, .clearData, .resetApp: return .privacy
+        case .privateTabLock, .autoClear, .privacyCover, .burnEffect, .clearData, .resetApp, .showSiteIcons: return .privacy
         case .appearance, .themeAndAccent, .appIcon, .newTabPage, .pageZoom: return .display
         case .addressBar, .barLayout, .toolbarStyle, .customizeToolbar, .customizeActions, .immersive, .statusBarColor,
              .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
@@ -141,6 +142,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .shareZalla: return "Share Zalla"
         case .homeWidgets: return "Home Widgets"
         case .weatherWidget: return "Weather"
+        case .showSiteIcons: return "Show site icons"
         }
     }
 
@@ -206,12 +208,13 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .shareZalla: return "square.and.arrow.up"
         case .homeWidgets: return "rectangle.3.group"
         case .weatherWidget: return "cloud.sun"
+        case .showSiteIcons: return "app.dashed"
         }
     }
 
     var kind: SettingsRowKind {
         switch self {
-        case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .braveSearchNotice, .privateTabLock, .privacyCover, .burnEffect,
+        case .httpsOnly, .cookieBanners, .appBanners, .iconQuickActions, .braveSearchNotice, .privateTabLock, .privacyCover, .burnEffect, .showSiteIcons,
              .immersive, .statusBarColor, .pageUnderStatusBar, .collapseToolbar, .sleepTabs, .edgeSwipes, .pullToRefresh,
              .videoSaver, .pillSwipeTabs, .pageSnapshots, .browsingHaptics, .quietAccent, .titleCrossfade:
             return .toggle
@@ -247,6 +250,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .shareZalla: return "Send the App Store page"
         case .homeWidgets: return "Choose and reorder new tab widgets"
         case .weatherWidget: return "Location, units, and extras"
+        case .showSiteIcons: return "Fetched from the site, kept on this iPhone"
         default: return nil
         }
     }
@@ -295,6 +299,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
                                     "homeWeatherLatitude", "homeWeatherLongitude", "homeWeatherUnits",
                                     "homeWeatherShowHourly", "homeWeatherShowHighLow", "homeWeatherShowFeelsLike",
                                     "homeWeatherShowEffects", "homeWeatherShowClock"]
+        case .showSiteIcons: return [FaviconSettings.storageKey]
         case .pageZoom: return ["pageZoomByHost"]
         case .addressBar: return ["addressBarPlacement"]
         case .barLayout: return ["bottomBarLayout"]

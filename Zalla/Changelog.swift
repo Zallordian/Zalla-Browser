@@ -29,7 +29,7 @@ enum Changelog {
                 "Privacy at a glance now counts trackers blocked on this iPhone"
             ],
             improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find.",
-            fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read. The last Unlock row stays clear of the Unlock button."
+            fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read. The last Unlock row stays clear of the Unlock button. Home widgets keep their headers and tools on screen, the pencil opens the widget list, and Weather shows the city it is reporting. Shortcuts, bookmarks, and recently visited pages can show the site's own icon."
         ),
         ChangelogEntry(
             version: "1.0.1",

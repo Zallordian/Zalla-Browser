@@ -21,22 +21,27 @@ struct HomePageDots: View {
 }
 
 /// Shared card chrome for home widgets. System materials, soft accent edge.
+/// Content that is taller than the card scrolls inside it, so the header and the page dots stay clear.
 struct HomeWidgetCard<Content: View>: View {
     let tint: Color
     @ViewBuilder var content: Content
 
     var body: some View {
-        content
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                Color(uiColor: .secondarySystemGroupedBackground).opacity(0.85),
-                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(tint.opacity(0.14), lineWidth: 1)
-            }
+        ScrollView(.vertical, showsIndicators: false) {
+            content
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground).opacity(0.85),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(tint.opacity(0.14), lineWidth: 1)
+        }
     }
 }
 

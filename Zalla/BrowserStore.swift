@@ -516,6 +516,9 @@ final class BrowserStore: ObservableObject {
         }
         bookmarks.append(SavedPage(title: tab.title, url: url))
         save()
+        if !tab.isPrivate {
+            FaviconStore.shared.fetchAddedSite(url)
+        }
         tab.showToast("Bookmarked.")
     }
 
@@ -527,7 +530,14 @@ final class BrowserStore: ObservableObject {
             bookmarks.append(page)
             added += 1
         }
-        if added > 0 { save() }
+        if added > 0 {
+            save()
+            FaviconStore.shared.prefetchKnownSites(
+                shortcuts: HomeShortcuts.load(),
+                bookmarks: bookmarks,
+                history: history
+            )
+        }
         return added
     }
 
@@ -2095,10 +2105,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         onVisit?(SavedPage(title: title, url: url))
         // Build 48: read the page's own icon links. Regular tabs only.
         let pageURL = url
-        webView.evaluateJavaScript(FaviconPicker.script) { result, _ in
-            let raw = result as? [[String: Any]] ?? []
-            let links = raw.map { $0.compactMapValues { $0 as? String } }
-            Task { @MainActor in FaviconStore.shared.update(pageURL: pageURL, links: links) }
+        if FaviconSettings.isEnabled() {
+            webView.evaluateJavaScript(FaviconPicker.script) { result, _ in
+                let raw = result as? [[String: Any]] ?? []
+                let links = raw.map { $0.compactMapValues { $0 as? String } }
+                Task { @MainActor in FaviconStore.shared.update(pageURL: pageURL, links: links) }
+            }
         }
     }
 
@@ -2660,6 +2672,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         let title = known?.name ?? AddressDisplay.friendlyHost(from: link) ?? link.absoluteString
         let shortcut = HomeShortcut(title: title, urlString: normalized, symbolName: known?.symbolName ?? "globe")
         let added = HomeShortcuts.add(shortcut)
+        if added, let url = shortcut.url {
+            FaviconStore.shared.fetchAddedSite(url)
+        }
         showToast(added ? "Added to your dashboard." : "Already on your dashboard, or it is full.")
     }
 

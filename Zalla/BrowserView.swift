@@ -3346,6 +3346,13 @@ private struct LibraryView: View {
         }
         .motion(.fade, value: history)
         .navigationTitle("Your library")
+        .onAppear {
+            FaviconStore.shared.prefetchKnownSites(
+                shortcuts: HomeShortcuts.load(),
+                bookmarks: browser.bookmarks,
+                history: browser.history
+            )
+        }
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         .fileImporter(
             isPresented: $showImporter,
@@ -3677,6 +3684,7 @@ private struct SettingsView: View {
     @AppStorage(QuickAction.storageKey) private var quickActionsOn = QuickAction.defaultEnabled
     @AppStorage(VideoSaver.storageKey) private var videoSaverOn = VideoSaver.defaultEnabled
     @AppStorage(CookieBannerDismiss.storageKey) private var cookieBanners = true
+    @AppStorage(FaviconSettings.storageKey) private var showSiteIcons = FaviconSettings.defaultEnabled
     @AppStorage(BraveSearchNotice.storageKey) private var showBraveSearchNotice = BraveSearchNotice.defaultShow
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
@@ -4159,6 +4167,18 @@ private struct SettingsView: View {
             Toggle(isOn: $httpsOnlyMode) { label(.httpsOnly) }
         case .cookieBanners:
             Toggle(isOn: $cookieBanners) { label(.cookieBanners) }
+        case .showSiteIcons:
+            Toggle(isOn: $showSiteIcons) { label(.showSiteIcons) }
+                .onChange(of: showSiteIcons) { _, on in
+                    FaviconSettings.setEnabled(on)
+                    if on {
+                        FaviconStore.shared.prefetchKnownSites(
+                            shortcuts: HomeShortcuts.load(),
+                            bookmarks: browser.bookmarks,
+                            history: browser.history
+                        )
+                    }
+                }
         case .privateTabLock:
             PremiumPrivacyRows()
         case .autoClear:
