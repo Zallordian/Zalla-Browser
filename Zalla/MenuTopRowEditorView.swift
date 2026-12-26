@@ -72,6 +72,7 @@ struct MenuTopRowEditorView: View {
                 .deleteDisabled(!row.canRemove(item))
             }
             .onMove { offsets, destination in
+                ZallaHaptics.play(.selection)
                 update { $0.move(fromOffsets: offsets, toOffset: destination) }
             }
             .onDelete { offsets in

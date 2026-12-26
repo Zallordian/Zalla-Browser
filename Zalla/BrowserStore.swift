@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 import UIKit
 import WebKit
 
@@ -156,7 +157,10 @@ final class BrowserStore: ObservableObject {
             forName: .zallaScriptsChanged, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.tabs.forEach { $0.applyPageScripts(for: $0.webView.url) }
+                self?.tabs.forEach {
+                    $0.applyPageScripts(for: $0.webView.url)
+                    $0.applyForceDarkNow()
+                }
             }
         }
         proxyObserver = NotificationCenter.default.addObserver(
@@ -484,6 +488,7 @@ final class BrowserStore: ObservableObject {
         }
         if tabs.isEmpty { addTab() }
         else if selectedID == tab.id { selectedID = tabs.last?.id }
+        ZallaHaptics.play(.medium)
     }
 
     func closeAllTabs() {
@@ -570,6 +575,7 @@ final class BrowserStore: ObservableObject {
         PageSnapshotCache.shared.removeAll()
         FaviconStore.shared.removeAll()
         guard !isBurning else { return }
+        ZallaHaptics.play(.burnStart)
         ReviewPrompt.noteBurn()
         let defaults = UserDefaults.standard
         defaults.set(true, forKey: BurnEffectPlan.pendingKey)
@@ -616,6 +622,7 @@ final class BrowserStore: ObservableObject {
         addTab()
         sessionSavingEnabled = true
         clearingData = false
+        ZallaHaptics.play(.burnSettle)
         withMotion(.fade, reduceMotion: UIAccessibility.isReduceMotionEnabled) {
             isBurning = false
             burnPlan = nil
@@ -730,6 +737,8 @@ final class BrowserStore: ObservableObject {
         LocationSettings.clear()
         WebsiteLocation.resetSettings()
         SiteCSS.clearAll()
+        ForceDarkMode.clear()
+        ReaderSettings.clear()
         defaults.removeObject(forKey: PrivateTabLock.storageKey)
         defaults.removeObject(forKey: TabSleep.storageKey)
         defaults.removeObject(forKey: SwipeNavigation.storageKey)
@@ -1045,6 +1054,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     private var transitionSnapshotToken = 0
     @Published var isReaderActive = false
     @Published var readerAvailable = false
+    /// The article Reader last built, so font and color changes can redraw it without extracting again.
+    var readerArticle: ReaderMode.ExtractedArticle?
+    var readerThemeDark = false
+    @Published var isPageTranslated = false
+    @Published var translationRequest = 0
+    @Published var translationMessage: String?
     /// Tab group this tab belongs to (Zalla Unlock). Never set on private tabs.
     @Published var groupID: UUID?
     /// True while the page is unloaded to save memory. It reloads the moment the tab is opened.
@@ -1256,6 +1271,18 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
                 forMainFrameOnly: spec.mainFrameOnly
             ))
         }
+        if ForceDarkMode.isEnabled(for: url) {
+            controller.addUserScript(WKUserScript(
+                source: ForceDarkMode.applyScript(enabled: true),
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
+    }
+
+    func applyForceDarkNow() {
+        let on = ForceDarkMode.isEnabled(for: webView.url ?? url)
+        webView.evaluateJavaScript(ForceDarkMode.applyScript(enabled: on), completionHandler: nil)
     }
 
     /// A navigation turned into a download. Clear the loading bar and say where the file went.
@@ -1783,6 +1810,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
                 case .success(let article):
                     self.readerOriginalURL = self.webView.url
                     self.readerReturnOffset = self.webView.scrollView.contentOffset
+                    self.readerArticle = article
+                    self.readerThemeDark = dark
                     let html = ReaderMode.buildHTML(
                         title: article.title,
                         byline: article.byline,
@@ -1818,9 +1847,69 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         }
     }
 
+    func reloadReader(settings: ReaderSettings = ReaderSettings.load()) {
+        guard isReaderActive, let article = readerArticle else { return }
+        settings.save()
+        let html = ReaderMode.buildHTML(
+            title: article.title,
+            byline: article.byline,
+            site: article.site,
+            paragraphs: article.paragraphs,
+            dark: readerThemeDark,
+            settings: settings
+        )
+        webView.loadHTMLString(html, baseURL: readerOriginalURL)
+    }
+
+    func requestTranslation() {
+        guard hasPage, !isReaderActive else { return }
+        if isPageTranslated {
+            revertTranslation()
+            return
+        }
+        guard PageTranslation.isSupported else {
+            translationMessage = "Translate Page needs iOS 18 or later."
+            return
+        }
+        translationRequest += 1
+    }
+
+    func revertTranslation() {
+        webView.evaluateJavaScript(PageTranslation.revertScript, completionHandler: nil)
+        isPageTranslated = false
+    }
+
+    @available(iOS 18.0, *)
+    func runTranslation(session: TranslationSession) async {
+        let collected: [String] = await withCheckedContinuation { continuation in
+            webView.evaluateJavaScript(PageTranslation.collectScript) { result, _ in
+                continuation.resume(returning: PageTranslation.parseCollected(result))
+            }
+        }
+        guard !collected.isEmpty else {
+            translationMessage = "There is no text on this page to translate."
+            return
+        }
+        do {
+            var pairs: [(original: String, translated: String)] = []
+            for text in collected {
+                let response = try await session.translate(text)
+                pairs.append((text, response.targetText))
+            }
+            let script = PageTranslation.applyScript(pairs: pairs)
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                webView.evaluateJavaScript(script) { _, _ in continuation.resume() }
+            }
+            isPageTranslated = true
+        } catch {
+            translationMessage = "This page could not be translated on this iPhone."
+        }
+    }
+
     func exitReaderMode() {
         guard isReaderActive else { return }
         isReaderActive = false
+        readerArticle = nil
         readerOriginalURL = nil
         let offset = readerReturnOffset
         readerReturnOffset = nil
@@ -2081,6 +2170,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         refreshPageCanvas()
         // Brave paints the metrics toast after load. Run the hide again once the page is up.
         BraveSearchNotice.apply(to: webView)
+        applyForceDarkNow()
+        isPageTranslated = false
         for delay in [0.6, 1.4, 2.4] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self else { return }

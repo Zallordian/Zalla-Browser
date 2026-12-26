@@ -103,6 +103,7 @@ struct ToolbarEditorView: View {
                     .deleteDisabled(!layout.canRemove(kind, from: target))
             }
             .onMove { offsets, destination in
+                ZallaHaptics.play(.selection)
                 update { $0.move(fromOffsets: offsets, toOffset: destination, in: target) }
             }
             .onDelete { offsets in

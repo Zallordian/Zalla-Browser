@@ -217,6 +217,7 @@ struct HomeToolsEditorView: View {
                     }
                 }
                 .onMove { source, destination in
+                    ZallaHaptics.play(.selection)
                     HomeToolsSettings.move(&tools, from: source, to: destination)
                     HomeToolsSettings.save(tools)
                 }
@@ -401,7 +402,10 @@ struct HomeBookmarksEditorView: View {
                 ForEach(settings.pinnedURLs, id: \.self) { raw in
                     Text(pinTitle(raw))
                 }
-                .onMove(perform: movePins)
+                .onMove { source, destination in
+                    ZallaHaptics.play(.selection)
+                    movePins(from: source, to: destination)
+                }
                 .onDelete { offsets in
                     settings.pinnedURLs.remove(atOffsets: offsets)
                 }

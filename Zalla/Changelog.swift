@@ -26,9 +26,12 @@ enum Changelog {
                 "A Clock widget with digital or analog style, 12 or 24 hour time, seconds, the date, and an optional second city",
                 "Weather shows gentle condition effects, the next few hours, and today's high and low. Settings can use your area or a city you pick, and Fahrenheit, Celsius, or Auto",
                 "Tap a home widget to edit it. Tools can be added and reordered, and a Bookmarks widget can sit on the new tab",
-                "Privacy at a glance now counts trackers blocked on this iPhone"
+                "Privacy at a glance now counts trackers blocked on this iPhone",
+                "Translate a page on this iPhone, turn on dark mode for websites, and restyle Reader with your own font, size, and colors",
+                "Ask Siri or Shortcuts for a private tab, Search, or Burn It All. Burn It All still asks first",
+                "Burn It All has a richer fire, then a quiet finish with the Zalla mark"
             ],
-            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find.",
+            improvements: "The clock and battery keep the right contrast after you scroll a page whose top color changes, including Bing. Settings groups Library, Tools, and the other pages so each item is easier to find. Haptics now cover Burn It All, closing tabs, and reorder, with a switch in Settings, Appearance.",
             fixes: "A bottom notice is no longer trapped behind the address bar. Scrolling Bing no longer leaves the status bar hard to read. The last Unlock row stays clear of the Unlock button. Home widgets keep their headers and tools on screen, the pencil opens the widget list, and Weather shows the city it is reporting. Shortcuts, bookmarks, and recently visited pages can show the site's own icon."
         ),
         ChangelogEntry(

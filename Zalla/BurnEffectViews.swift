@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// Burn It All's full-screen effect: stylized flame tongues in lemon yellow, deep orange, and red rise over the browser
-/// (which chars and darkens underneath), fill the screen, break apart into single licks, and fade into glowing embers
-/// on black. Then a plain "Clearing browsing data..." label shows while the wipe finishes, then Zalla is back on one fresh tab. Drawn with one Canvas in a
-/// TimelineView capped at 60 frames a second, no assets, no network. With Reduce Motion, or with the effect switched
-/// off in Settings, it is a quick fade.
+/// Burn It All's full-screen effect: layered fire with turbulence, sparks, heat shimmer, a char that curls the page
+/// to ash, and a glow on the screen edges. The fire burns out, smoke drifts, and the Zalla mark fades in before a
+/// fresh tab. Drawn with Canvas in a TimelineView up to 120 frames a second, no assets beyond the mark, no network.
+/// With Reduce Motion, or with the effect switched off in Settings, it is a quick fade.
 /// The timing and shapes live in BurnFire.swift. This view only draws. The wipe and the reset to a fresh tab happen in BrowserStore
 /// whether or not this ever appears.
 struct BurnOverlay: View {
@@ -13,7 +12,7 @@ struct BurnOverlay: View {
     var body: some View {
         // The clock comes from the plan's start time, not from view state, so rebuilding this view
         // (for example when the tabs go away behind it) can never replay the fire.
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 120.0)) { timeline in
             let t = BurnFire.progress(startedAt: plan.startedAt, now: timeline.date, duration: plan.duration)
             ZStack {
                 switch plan.style {
@@ -23,8 +22,7 @@ struct BurnOverlay: View {
                     } else {
                         FireScene(t: t, duration: plan.duration)
                     }
-                    clearingLabel(light: true)
-                        .opacity(BurnFire.labelOpacity(at: t))
+                    burnFinish(t: t)
                 case .fade:
                     Color(uiColor: .systemBackground)
                         .opacity(0.96 * BurnFire.smooth(t))
@@ -36,6 +34,26 @@ struct BurnOverlay: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(BurnCopy.overlayAccessibility)
+    }
+
+    @ViewBuilder
+    private func burnFinish(t: Double) -> some View {
+        ZStack {
+            clearingLabel(light: true)
+                .opacity(BurnFire.labelOpacity(at: t) * (1 - BurnFire.logoOpacity(at: t)))
+            VStack(spacing: 10) {
+                Image("ZallaMark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 54, height: 54)
+                    .foregroundStyle(.white)
+                Text("Zalla")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+            }
+            .opacity(BurnFire.logoOpacity(at: t))
+        }
     }
 
     private func clearingLabel(light: Bool) -> some View {
@@ -92,8 +110,9 @@ private struct FireScene: View {
     var body: some View {
         let intensity = BurnFire.intensity(at: t)
         return ZStack {
-            // The browser underneath chars and goes dark.
+            // The browser underneath chars, curls, and goes dark.
             Color.black.opacity(BurnFire.cover(at: t))
+            charOverlay
             // Heat rising from the bottom of the screen.
             LinearGradient(
                 stops: [
@@ -104,12 +123,58 @@ private struct FireScene: View {
                 startPoint: .bottom,
                 endPoint: .top
             )
+            edgeGlow
             Canvas { context, size in
                 drawTongues(&context, size: size)
+                drawSparks(&context, size: size)
                 drawEmbers(&context, size: size)
+                drawSmoke(&context, size: size)
             }
+            heatShimmer
         }
         .ignoresSafeArea()
+    }
+
+    private var charOverlay: some View {
+        let curl = BurnFire.charCurl(at: t)
+        return LinearGradient(
+            colors: [
+                Color(red: 0.18, green: 0.08, blue: 0.04).opacity(0.55 * curl),
+                Color.black.opacity(0.35 * curl)
+            ],
+            startPoint: .bottom,
+            endPoint: .top
+        )
+        .scaleEffect(x: 1, y: 1 - 0.04 * curl, anchor: .bottom)
+        .opacity(curl)
+        .allowsHitTesting(false)
+    }
+
+    private var edgeGlow: some View {
+        let glow = BurnFire.edgeGlow(at: t)
+        return Rectangle()
+            .strokeBorder(
+                Color(red: 1.0, green: 0.42, blue: 0.08).opacity(0.55 * glow),
+                lineWidth: 18
+            )
+            .blur(radius: 16)
+            .allowsHitTesting(false)
+    }
+
+    private var heatShimmer: some View {
+        let amount = BurnFire.shimmer(at: t)
+        let time = t * duration
+        return LinearGradient(
+            colors: [
+                Color.white.opacity(0.05 * amount),
+                Color.clear,
+                Color.orange.opacity(0.06 * amount)
+            ],
+            startPoint: UnitPoint(x: 0.5 + 0.04 * sin(time * 7), y: 1),
+            endPoint: UnitPoint(x: 0.5 - 0.03 * cos(time * 5), y: 0)
+        )
+        .blendMode(.plusLighter)
+        .allowsHitTesting(false)
     }
 
     private func drawTongues(_ context: inout GraphicsContext, size: CGSize) {
@@ -182,6 +247,46 @@ private struct FireScene: View {
                 endRadius: radius
             )
         )
+    }
+
+    private func drawSparks(_ context: inout GraphicsContext, size: CGSize) {
+        let strength = BurnFire.intensity(at: t)
+        guard strength > 0.05 else { return }
+        let time = t * duration
+        let width = Double(size.width)
+        let height = Double(size.height)
+        for i in 0..<28 {
+            let seed = Double(i) * 1.7
+            let x = (0.08 + 0.84 * abs(sin(seed * 2.1))) * width + 10 * sin(time * 3 + seed)
+            let rise = (time * (40 + Double(i % 7) * 8)).truncatingRemainder(dividingBy: height)
+            let y = height - rise
+            let r = 1.1 + Double(i % 3) * 0.4
+            var spark = Path()
+            spark.move(to: CGPoint(x: x, y: y))
+            spark.addLine(to: CGPoint(x: x + 1.5, y: y - 7))
+            context.stroke(
+                spark,
+                with: .color(Color(red: 1, green: 0.82, blue: 0.35).opacity(0.55 * strength)),
+                style: StrokeStyle(lineWidth: r, lineCap: .round)
+            )
+        }
+    }
+
+    private func drawSmoke(_ context: inout GraphicsContext, size: CGSize) {
+        let amount = BurnFire.smoke(at: t)
+        guard amount > 0.02 else { return }
+        let width = Double(size.width)
+        let height = Double(size.height)
+        for i in 0..<10 {
+            let x = (0.1 + 0.08 * Double(i)) * width
+            let y = height * (0.72 - 0.35 * amount) - Double(i) * 8
+            let r = 28.0 + Double(i) * 4
+            let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+            context.fill(
+                Path(ellipseIn: rect),
+                with: .color(Color.white.opacity(0.07 * amount))
+            )
+        }
     }
 
     private func drawEmbers(_ context: inout GraphicsContext, size: CGSize) {

@@ -98,7 +98,7 @@ struct LayoutPresetPicker: View {
             toolbarStyleRaw = next.style.rawValue
             placementRaw = next.placement.rawValue
         }
-        UISelectionFeedbackGenerator().selectionChanged()
+        ZallaHaptics.play(.selection)
     }
 
     private var placementBinding: Binding<String> {

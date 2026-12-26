@@ -92,6 +92,12 @@ struct BrowserView: View {
         )) {
             Button("OK") { browser.storageError = nil }
         } message: { Text(browser.storageError ?? "") }
+        .alert("Translate Page", isPresented: Binding(
+            get: { browser.selected?.translationMessage != nil },
+            set: { if !$0 { browser.selected?.translationMessage = nil } }
+        )) {
+            Button("OK") { browser.selected?.translationMessage = nil }
+        } message: { Text(browser.selected?.translationMessage ?? "") }
     }
 }
 
@@ -161,6 +167,8 @@ private struct TabContent: View {
     @State private var address = ""
     @State private var showShare = false
     @State private var confirmBurn = false
+    @State private var showReaderSettings = false
+    @State private var readerSettings = ReaderSettings.load()
     @State private var isEditingCompactAddress = false
     @State private var isEditingClassicAddress = false
     @FocusState private var addressFocused: Bool
@@ -469,6 +477,56 @@ private struct TabContent: View {
 
             chromeLayer
 
+            PageTranslationHost(tab: tab, requestID: $tab.translationRequest)
+                .allowsHitTesting(false)
+
+            if tab.isPageTranslated {
+                VStack {
+                    Spacer()
+                    TranslationBanner { tab.revertTranslation() }
+                        .padding(.bottom, bottomContentInset + 12)
+                }
+                .zIndex(7)
+            }
+
+            if tab.isReaderActive {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button {
+                            readerSettings = ReaderSettings.load()
+                            showReaderSettings = true
+                        } label: {
+                            Text("Aa")
+                                .font(.headline)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .accessibilityLabel("Reader settings")
+                    }
+                    .padding(.top, topChromeHeight + 8)
+                    .padding(.trailing, 12)
+                    Spacer()
+                }
+                .zIndex(7)
+            }
+
+            if showReaderSettings, tab.isReaderActive {
+                VStack {
+                    Spacer()
+                    ReaderSettingsView(settings: $readerSettings) {
+                        tab.reloadReader(settings: readerSettings)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, bottomContentInset + 12)
+                    Button("Done") { showReaderSettings = false }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.bottom, 8)
+                }
+                .zIndex(8)
+            }
+
             Group {
                 if let toast = tab.toast {
                     Text(toast)
@@ -697,6 +755,7 @@ private struct TabContent: View {
             Group {
                 if addressBarPlacement == .bottom {
                     bottomChrome
+                        .simultaneousGesture(pillSwipeGesture, including: pillSwipeActive ? .all : .subviews)
                 } else if toolbarStyle == .classic {
                     classicNavOnly
                 }
@@ -802,7 +861,7 @@ private struct TabContent: View {
                     DragGesture(minimumDistance: 12)
                         .onEnded { value in
                             if EdgeSwipe.shouldCommit(translation: Double(value.translation.width), velocity: 0, side: .right) {
-                                UISelectionFeedbackGenerator().selectionChanged()
+                                ZallaHaptics.play(.selection, enabled: hapticsOn)
                                 tab.goForward()
                             }
                         }
@@ -822,7 +881,7 @@ private struct TabContent: View {
         holdKind = kind
         holdItems = history.map { HoldRevealItem(id: $0.id, title: $0.title, subtitle: $0.host) }
         holdHighlightedID = holdItems.first?.id
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        ZallaHaptics.play(.medium, enabled: hapticsOn)
         if !hasSeenHoldRevealTip {
             pendingHoldRevealTip = true
         }
@@ -1353,7 +1412,7 @@ private struct TabContent: View {
         // On a new tab there is nothing to show, so let the tap open the editor as usual.
         guard tab.hasPage else { return }
         suppressSearchTap = true
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        ZallaHaptics.play(.light, enabled: hapticsOn)
         withMotion(.pop, reduceMotion: reduceMotion) { showSearchPageInfo = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             withMotion(.fade, reduceMotion: reduceMotion) { showSearchPageInfo = false }
@@ -1412,7 +1471,7 @@ private struct TabContent: View {
             .onPreferenceChange(QuickActionFrameKey.self) { quickActionFrame = $0 }
             .onTapGesture { openQuickAction() }
             .onLongPressGesture(minimumDuration: 0.4) {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                ZallaHaptics.play(.medium, enabled: hapticsOn)
                 beginQuickActionAddressEditing()
             }
             .accessibilityElement(children: .ignore)
@@ -1613,13 +1672,17 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
-        .simultaneousGesture(pillSwipeGesture, including: pillSwipeActive ? .all : .subviews)
     }
 
     // MARK: Build 44 pill swipe between tabs
 
     private var pillSwipeActive: Bool {
-        pillSwipeOn && !isEditingCompactAddress && !showsCollapsedToolbar && browser.tabs.count > 1
+        pillSwipeOn
+            && addressBarPlacement == .bottom
+            && !isEditingCompactAddress
+            && !isEditingClassicAddress
+            && !showsCollapsedToolbar
+            && browser.tabs.count > 1
     }
 
     /// Tabs a pill swipe moves through: the same kind (private or not) and the same tab group as this one.
@@ -2585,6 +2648,8 @@ private struct BrowserMenuSheet: View {
             shareRow
             findRow
             readerRow
+            translateRow
+            darkModeRow
             if let tab = browser.selected {
                 ListenMenuRows(tab: tab, speaker: browser.speaker, onDone: { dismiss() })
             }
@@ -2627,6 +2692,41 @@ private struct BrowserMenuSheet: View {
             dismiss()
         } label: {
             Label(browser.selected?.isReaderActive == true ? "Exit Reader" : "Reader Mode", systemImage: "doc.plaintext")
+        }
+        .disabled(!hasPage)
+    }
+
+    private var translateRow: some View {
+        Button {
+            browser.selected?.requestTranslation()
+            dismiss()
+        } label: {
+            Label(
+                browser.selected?.isPageTranslated == true ? "Show Original" : "Translate Page",
+                systemImage: "globe"
+            )
+        }
+        .disabled(!hasPage || browser.selected?.isReaderActive == true)
+    }
+
+    private var darkModeRow: some View {
+        Button {
+            guard let tab = browser.selected else { return }
+            let url = tab.webView.url ?? tab.url
+            let next = !ForceDarkMode.isEnabled(for: url)
+            ForceDarkMode.setSite(next, for: url)
+            tab.applyForceDarkNow()
+            ZallaHaptics.play(.selection)
+            dismiss()
+        } label: {
+            HStack {
+                Label("Dark Mode for This Site", systemImage: "moon.fill")
+                Spacer()
+                if ForceDarkMode.isEnabled(for: browser.selected?.webView.url ?? browser.selected?.url) {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                }
+            }
         }
         .disabled(!hasPage)
     }
@@ -3688,6 +3788,7 @@ private struct SettingsView: View {
     @AppStorage(BraveSearchNotice.storageKey) private var showBraveSearchNotice = BraveSearchNotice.defaultShow
     @AppStorage(PrivacyCover.storageKey) private var privacyCover = PrivacyCover.defaultEnabled
     @AppStorage(AppBanner.storageKey) private var appBanners = AppBanner.defaultEnabled
+    @AppStorage(ForceDarkMode.globalKey) private var forceDarkOn = ForceDarkMode.defaultEnabled
     @AppStorage(WebsiteLocation.modeKey) private var websiteLocationRaw = WebsiteLocationMode.ask.rawValue
     @State private var showThemeReminder = false
     @State private var confirmClear = false
@@ -4039,6 +4140,11 @@ private struct SettingsView: View {
             NavigationLink { themeDetail } label: { label(.themeAndAccent, value: useCustomAccent ? "Custom" : theme.id.displayName) }
         case .appIcon:
             NavigationLink { iconDetail } label: { label(.appIcon) }
+        case .browsingHaptics:
+            Toggle(isOn: $hapticsOn) { label(.browsingHaptics) }
+                .onChange(of: hapticsOn) { _, on in
+                    if on { ZallaHaptics.play(.selection, enabled: true) }
+                }
         default:
             EmptyView()
         }
@@ -4224,6 +4330,12 @@ private struct SettingsView: View {
             Toggle(isOn: $appBanners) { label(.appBanners) }
         case .pageZoom:
             NavigationLink { PageZoomListView() } label: { label(.pageZoom) }
+        case .forceDarkWebsites:
+            Toggle(isOn: $forceDarkOn) { label(.forceDarkWebsites) }
+                .onChange(of: forceDarkOn) { _, _ in
+                    ZallaHaptics.play(.selection)
+                    NotificationCenter.default.post(name: .zallaScriptsChanged, object: nil)
+                }
         default:
             EmptyView()
         }

@@ -59,7 +59,7 @@ struct SettingsTabStrip: View {
             }
             .onChange(of: selection) { _, newValue in
                 if SettingsTabHaptics.isEnabled(hapticsOn) {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    ZallaHaptics.play(.light)
                 }
                 withMotion(.indicator, reduceMotion: reduceMotion) {
                     proxy.scrollTo(newValue, anchor: .center)

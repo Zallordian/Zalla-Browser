@@ -56,6 +56,34 @@ enum BurnFire {
         smooth((clamp(t) - 0.92) / 0.08)
     }
 
+    /// Heat shimmer strength, strongest while the fire fills the screen.
+    static func shimmer(at t: Double) -> Double {
+        intensity(at: t) * 0.55
+    }
+
+    /// Glow that lights the screen edges.
+    static func edgeGlow(at t: Double) -> Double {
+        intensity(at: t)
+    }
+
+    /// How far the page has curled and turned to ash, 0 to 1.
+    static func charCurl(at t: Double) -> Double {
+        smooth((clamp(t) - 0.12) / 0.5)
+    }
+
+    /// Smoke and leftover ash drift after the flames drop.
+    static func smoke(at t: Double) -> Double {
+        let x = clamp(t)
+        if x < 0.62 { return 0 }
+        if x < 0.82 { return smooth((x - 0.62) / 0.2) }
+        return 1 - smooth((x - 0.82) / 0.18)
+    }
+
+    /// The Zalla mark fades in as the fire goes out.
+    static func logoOpacity(at t: Double) -> Double {
+        smooth((clamp(t) - 0.86) / 0.12)
+    }
+
     // MARK: - Flame tongues
 
     /// One tongue of flame. Positions and sizes are fractions of the screen so the same fire fits every iPhone.

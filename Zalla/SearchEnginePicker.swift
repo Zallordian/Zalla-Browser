@@ -18,7 +18,7 @@ struct SearchEngineChip: View {
             .overlay(Circle().strokeBorder(theme.primary.opacity(0.35), lineWidth: 1))
             .contentShape(Circle())
             .onLongPressGesture(minimumDuration: 0.45) {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                ZallaHaptics.play(.medium)
                 showWheel = true
             }
             .accessibilityElement(children: .ignore)
