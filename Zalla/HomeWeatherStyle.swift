@@ -122,7 +122,7 @@ enum HomeWeatherStyles {
         }
     }
 
-    /// Full weekday, month, and day for the Weather card, such as Monday, December 26.
+    /// Full weekday, month, and day for the Weather card, such as Saturday, December 26.
     static func cardDate(
         _ date: Date,
         locale: Locale = .current,

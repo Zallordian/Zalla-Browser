@@ -182,7 +182,7 @@ final class HomeClockWeatherTests: XCTestCase {
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 15))!
         let line = HomeWeatherStyles.cardDate(date, locale: Locale(identifier: "en_US"), timeZone: TimeZone(secondsFromGMT: 0)!)
-        XCTAssertTrue(line.contains("Monday"), line)
+        XCTAssertTrue(line.contains("Saturday"), line)
         XCTAssertTrue(line.contains("December"), line)
         XCTAssertTrue(line.contains("26"), line)
         XCTAssertFalse(line.contains("\u{2014}"))
