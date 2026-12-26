@@ -131,6 +131,8 @@ enum HomeWeatherSettings {
         for key in [locationModeKey, cityKey, latitudeKey, longitudeKey, unitsKey, hourlyKey, highLowKey, feelsLikeKey, effectsKey, clockKey] {
             defaults.removeObject(forKey: key)
         }
+        HomeWeatherPlace.reset(in: defaults)
+        NotificationCenter.default.post(name: didChange, object: nil)
     }
 }
 
@@ -234,7 +236,7 @@ struct HomeWeatherSettingsView: View {
             } header: {
                 Text("Location")
             } footer: {
-                Text("Current location uses approximate location. A city you pick is stored on this iPhone. City search uses Apple Maps. Nothing is sent to Zalla.")
+                Text("Current location uses approximate location. Apple looks up the city name on this iPhone. A city you pick is stored here. City search uses Apple Maps. Nothing is sent to Zalla.")
             }
 
             Section {

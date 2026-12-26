@@ -108,12 +108,22 @@ struct HomeWeatherEditorView: View {
                         Text(searchMessage).font(.footnote).foregroundStyle(.secondary)
                     }
                     ForEach(hits) { hit in
-                        Button(hit.name) {
+                        Button {
                             settings.city = hit.name
                             settings.latitude = hit.latitude
                             settings.longitude = hit.longitude
+                            settings.locationMode = .city
                             cityQuery = hit.name
                             hits = []
+                            HomeWeatherSettings.save(settings)
+                            previewModel.refresh()
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(hit.name).foregroundStyle(.primary)
+                                if !hit.subtitle.isEmpty {
+                                    Text(hit.subtitle).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                 }

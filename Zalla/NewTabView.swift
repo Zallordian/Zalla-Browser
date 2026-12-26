@@ -35,6 +35,7 @@ struct NewTabView: View {
     @AppStorage(HomeClock.enabledKey) private var showClock = HomeClock.defaultEnabled
     @AppStorage(HomeBookmarksSettings.enabledKey) private var showBookmarks = HomeBookmarksSettings.defaultEnabled
     @AppStorage(HomeWeather.enabledKey) private var showWeather = false
+    @AppStorage(FaviconSettings.storageKey) private var showSiteIcons = FaviconSettings.defaultEnabled
     @State private var showUnlock = false
     @AppStorage(HomeShortcuts.hideAddHintKey) private var hideAddHint = false
     @AppStorage(HomeShortcuts.storageKey) private var storedShortcuts = Data()
@@ -54,6 +55,7 @@ struct NewTabView: View {
     @State private var showAddShortcut = false
     @State private var showLaterReminder = false
     @State private var showWidgetCustomize = false
+    @State private var showNewTabEdit = false
     @State private var widgetTick = 0
     @StateObject private var weatherModel = HomeWeatherModel()
     @FocusState private var searchFocused: Bool
@@ -139,6 +141,13 @@ struct NewTabView: View {
                 surface: .later, record: UnlockReminder.load(), unlocked: unlock.isUnlocked
             )
             applyHomePreviewPage()
+            if !tab.isPrivate {
+                FaviconStore.shared.prefetchKnownSites(
+                    shortcuts: shortcuts,
+                    bookmarks: browser.bookmarks,
+                    history: browser.history
+                )
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: HomeWeatherSettings.didChange)) { _ in
             weatherModel.refresh()
@@ -154,6 +163,14 @@ struct NewTabView: View {
             AddShortcutSheet(browser: browser, shortcuts: $shortcuts)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        .confirmationDialog("Edit new tab", isPresented: $showNewTabEdit, titleVisibility: .visible) {
+            Button("Background") { showBackgroundPicker = true }
+            Button("Shortcuts") {
+                withMotion(.bar, reduceMotion: reduceMotion) { isEditing = true }
+            }
+            Button("Home widgets") { showWidgetCustomize = true }
+            Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: $showWidgetCustomize) {
             NavigationStack {
@@ -208,11 +225,7 @@ struct NewTabView: View {
                                 if let url = shortcut.url { tab.load(url) }
                             } label: {
                                 VStack(spacing: 10) {
-                                    Image(systemName: shortcut.symbolName)
-                                        .font(.title2)
-                                        .foregroundStyle(theme.primary)
-                                        .frame(width: 52, height: 52)
-                                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    shortcutIcon(shortcut)
                                     Text(shortcut.title)
                                         .font(.caption.weight(.semibold))
                                         .lineLimit(1)
@@ -232,7 +245,7 @@ struct NewTabView: View {
             }
             .padding(24)
             .contentShape(Rectangle())
-            .onTapGesture { searchFocused = false }
+            .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
         }
         .scrollDismissesKeyboard(.interactively)
         // The clear inset alone still lets this first screen draw under the floating buttons.
@@ -293,7 +306,7 @@ struct NewTabView: View {
         if pages.count <= 1 {
             welcomePage
         } else {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 TabView(selection: $homePage) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
                         sliderPage(page, isActive: homePage == index)
@@ -303,8 +316,11 @@ struct NewTabView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .frame(height: heroHeight)
+                .clipped()
                 .accessibilityIdentifier("home.hero")
                 HomePageDots(count: pages.count, selection: homePage, tint: theme.primary)
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("home.hero.dots")
             }
             .onChange(of: pages.count) { _, newCount in
                 if homePage >= newCount { homePage = 0 }
@@ -502,7 +518,21 @@ struct NewTabView: View {
         case .xxLarge, .xxxLarge:
             return 320
         default:
-            return 320
+            return 336
+        }
+    }
+
+    @ViewBuilder
+    private func shortcutIcon(_ shortcut: HomeShortcut) -> some View {
+        if showSiteIcons, let host = shortcut.url?.host {
+            FaviconView(host: host, size: 52, accent: theme.primary)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else {
+            Image(systemName: shortcut.symbolName)
+                .font(.title2)
+                .foregroundStyle(theme.primary)
+                .frame(width: 52, height: 52)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
@@ -608,24 +638,10 @@ struct NewTabView: View {
     }
 
     /// The one control in the corner. It sits on a material circle with a soft shadow so it reads on
-    /// light, dark, and photo wallpapers alike. The menu holds the background picker and the shortcut editor.
+    /// light, dark, and photo wallpapers alike. A tap opens Background, Shortcuts, and Home widgets.
     private var editMenu: some View {
-        Menu {
-            Button {
-                showBackgroundPicker = true
-            } label: {
-                Label("Background", systemImage: "photo.on.rectangle.angled")
-            }
-            Button {
-                withMotion(.bar, reduceMotion: reduceMotion) { isEditing = true }
-            } label: {
-                Label("Shortcuts", systemImage: "square.grid.2x2")
-            }
-            Button {
-                showWidgetCustomize = true
-            } label: {
-                Label("Home widgets", systemImage: "rectangle.3.group")
-            }
+        Button {
+            showNewTabEdit = true
         } label: {
             Image(systemName: "pencil")
                 .font(.subheadline.weight(.bold))
@@ -639,7 +655,9 @@ struct NewTabView: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Edit new tab")
+        .accessibilityIdentifier("home.edit")
         .accessibilityHint("Change the background, shortcuts, or home widgets")
     }
 
@@ -791,6 +809,11 @@ struct NewTabView: View {
 
     private func persist() {
         HomeShortcuts.save(shortcuts)
+        FaviconStore.shared.prefetchKnownSites(
+            shortcuts: shortcuts,
+            bookmarks: browser.bookmarks,
+            history: browser.history
+        )
     }
 }
 

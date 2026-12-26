@@ -77,6 +77,9 @@ struct AddShortcutSheet: View {
               !HomeShortcuts.contains(shortcuts, urlString: shortcut.urlString) else { return false }
         shortcuts.append(shortcut)
         HomeShortcuts.save(shortcuts)
+        if let url = shortcut.url {
+            FaviconStore.shared.fetchAddedSite(url)
+        }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         return true
     }

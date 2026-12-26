@@ -15,26 +15,22 @@ struct HomeToolsWidget: View {
                 Label("Tools", systemImage: "wrench.and.screwdriver")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(tint)
+                    .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 if tools.isEmpty {
                     Text("Add tools from Home widgets.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(tools.prefix(5)) { tool in
+                ForEach(tools) { tool in
                     toolButton(tool)
-                }
-                if tools.count > 5 {
-                    Text("\(tools.count - 5) more in the editor")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
                 }
                 if tools.contains(where: \.needsPage), !hasPage {
                     Text("Some tools need a page open.")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
             }
         }
         .accessibilityElement(children: .contain)
@@ -83,6 +79,7 @@ struct HomeWeatherWidget: View {
     var body: some View {
         let settings = HomeWeatherSettings.load()
         let clock = HomeClock.load()
+        let place = HomeWeatherPlace.displayName(settings: settings, resolved: model.snapshot?.place ?? HomeWeatherPlace.loadResolved())
         HomeWidgetCard(tint: tint) {
             ZStack(alignment: .topLeading) {
                 if settings.showEffects, model.status == .ready, let snap = model.snapshot {
@@ -102,6 +99,12 @@ struct HomeWeatherWidget: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(tint)
                         .accessibilityAddTraits(.isHeader)
+                    Text(place)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityIdentifier("home.widget.weather.place")
                     if model.status == .ready, let snap = model.snapshot {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Image(systemName: snap.symbolName)
@@ -112,9 +115,10 @@ struct HomeWeatherWidget: View {
                                     .font(.system(size: 34, weight: .bold, design: .rounded))
                                 Text(snap.condition)
                                     .font(.subheadline)
-                                Text(snap.place)
+                                Text(snap.place.isEmpty ? place : snap.place)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                                 if settings.showFeelsLike, let feels = snap.feelsLike {
                                     Text("Feels like \(feels)")
                                         .font(.caption)
@@ -247,6 +251,7 @@ struct HomeWidgetsCustomizeView: View {
     @AppStorage(HomeWeather.enabledKey) private var showWeather = false
     @State private var order: [HomeWidgets.Page] = HomeWidgets.storedOrder()
     @State private var hidden: Set<HomeWidgets.Page> = HomeWidgets.hiddenPages()
+    @State private var editing: HomeWidgets.Page?
 
     var body: some View {
         Form {
@@ -257,29 +262,22 @@ struct HomeWidgetsCustomizeView: View {
             }
             Section {
                 ForEach(order) { page in
-                    HStack {
-                        Toggle(page.title, isOn: visibleBinding(page))
-                            .disabled(!showSlider || page == .welcome)
-                        NavigationLink {
-                            editor(for: page)
-                        } label: {
-                            Image(systemName: "slider.horizontal.3")
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityLabel("Edit \(page.title)")
-                    }
+                    widgetRow(page)
                 }
                 .onMove(perform: move)
             } header: {
                 Text("Widgets")
             } footer: {
-                Text("Tap a widget to edit it. Drag to reorder. Clock is on unless you hide it. Weather stays off until you turn it on. It uses Apple Weather and approximate location, and nothing is sent to Zalla.")
+                Text("Tap a widget to edit it. Use Edit to reorder. Clock is on unless you hide it. Weather stays off until you turn it on. It uses Apple Weather and approximate location, and nothing is sent to Zalla.")
             }
         }
-        .environment(\.editMode, .constant(.active))
         .navigationTitle("Home widgets")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { EditButton() }
         .accessibilityIdentifier("home.widgets.customize")
+        .navigationDestination(item: $editing) { page in
+            editor(for: page)
+        }
         .onChange(of: showRecentHistory) { _, _ in }
         .onAppear {
             order = HomeWidgets.storedOrder()
@@ -289,6 +287,36 @@ struct HomeWidgetsCustomizeView: View {
             showBookmarks = HomeBookmarksSettings.isEnabled()
             showWeather = HomeWeather.isEnabled()
         }
+    }
+
+    private func widgetRow(_ page: HomeWidgets.Page) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                editing = page
+            } label: {
+                HStack(spacing: 8) {
+                    Text(page.title)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .allowsTightening(true)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Edit \(page.title)")
+            .accessibilityIdentifier("home.widgets.edit.\(page.rawValue)")
+            Toggle(page.title, isOn: visibleBinding(page))
+                .labelsHidden()
+                .disabled(!showSlider || page == .welcome)
+                .accessibilityLabel(page.title)
+        }
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

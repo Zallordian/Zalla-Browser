@@ -118,6 +118,7 @@ enum HomeShortcuts {
         HomeTabsSettings.resetToDefaults(in: defaults)
         HomeRecentSettings.resetToDefaults(in: defaults)
         HomeBookmarksSettings.resetToDefaults(in: defaults)
+        FaviconSettings.setEnabled(true, in: defaults)
     }
 
     /// Pure helper for tests: the default (empty) list when nothing is stored, else the stored list.
@@ -134,7 +135,7 @@ enum HomeWidgets {
     static let hiddenKey = "homeWidgetHidden"
     static let toolsEnabledKey = "homeShowToolsWidget"
 
-    enum Page: String, Equatable, CaseIterable, Identifiable {
+    enum Page: String, Equatable, Hashable, CaseIterable, Identifiable {
         case welcome
         case clock
         case tabs

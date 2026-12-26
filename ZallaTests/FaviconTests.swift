@@ -13,25 +13,58 @@ final class FaviconTests: XCTestCase {
         XCTAssertEqual(FaviconPicker.largestSide(nil), 0)
     }
 
-    func testOrderPrefersLargestRasterThenRootThenSVG() {
+    func testOrderPrefersSquarePNGNear180ThenRootIconsThenSVG() {
         let links = [
             ["href": "/icon.svg", "rel": "icon", "type": "image/svg+xml"],
             ["href": "/fav-16.png", "rel": "icon", "sizes": "16x16"],
             ["href": "/apple-touch-icon.png", "rel": "apple-touch-icon"],
-            ["href": "https://cdn.wps.com/i/192.webp", "rel": "icon", "sizes": "192x192"]
+            ["href": "https://cdn.wps.com/i/192.webp", "rel": "icon", "sizes": "192x192"],
+            ["href": "/icon-180.png", "rel": "icon", "sizes": "180x180", "type": "image/png"]
         ]
         let order = FaviconPicker.ordered(FaviconPicker.candidates(from: links, pageURL: page), pageURL: page)
         XCTAssertEqual(order.map(\.absoluteString), [
-            "https://cdn.wps.com/i/192.webp",
+            "https://www.wps.com/icon-180.png",
             "https://www.wps.com/apple-touch-icon.png",
             "https://www.wps.com/fav-16.png",
+            "https://cdn.wps.com/i/192.webp",
             "https://www.wps.com/favicon.ico",
             "https://www.wps.com/icon.svg"
         ])
     }
 
-    func testNoLinksFallsBackToRootFavicon() {
-        XCTAssertEqual(FaviconPicker.ordered([], pageURL: page), [URL(string: "https://www.wps.com/favicon.ico")!])
+    func testNoLinksFallsBackToTouchIconThenRootFavicon() {
+        XCTAssertEqual(FaviconPicker.ordered([], pageURL: page).map(\.absoluteString), [
+            "https://www.wps.com/apple-touch-icon.png",
+            "https://www.wps.com/favicon.ico"
+        ])
+    }
+
+    func testHTMLLinkTagsAreReadWithoutAThirdPartyService() {
+        let html = """
+        <html><head>
+        <link rel="icon" href="/fav-32.png" sizes="32x32" type="image/png">
+        <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
+        <link rel="stylesheet" href="/app.css">
+        </head></html>
+        """
+        let links = FaviconPicker.links(fromHTML: html)
+        XCTAssertEqual(links.count, 2)
+        let order = FaviconPicker.ordered(FaviconPicker.candidates(from: links, pageURL: page), pageURL: page)
+        XCTAssertEqual(order.first?.absoluteString, "https://www.wps.com/touch.png")
+        XCTAssertFalse(order.contains { $0.host?.contains("google") == true || $0.host?.contains("duckduckgo") == true })
+    }
+
+    func testFetchOnlyForSitesThePersonAddedOrVisited() {
+        let allowed = FaviconPicker.allowedHosts(
+            shortcuts: [HomeShortcut(title: "Google", urlString: "https://www.google.com", symbolName: "magnifyingglass")],
+            bookmarks: [SavedPage(title: "WPS", url: URL(string: "https://www.wps.com")!)],
+            history: []
+        )
+        XCTAssertTrue(FaviconPicker.mayFetch(host: "google.com", allowedHosts: allowed))
+        XCTAssertTrue(FaviconPicker.mayFetch(host: "www.wps.com", allowedHosts: allowed))
+        XCTAssertFalse(FaviconPicker.mayFetch(host: "tracker.example", allowedHosts: allowed))
+        XCTAssertFalse(FaviconSettings.storageKey.isEmpty)
+        XCTAssertTrue(FaviconSettings.defaultEnabled)
     }
 
     func testHttpIconOnHttpsPageIsUpgradedAndJunkIgnored() {
@@ -77,6 +110,11 @@ final class FaviconTests: XCTestCase {
         let png = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { ctx in
             UIColor.blue.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
         }.pngData()!
-        XCTAssertEqual(FaviconStore.decode(png)?.size, CGSize(width: 64, height: 64))
+        XCTAssertEqual(FaviconStore.decode(png)?.size, CGSize(width: 180, height: 180))
+    }
+
+    func testFallbackLetterUsesTheDomain() {
+        XCTAssertEqual(FaviconPicker.letter(for: "www.google.com"), "G")
+        XCTAssertEqual(FaviconPicker.letter(for: nil), "?")
     }
 }
