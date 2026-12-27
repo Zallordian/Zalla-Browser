@@ -179,12 +179,12 @@ workflows:
           set -euo pipefail
           python3 -m pip install --quiet "PyJWT[crypto]"
           python3 -m unittest "$CM_BUILD_DIR/tools/test_asc_private_key.py" "$CM_BUILD_DIR/tools/test_asc_submit_review.py"
-          args=()
           if [ "${DRY_RUN:-}" = "1" ] || [ "${DRY_RUN:-}" = "yes" ]; then
-            args+=(--dry-run)
+            python3 "$CM_BUILD_DIR/tools/asc_submit_review.py" --dry-run
           elif [ "${CONFIRM_SUBMIT:-}" != "yes" ]; then
             echo "Refusing to submit. Set CONFIRM_SUBMIT=yes, or set DRY_RUN=1 to print the plan."
             exit 1
+          else
+            python3 "$CM_BUILD_DIR/tools/asc_submit_review.py"
           fi
-          python3 "$CM_BUILD_DIR/tools/asc_submit_review.py" "${args[@]}"
 
