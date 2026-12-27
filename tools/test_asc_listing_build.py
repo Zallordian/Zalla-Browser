@@ -53,8 +53,12 @@ class ListingBuildSelectionTests(unittest.TestCase):
         text = notes.read_text(encoding="utf-8")
         self.assertNotIn("\u2014", text)
         self.assertLess(len(text), 4000)
-        self.assertIn("optional Weather widget", text)
-        self.assertIn("Privacy at a glance now counts trackers blocked", text)
+        self.assertIn("A refreshed new tab", text)
+        self.assertIn("Theme-matched widgets", text)
+        self.assertIn("Privacy at a glance (now counting trackers blocked", text)
+        self.assertIn("Force Dark Mode", text)
+        self.assertIn("Burn It All animation", text)
+        self.assertIn("Library section", text)
 
 
 if __name__ == "__main__":
