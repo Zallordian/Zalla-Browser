@@ -1,11 +1,11 @@
-A bigger, better new tab. The search bar now sits at the bottom of the new tab too, and your search engine shows as its logo.
+A refreshed new tab. The search bar now sits at the bottom of the new tab too, your search engine shows as its logo, and shortcuts grab crisp site icons automatically.
 
-New widgets. Swipe the new tab for Tools, with Burn It All, a new private tab, Reader and more, plus an optional Weather widget. Pick and reorder the widgets you want.
+Theme-matched widgets. Swipe the new tab for Weather, Clock, Tools, and Privacy at a glance (now counting trackers blocked right on your iPhone). Pick, reorder, and customize the widgets you want, all matched to your active theme.
 
-Privacy at a glance now counts trackers blocked, right on your iPhone.
+More ways to browse faster. Swipe across the bottom bar to switch tabs, enjoy subtle haptics, and jump straight into Zalla from Home Screen quick actions, Control Center, Lock Screen, Siri, and Shortcuts.
 
-Settings are reorganized so everything is easier to find, with a new Library section for bookmarks, downloads and backups.
+Better reading and viewing. Turn on Force Dark Mode for websites, translate pages on-device, and get an upgraded Reader mode.
 
-Notices at the bottom of a page now sit above the toolbar, and Brave Search's usage notice is hidden by default. You can turn it back on in Settings, Search.
+A new Burn It All animation with realistic flames when you clear your session.
 
-The status bar stays easy to read after you scroll pages like Bing.
+Reorganized Settings with a new Library section for bookmarks, downloads, and backups, plus polish fixes for bottom notices, Brave Search's usage prompt (hidden by default, toggleable in Settings, Search), and status bar contrast when scrolling pages like Bing.
