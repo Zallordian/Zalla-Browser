@@ -267,6 +267,48 @@ final class FaviconTests: XCTestCase {
         XCTAssertEqual(FaviconPicker.letter(for: nil), "?")
     }
 
+    func testPrefetchConcurrencyIsCapped() {
+        XCTAssertEqual(FaviconStore.prefetchConcurrency, 4)
+        XCTAssertGreaterThanOrEqual(FaviconStore.prefetchConcurrency, 3)
+        XCTAssertLessThanOrEqual(FaviconStore.prefetchConcurrency, 4)
+    }
+
+    @MainActor
+    func testSmallIconLookupIsRememberedAcrossStoreRestarts() async {
+        FaviconMockProtocol.reset()
+        let tiny = png(side: 32, color: .orange)
+        FaviconMockProtocol.handler = { request in
+            if request.url?.path == "/favicon.ico" || request.url?.path == "/favicon.png" {
+                return (200, "image/png", tiny)
+            }
+            if request.url?.path == "/" || request.url?.path.isEmpty == true {
+                return (200, "text/html", Data(#"<link rel="icon" href="/favicon.png" sizes="32x32">"#.utf8))
+            }
+            return (404, "text/plain", Data())
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = FaviconStore(directory: folder, session: FaviconMockProtocol.session())
+        let url = URL(string: "https://small-icon.example")!
+        store.allow(url: url)
+        await store.fetchFromSite(url, force: true)
+        XCTAssertNotNil(store.image(for: "small-icon.example"))
+        XCTAssertLessThan(store.cachedSide(for: "small-icon.example"), FaviconPicker.crispSide)
+        XCTAssertTrue(store.hasFreshLookup(for: "small-icon.example"))
+
+        let relaunched = FaviconStore(directory: folder, session: FaviconMockProtocol.session())
+        XCTAssertTrue(relaunched.hasFreshLookup(for: "small-icon.example"))
+        store.removeAll()
+    }
+
+    @MainActor
+    func testDeferredRestoreTabDoesNotCreateAWebViewUntilNeeded() {
+        let tab = BrowserTab(isPrivate: false, deferWebView: true)
+        XCTAssertFalse(tab.hasWebView)
+        _ = tab.webView
+        XCTAssertTrue(tab.hasWebView)
+        XCTAssertTrue(tab.webView.configuration.websiteDataStore.isPersistent)
+    }
+
     private func png(side: Int, color: UIColor) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

@@ -22,7 +22,7 @@ struct PrivacyReportView: View {
                 Section {
                     protectionRow(title: "Tracker and ad blocking", on: blockingIsOn)
                     protectionRow(title: "Secure connection", on: tab.hasOnlySecureContent)
-                    countRow("Trackers blocked", PrivacyReport.counts(forHost: host).trackerBlocked)
+                    countRow("Ads and trackers blocked", PrivacyReport.counts(forHost: host).trackerBlocked)
                     countRow("Tracking tags cleaned from links", PrivacyReport.counts(forHost: host).linkCleaned)
                     countRow("Upgraded to HTTPS", PrivacyReport.counts(forHost: host).httpsUpgrade)
                     countRow("Cookie banners closed", PrivacyReport.counts(forHost: host).cookieBannerDismissed)
@@ -56,14 +56,14 @@ struct PrivacyReportView: View {
             }
 
             Section {
-                countRow("Trackers blocked", store.overall.trackerBlocked)
+                countRow("Ads and trackers blocked", store.overall.trackerBlocked)
                 countRow("Tracking tags cleaned from links", store.overall.linkCleaned)
                 countRow("Upgraded to HTTPS", store.overall.httpsUpgrade)
                 countRow("Cookie banners closed", store.overall.cookieBannerDismissed)
             } header: {
                 Text("Since you started")
             } footer: {
-                Text("Counted on this device only. Private tabs are never counted. Trackers blocked are requests that match the active block lists.")
+                Text("Counted on this device only. Private tabs are never counted. Ads and trackers blocked are requests that match the active block lists.")
             }
 
             Section {

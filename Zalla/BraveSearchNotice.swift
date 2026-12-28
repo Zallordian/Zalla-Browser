@@ -17,13 +17,23 @@ enum BraveSearchNotice {
         return host == "search.brave.com" || host.hasSuffix(".search.brave.com")
     }
 
-    /// Hides the metrics toast. Brave adds it after the page script starts, so this walks the
-    /// rendered text and runs again when the toast appears.
+    /// Hides the metrics toast. Brave adds it after the page script starts, so this watches a small
+    /// set of notice selectors and runs again when that toast appears.
     static let hideScript = #"""
     (function () {
-      function textOf(el) {
-        return ((el && (el.innerText || el.textContent)) || '').toLowerCase();
+      if (window.__zallaHideBraveNoticeInstalled) {
+        if (window.__zallaHideBraveNotice) window.__zallaHideBraveNotice();
+        return;
       }
+      window.__zallaHideBraveNoticeInstalled = true;
+      var pending = 0;
+      var selectors = [
+        '#usage-metrics-notice',
+        '[id="usage-metrics-notice"]',
+        '[data-testid="usage-metrics-notice"]',
+        '[id*="usage-metrics"]',
+        '[class*="usage-metrics"]'
+      ];
       function hideNode(el) {
         if (!el || !el.style) return;
         el.style.setProperty('display', 'none', 'important');
@@ -31,35 +41,45 @@ enum BraveSearchNotice {
         el.setAttribute('hidden', '');
         el.setAttribute('aria-hidden', 'true');
       }
-      function visit(root) {
+      function looksLikeNotice(el) {
+        if (!el) return false;
+        if (el.id === 'usage-metrics-notice') return true;
+        var text = ((el.textContent) || '').toLowerCase();
+        return text.indexOf('usage metrics') !== -1;
+      }
+      function hideIn(root) {
         if (!root || !root.querySelectorAll) return;
-        var nodes = root.querySelectorAll('*');
-        for (var i = 0; i < nodes.length; i++) {
-          var el = nodes[i];
-          if (el.shadowRoot) visit(el.shadowRoot);
-          if (el.id === 'usage-metrics-notice') {
+        for (var s = 0; s < selectors.length; s++) {
+          var nodes = root.querySelectorAll(selectors[s]);
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (el.shadowRoot) hideIn(el.shadowRoot);
+            if (!looksLikeNotice(el) && el.id !== 'usage-metrics-notice') continue;
             hideNode(el);
-            continue;
           }
-          var text = textOf(el);
-          if (text.indexOf('usage metrics') === -1) continue;
-          var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { height: 0, width: 0 };
-          // The toast is a small card. Skip the page and other large wrappers that merely contain it.
-          if (rect.height > 240 || rect.width < 40) continue;
-          hideNode(el);
+        }
+        var notice = root.getElementById ? root.getElementById('usage-metrics-notice') : (root.querySelector && root.querySelector('#usage-metrics-notice'));
+        if (notice) {
+          if (notice.shadowRoot) hideIn(notice.shadowRoot);
+          hideNode(notice);
         }
       }
       function hide() {
-        try { visit(document); } catch (e) {}
+        pending = 0;
+        try { hideIn(document); } catch (e) {}
+      }
+      function scheduleHide() {
+        if (pending) return;
+        pending = setTimeout(hide, 300);
       }
       window.__zallaHideBraveNotice = hide;
       hide();
       if (window.__zallaHideBraveNoticeObserver) return;
-      var observer = new MutationObserver(hide);
+      var observer = new MutationObserver(scheduleHide);
       window.__zallaHideBraveNoticeObserver = observer;
       function start() {
         if (!document.documentElement) return;
-        observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
         hide();
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

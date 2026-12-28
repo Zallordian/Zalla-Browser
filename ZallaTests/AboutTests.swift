@@ -10,8 +10,8 @@ final class AboutTests: XCTestCase {
 
     func testChangelogOrderAndContent() {
         // Newest first. Build history lives in docs/CHANGELOG_HISTORY.md.
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.2", "1.0.1", "1.0"])
-        XCTAssertEqual(Changelog.releases.first?.name, "Clear Search")
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.3", "1.0.2", "1.0.1", "1.0"])
+        XCTAssertEqual(Changelog.releases.first?.name, "Faster and Clearer")
         XCTAssertEqual(Changelog.releases.last?.name, "Private by Default")
         XCTAssertTrue(Changelog.beta.isEmpty)
         let text = Changelog.releases.flatMap { $0.highlights + [$0.improvements, $0.fixes] }.joined(separator: " ")
@@ -19,11 +19,10 @@ final class AboutTests: XCTestCase {
         XCTAssertFalse(text.lowercased().contains("encrypted dns"), "DNS scope is explained in Settings, not claimed here")
         XCTAssertTrue(text.contains("not a VPN"))
         let latest = (Changelog.releases[0].highlights + [Changelog.releases[0].improvements, Changelog.releases[0].fixes]).joined(separator: " ")
-        XCTAssertTrue(latest.contains("toolbar"))
+        XCTAssertTrue(latest.contains("ads and trackers"))
         XCTAssertTrue(latest.contains("Brave Search"))
-        XCTAssertTrue(latest.contains("rating"))
-        XCTAssertTrue(latest.contains("Bing"))
-        XCTAssertTrue(latest.contains("Settings"))
+        XCTAssertTrue(latest.contains("Home and New Tab"))
+        XCTAssertTrue(latest.contains("lifetime"))
         XCTAssertFalse(latest.contains("\u{2014}"))
         XCTAssertFalse(latest.contains("\u{2013}"))
     }

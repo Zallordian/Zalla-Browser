@@ -96,7 +96,8 @@ final class KurtBatchUITests: ZallaUITestCase {
         session.pause(0.5)
         XCTAssertTrue(session.app.staticTexts["Privacy at a glance"].waitForExistence(timeout: 4)
                       || session.exists("Privacy at a glance"))
-        XCTAssertTrue(session.exists("Trackers blocked") || session.app.staticTexts["Trackers blocked"].exists)
+        XCTAssertTrue(session.exists("Ads and trackers") || session.app.staticTexts["Ads and trackers"].exists
+                      || session.exists("Ads and trackers blocked") || session.app.staticTexts["Ads and trackers blocked"].exists)
         session.shot("kurt", "privacy-at-a-glance")
         session.dismissSheet()
 
