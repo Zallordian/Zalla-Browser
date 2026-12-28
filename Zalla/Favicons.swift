@@ -420,8 +420,8 @@ final class FaviconStore: ObservableObject {
     let directory: URL
     /// Icons are refreshed at most once a day per host.
     static let refreshInterval: TimeInterval = 24 * 60 * 60
-    static let maxBytes = 512 * 1024
-    static let side: CGFloat = 256
+    nonisolated static let maxBytes = 512 * 1024
+    nonisolated static let side: CGFloat = 256
     /// Prefetch never opens more than this many site lookups at once.
     static let prefetchConcurrency = 4
     private let injectedSession: URLSession?

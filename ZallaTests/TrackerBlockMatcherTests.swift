@@ -46,7 +46,7 @@ final class TrackerBlockMatcherTests: XCTestCase {
         XCTAssertFalse(matcher.blocks(url: URL(string: "https://cdn.news.example/app.css")!, pageURL: page, resourceType: "style-sheet"))
     }
 
-    func testLifetimeCounterPersistsDedupesAndIncrements() {
+    func testLifetimeCounterPersistsDedupesAndIncrements() throws {
         let defaults = UserDefaults(suiteName: "TrackerBlockMatcherTests.lifetime")!
         defaults.removePersistentDomain(forName: "TrackerBlockMatcherTests.lifetime")
         PrivacyReport.reset(in: defaults)
@@ -83,7 +83,7 @@ final class TrackerBlockMatcherTests: XCTestCase {
         XCTAssertFalse(TrackerBlockWatch.script.contains("\u{2014}"))
     }
 
-    func testHomeBlockedCountCopy staysCompact() {
+    func testHomeBlockedCountCopyStaysCompact() {
         XCTAssertEqual(HomeBlockedCount.label(1248), "\(1248.formatted()) blocked")
         XCTAssertFalse(HomeBlockedCount.label(1248).contains("\u{2014}"))
         XCTAssertTrue(HomeBlockedCount.accessibilityLabel(1248).contains("ads and trackers"))
