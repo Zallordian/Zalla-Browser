@@ -416,7 +416,10 @@ final class FaviconStore: ObservableObject {
     private var lookups: [String: LookupRecord] = [:]
     private var allowedHosts: Set<String> = []
     private var prefetchTask: Task<Void, Never>?
-    private var revisionBumpScheduled = false
+    private var prefetchGeneration = 0
+    /// Prefetch publishes many icons. Hold revision bumps until that batch finishes.
+    private var coalesceRevision = false
+    private var pendingRevision = false
     let directory: URL
     /// Icons are refreshed at most once a day per host.
     static let refreshInterval: TimeInterval = 24 * 60 * 60
@@ -502,6 +505,9 @@ final class FaviconStore: ObservableObject {
     func removeAll() {
         prefetchTask?.cancel()
         prefetchTask = nil
+        prefetchGeneration += 1
+        coalesceRevision = false
+        pendingRevision = false
         memory.removeAll()
         memorySide.removeAll()
         lastFetch.removeAll()
@@ -558,8 +564,13 @@ final class FaviconStore: ObservableObject {
             urls.append(url)
         }
         prefetchTask?.cancel()
+        prefetchGeneration += 1
+        let token = prefetchGeneration
+        coalesceRevision = true
         prefetchTask = Task { [weak self] in
             await self?.runPrefetch(urls)
+            guard let self, token == self.prefetchGeneration else { return }
+            self.finishPrefetchRevision()
         }
     }
 
@@ -608,12 +619,18 @@ final class FaviconStore: ObservableObject {
     }
 
     private func bumpRevision() {
-        if revisionBumpScheduled { return }
-        revisionBumpScheduled = true
-        Task { @MainActor in
-            self.revisionBumpScheduled = false
-            self.revision += 1
+        if coalesceRevision {
+            pendingRevision = true
+            return
         }
+        revision += 1
+    }
+
+    private func finishPrefetchRevision() {
+        coalesceRevision = false
+        guard pendingRevision else { return }
+        pendingRevision = false
+        revision += 1
     }
 
     private func rememberLookup(key: String, outcome: String, side: Int) {
