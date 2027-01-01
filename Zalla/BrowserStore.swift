@@ -164,6 +164,7 @@ final class BrowserStore: ObservableObject {
                     guard tab.hasWebView else { return }
                     tab.applyPageScripts(for: tab.webView.url)
                     tab.applyForceDarkNow()
+                    tab.applyWebRTCProtectionNow()
                 }
             }
         }
@@ -908,6 +909,27 @@ final class BrowserStore: ObservableObject {
         persistDownloads()
     }
 
+    /// Keeps a page export in Downloads. Private tabs skip this and only use the share sheet.
+    func rememberExportedFile(data: Data, filename: String, sourceURL: URL) {
+        do {
+            try DownloadsStore.prepareDirectories()
+            let destination = DownloadsStore.uniqueDestination(for: filename)
+            try data.write(to: destination.url, options: .atomic)
+            let record = DownloadRecord(
+                filename: destination.relative,
+                sourceURL: sourceURL,
+                localRelativePath: destination.relative,
+                byteCount: Int64(data.count),
+                state: .completed,
+                isPrivate: false
+            )
+            downloads.insert(record, at: 0)
+            persistDownloads()
+        } catch {
+            storageError = "The saved page could not be added to Downloads."
+        }
+    }
+
     private func persistDownloads() {
         do {
             try DownloadsStore.save(downloads)
@@ -1273,6 +1295,14 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         controller.addUserScript(WKUserScript(
             source: ImageHold.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: ImageHold.world
         ))
+        // Page world, every frame, before site scripts run. Private tabs use the same protection.
+        if PrivacyShield.blockWebRTCLeaks() {
+            controller.addUserScript(WKUserScript(
+                source: WebRTCProtection.script,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: false
+            ))
+        }
         if ["http", "https"].contains(url?.scheme?.lowercased() ?? "") {
             // Page colors for the status bar and the app banner tag. The script only reads; it loads nothing.
             controller.addUserScript(WKUserScript(
@@ -1323,6 +1353,17 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
                 injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))
+        }
+    }
+
+    /// Turns the WebRTC guard on or off for the page that is already open.
+    func applyWebRTCProtectionNow() {
+        guard hasWebView else { return }
+        if PrivacyShield.blockWebRTCLeaks() {
+            webView.evaluateJavaScript(WebRTCProtection.script, completionHandler: nil)
+            webView.evaluateJavaScript(WebRTCProtection.enableScript, completionHandler: nil)
+        } else {
+            webView.evaluateJavaScript(WebRTCProtection.disableScript, completionHandler: nil)
         }
     }
 

@@ -12,17 +12,50 @@ enum AddressSelectAll {
 /// SwiftUI's TextField puts the caret at the end, and a delayed selectAll loses the race with that.
 @MainActor
 final class SelectAllTextField: UITextField {
+    /// Select-all runs once for each time the field becomes first responder.
+    private var selectedForThisFocus = false
+
     override func becomeFirstResponder() -> Bool {
         let already = isFirstResponder
         let accepted = super.becomeFirstResponder()
-        if accepted, AddressSelectAll.shouldSelectAll(wasFirstResponder: already, text: text ?? "") {
+        if accepted, !already, !selectedForThisFocus,
+           AddressSelectAll.shouldSelectAll(wasFirstResponder: false, text: text ?? "") {
+            selectedForThisFocus = true
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.isFirstResponder else { return }
-                guard AddressSelectAll.shouldSelectAll(wasFirstResponder: false, text: self.text ?? "") else { return }
                 self.selectAll(nil)
             }
         }
         return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { selectedForThisFocus = false }
+        return resigned
+    }
+}
+
+/// How the address field follows the editing session. Text changes never end focus.
+enum AddressFieldFocus {
+    static func shouldBecomeFirstResponder(wantsFocus: Bool, isFirstResponder: Bool) -> Bool {
+        wantsFocus && !isFirstResponder
+    }
+
+    static func shouldResignFirstResponder(wantsFocus: Bool, isFirstResponder: Bool) -> Bool {
+        !wantsFocus && isFirstResponder
+    }
+
+    /// A text edit is not a reason to leave the field.
+    static func focusAfterTextChange(currentlyFocused: Bool) -> Bool {
+        currentlyFocused
+    }
+}
+
+/// Keyboard lift for the bottom bar. The overlap is the part of the screen the keyboard covers.
+enum KeyboardLift {
+    static func overlap(screenHeight: CGFloat, keyboardMinY: CGFloat) -> CGFloat {
+        max(0, screenHeight - keyboardMinY)
     }
 }
 
@@ -63,16 +96,16 @@ struct AddressSelectAllField: UIViewRepresentable {
 
     func updateUIView(_ field: SelectAllTextField, context: Context) {
         context.coordinator.parent = self
-        if field.text != text {
+        // While the person is editing, the field owns the text. Writing it back resets the selection
+        // and can drop first responder, which closes the keyboard after backspace or paste.
+        if !field.isFirstResponder, field.text != text {
             field.text = text
         }
         field.placeholder = placeholder
         field.accessibilityLabel = accessibilityLabel
-        if wantsFocus {
-            if !field.isFirstResponder {
-                field.becomeFirstResponder()
-            }
-        } else if field.isFirstResponder {
+        if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: wantsFocus, isFirstResponder: field.isFirstResponder) {
+            field.becomeFirstResponder()
+        } else if AddressFieldFocus.shouldResignFirstResponder(wantsFocus: wantsFocus, isFirstResponder: field.isFirstResponder) {
             field.resignFirstResponder()
         }
     }
@@ -95,6 +128,7 @@ struct AddressSelectAllField: UIViewRepresentable {
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
+            // Only a real end of editing clears focus. The parent sets wantsFocus false for submit, cancel, or a tap outside.
             if parent.wantsFocus {
                 parent.onFocusChange(false)
             }

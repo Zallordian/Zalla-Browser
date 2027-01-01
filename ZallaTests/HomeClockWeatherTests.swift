@@ -135,7 +135,7 @@ final class HomeClockWeatherTests: XCTestCase {
         XCTAssertEqual(HomeWeatherPlace.name(locality: nil, subAdministrativeArea: nil, administrativeArea: nil), "Current location")
         XCTAssertEqual(HomeWeatherPreview.snapshot(kind: "clearNight")?.isDaylight, false)
         XCTAssertEqual(HomeWeather.displayCondition("mostlyClear"), "Mostly Clear")
-        XCTAssertEqual(Changelog.releases.first?.version, "1.0.4")
+        XCTAssertEqual(Changelog.releases.first?.version, "1.0.5")
     }
 
     func testConditionMapsToWeatherCardStyle() {

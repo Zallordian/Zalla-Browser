@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 @testable import Zalla
@@ -32,6 +33,43 @@ final class AddressSelectAllTests: XCTestCase {
         XCTAssertTrue(field.becomeFirstResponder())
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(field.selectedTextRange, field.textRange(from: field.beginningOfDocument, to: field.endOfDocument))
+    }
+
+    func testTextEditsDoNotEndFocus() {
+        XCTAssertTrue(AddressFieldFocus.focusAfterTextChange(currentlyFocused: true))
+        XCTAssertFalse(AddressFieldFocus.focusAfterTextChange(currentlyFocused: false))
+        XCTAssertFalse(AddressFieldFocus.shouldResignFirstResponder(wantsFocus: true, isFirstResponder: true))
+        XCTAssertTrue(AddressFieldFocus.shouldResignFirstResponder(wantsFocus: false, isFirstResponder: true))
+        XCTAssertTrue(AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: false))
+    }
+
+    @MainActor
+    func testCoordinatorTextChangeKeepsTheEditingSession() {
+        var text = "https://example.com/very/long"
+        var focused = true
+        let field = AddressSelectAllField(
+            placeholder: "Search",
+            text: Binding(get: { text }, set: { text = $0 }),
+            wantsFocus: focused,
+            onFocusChange: { focused = $0 },
+            onSubmit: {},
+            accessibilityLabel: "Search"
+        )
+        let coordinator = AddressSelectAllField.Coordinator(parent: field)
+        let editor = UITextField()
+        editor.text = ""
+        coordinator.editingChanged(editor)
+        XCTAssertEqual(text, "")
+        XCTAssertTrue(focused, "Clearing the address must not drop focus")
+        editor.text = "https://example.com/pasted"
+        coordinator.editingChanged(editor)
+        XCTAssertEqual(text, "https://example.com/pasted")
+        XCTAssertTrue(focused, "Pasting must not drop focus")
+    }
+
+    func testKeyboardOverlapUsesTheKeyboardTop() {
+        XCTAssertEqual(KeyboardLift.overlap(screenHeight: 852, keyboardMinY: 516), 336)
+        XCTAssertEqual(KeyboardLift.overlap(screenHeight: 852, keyboardMinY: 852), 0)
     }
 
     @MainActor

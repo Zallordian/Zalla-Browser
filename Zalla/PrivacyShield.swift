@@ -19,6 +19,7 @@ enum PrivacyShield {
     static let proxyTypeKey = "shieldProxyType"
     static let proxyHostKey = "shieldProxyHost"
     static let proxyPortKey = "shieldProxyPort"
+    static let webRTCKey = WebRTCProtection.storageKey
 
     /// Link cleanup and referrer trimming are on by default because they rarely break pages.
     static func stripLinks(_ defaults: UserDefaults = .standard) -> Bool {
@@ -34,13 +35,18 @@ enum PrivacyShield {
         defaults.bool(forKey: fingerprintKey)
     }
 
+    /// On by default. Stops WebRTC from showing the public IP through STUN.
+    static func blockWebRTCLeaks(_ defaults: UserDefaults = .standard) -> Bool {
+        WebRTCProtection.isEnabled(defaults)
+    }
+
     static func encryptedDNS(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: encryptedDNSKey)
     }
 
     static func resetSettings(in defaults: UserDefaults = .standard) {
         for key in [stripLinksKey, referrerKey, fingerprintKey, encryptedDNSKey, dnsProviderKey,
-                    proxyEnabledKey, proxyTypeKey, proxyHostKey, proxyPortKey] {
+                    proxyEnabledKey, proxyTypeKey, proxyHostKey, proxyPortKey, webRTCKey] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -54,6 +60,8 @@ enum PrivacyShield {
         static let referrerDetail = "Sites you go to next are told only your last site's name, not the exact page you were on. Pages that set their own referrer rule can override this."
         static let fingerprintTitle = "Fingerprinting protection"
         static let fingerprintDetail = "Adds small changes to canvas and audio results and reports a common processor count, so it is harder to tell your device apart. It does not make you anonymous and can affect some games and web apps."
+        static let webRTCTitle = "Block WebRTC IP leaks"
+        static let webRTCDetail = "Stops sites from seeing your IP through WebRTC. Video calls still work on most sites."
         static let encryptedDNSTitle = "Encrypted DNS"
         static let encryptedDNSDetail = "Encrypts the address lookups Zalla makes on its own, like Export image and the speed test. Web pages you visit still use your iPhone's normal DNS, because iOS does not let an app change that. To cover everything, set up encrypted DNS for your whole iPhone in iOS Settings or with a DNS app."
         static let proxyTitle = "Use my own proxy"

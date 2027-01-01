@@ -168,7 +168,7 @@ extension SettingsRowID {
         case .importBookmarks: return ["safari", "chrome", "favorites"]
         case .exportBookmarks: return ["backup", "favorites", "share"]
         case .contentBlocking: return ["ads", "ad blocker", "trackers", "blocklist"]
-        case .privacyShield: return ["fingerprint", "referrer", "dns", "proxy", "tracking links"]
+        case .privacyShield: return ["fingerprint", "referrer", "dns", "proxy", "tracking links", "webrtc", "ip leak"]
         case .privacyReport: return ["stats", "trackers blocked"]
         case .zallaUnlock: return ["premium", "purchase", "upgrade"]
         case .themePacks: return ["theme", "colors"]

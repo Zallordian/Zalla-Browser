@@ -273,6 +273,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
         case .searchEngine: return ["searchEngine", "customSearchURL"]
         case .contentBlocking: return ["contentBlockingSettings"]
         case .privacyShield: return ["shieldStripTrackingLinks", "shieldTrimReferrer", "shieldFingerprintProtection",
+                                     "shieldBlockWebRTCLeaks",
                                      "shieldEncryptedDNS", "shieldDNSProvider", "shieldProxyEnabled", "shieldProxyType",
                                      "shieldProxyHost", "shieldProxyPort"]
         case .privacyReport: return ["privacyReportCounts"]

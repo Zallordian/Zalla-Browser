@@ -172,12 +172,17 @@ private struct TabContent: View {
     @AppStorage(SwipeNavigation.storageKey) private var swipeNavigationOn = true
     @State private var address = ""
     @State private var showShare = false
+    @State private var showShareChoices = false
+    @State private var showWebPageFormats = false
+    @State private var showExportShare = false
+    @State private var exportShareURL: URL?
     @State private var confirmBurn = false
     @State private var showReaderSettings = false
     @State private var readerSettings = ReaderSettings.load()
     @State private var isEditingCompactAddress = false
     @State private var isEditingClassicAddress = false
-    @FocusState private var addressFocused: Bool
+    /// Plain state, not FocusState. The address field is a UIKit view, and FocusState drops when the text changes.
+    @State private var addressFocused = false
 
     @State private var holdKind: HoldRevealKind?
     @State private var holdItems: [HoldRevealItem] = []
@@ -201,6 +206,8 @@ private struct TabContent: View {
     @State private var bottomChromeHeight: CGFloat = 0
     /// Home indicator inset of the device, remembered while the keyboard is away (immersive layout).
     @State private var homeIndicatorInset: CGFloat = 0
+    /// How far the keyboard covers the bottom of the screen. The bar follows this in the keyboard's own animation.
+    @State private var keyboardOverlap: CGFloat = 0
     /// The color scheme actually applied for the status bar text. It follows `statusBarScheme`, but a switch between
     /// light and dark waits a moment so a page that flickers near mid gray does not flip the whole app back and forth.
     @State private var appliedStatusBarScheme: ColorScheme?
@@ -309,6 +316,17 @@ private struct TabContent: View {
             beginClassicAddressEditing()
         }
     }
+    /// Moves the bottom bar with the keyboard, using the keyboard's own duration.
+    private func followKeyboard(_ note: Notification) {
+        let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+        let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+        let overlap = KeyboardLift.overlap(screenHeight: UIScreen.main.bounds.height, keyboardMinY: end.minY)
+        let animation: Animation? = reduceMotion ? nil : .timingCurve(0.17, 0.59, 0.4, 1, duration: duration)
+        withAnimation(animation) {
+            keyboardOverlap = overlap
+        }
+    }
+
     private func tapCompactAddress() {
         if showsCollapsedToolbar {
             setToolbarCollapsed(false)
@@ -384,7 +402,7 @@ private struct TabContent: View {
                     onDownloads: { sheet = .downloads },
                     onHistory: { sheet = .history },
                     onSettings: { sheet = .settings },
-                    onShare: { showShare = true },
+                    onShare: { showShareChoices = true },
                     onSelectTab: { chosen in browser.selectedID = chosen.id },
                     bottomChromeInset: bottomContentInset
                 )
@@ -606,6 +624,12 @@ private struct TabContent: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             setToolbarCollapsed(false)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            followKeyboard(note)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in
+            followKeyboard(note)
+        }
         .onChange(of: browser.burnConfirmRequest) { _, _ in confirmBurn = true }
         .onChange(of: addressFocused) { _, focused in
             ReviewPrompt.addressEditing = focused || isEditingClassicAddress || isEditingCompactAddress
@@ -643,10 +667,42 @@ private struct TabContent: View {
                 chromeTipMessage = ChromeModeTips.topBarMessage
             }
         }
+        .confirmationDialog("Share", isPresented: $showShareChoices, titleVisibility: .visible) {
+            Button("Share Link") { showShare = true }
+            Button("Print") { printCurrentPage() }
+                .disabled(!tab.hasPage)
+            Button("Save as PDF") { saveCurrentPage(.pdf) }
+                .disabled(!tab.hasPage)
+            Button("Save as Web Page") { showWebPageFormats = true }
+                .disabled(!tab.hasPage)
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Save as Web Page", isPresented: $showWebPageFormats, titleVisibility: .visible) {
+            Button("Web Archive") { saveCurrentPage(.webArchive) }
+            Button("HTML") { saveCurrentPage(.html) }
+            Button("Cancel", role: .cancel) {}
+        }
         .sheet(isPresented: $showShare) {
             if let url = tab.url { ActivityShareSheet(items: [url]) }
         }
+        .sheet(isPresented: $showExportShare) {
+            if let exportShareURL {
+                ActivityShareSheet(items: [exportShareURL])
+            }
+        }
         .flameConfirmation(isPresented: $confirmBurn, browser: browser)
+    }
+
+    private func printCurrentPage() {
+        PageExportActions.printPage(in: tab)
+    }
+
+    private func saveCurrentPage(_ format: PageSaveFormat) {
+        Task { @MainActor in
+            guard let file = await PageExportActions.export(format, in: tab, store: browser) else { return }
+            exportShareURL = file
+            showExportShare = true
+        }
     }
 
     var body: some View {
@@ -761,14 +817,16 @@ private struct TabContent: View {
             }
             // The controls sit above the home indicator, clear of the rounded corners.
             // Build 37: while collapsed the pill also rises clear of the home indicator, in the same spring.
-            .padding(.bottom, bottomBarPadding)
+            .padding(.bottom, keyboardOverlap > 0 ? keyboardOverlap + 8 : bottomBarPadding)
             // Solid bars own their whole band. Floating controls only catch touches on themselves,
             // so the page stays live in the gaps between them.
             .solidHitArea(!bottomBarFloats)
             .background(ChromeHeightReader(key: BottomChromeHeightKey.self))
         }
-        // Immersive: the bar group runs to the physical bottom edge (the keyboard still lifts it).
+        // Immersive: the bar group runs to the physical bottom edge. Keyboard lift is applied explicitly
+        // so the bar moves once, with the keyboard, instead of jumping and then settling.
         .ignoresSafeArea(.container, edges: bottomBarFloats ? .bottom : [])
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onPreferenceChange(TopChromeHeightKey.self) { topChromeHeight = $0 }
         .onPreferenceChange(BottomChromeHeightKey.self) { height in
             // While the bar is collapsed the page keeps the full bar's inset, so the end of the page never
@@ -1114,7 +1172,7 @@ private struct TabContent: View {
                 kind: .forward
             ) { tab.goForward() }
         case .share:
-            control("Share page", icon: "square.and.arrow.up") { showShare = true }.disabled(tab.url == nil)
+            control("Share page", icon: "square.and.arrow.up") { showShareChoices = true }.disabled(tab.url == nil)
         case .tabs:
             tabsButton
         case .menu:
@@ -1165,7 +1223,7 @@ private struct TabContent: View {
         case .forward: tab.goForward()
         case .reload:
             tab.reloadOrStop()
-        case .share: showShare = true
+        case .share: showShareChoices = true
         case .tabs: sheet = .tabs
         case .newTab: browser.addTab()
         case .bookmarks: sheet = .library
@@ -1625,7 +1683,7 @@ private struct TabContent: View {
             }
         case .share:
             safariCircle(icon: "square.and.arrow.up", enabled: tab.url != nil, label: "Share page",
-                          quiet: quietAccentOn) { showShare = true }
+                          quiet: quietAccentOn) { showShareChoices = true }
         default:
             safariCircle(icon: toolbarSymbol(kind), enabled: isToolbarItemEnabled(kind), label: toolbarTitle(kind),
                           quiet: quietAccentOn) { performToolbarItem(kind) }
@@ -1807,7 +1865,7 @@ private struct TabContent: View {
             ) { tab.goForward() }
         case .share:
             compactCircle(icon: "square.and.arrow.up", enabled: tab.url != nil, label: "Share page") {
-                showShare = true
+                showShareChoices = true
             }
         case .tabs:
             compactCircle(icon: "square.on.square", enabled: true, label: "Tabs, \(browser.tabs.count) open") {
@@ -1932,9 +1990,8 @@ private struct TabContent: View {
 
     private func beginCompactAddressEditing() {
         address = CompactAddressChrome.editingPrefill(url: tab.url)
-        withMotion(.bar, reduceMotion: reduceMotion) {
-            isEditingCompactAddress = true
-        }
+        // The keyboard animation moves the bar. A second spring here made the open feel jumpy.
+        isEditingCompactAddress = true
         // Focus after the TextField is in the hierarchy.
         focusAddressFieldSelectingAll()
     }
@@ -2532,6 +2589,9 @@ private struct BrowserMenuSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var showShare = false
+    @State private var showWebPageFormats = false
+    @State private var showExportShare = false
+    @State private var exportShareURL: URL?
     @State private var confirmFlame = false
     @State private var showAllPageRows = false
     @AppStorage(MenuTopRow.storageKey) private var menuTopRowData = Data()
@@ -2579,6 +2639,51 @@ private struct BrowserMenuSheet: View {
                 ActivityShareSheet(items: [url])
             }
         }
+        .confirmationDialog("Save as Web Page", isPresented: $showWebPageFormats, titleVisibility: .visible) {
+            Button("Web Archive") { saveFromMenu(.webArchive) }
+            Button("HTML") { saveFromMenu(.html) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: $showExportShare) {
+            if let exportShareURL {
+                ActivityShareSheet(items: [exportShareURL])
+            }
+        }
+    }
+
+    private var printRow: some View {
+        Button {
+            let tab = browser.selected
+            dismiss()
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                if let tab { PageExportActions.printPage(in: tab) }
+            }
+        } label: { Label("Print", systemImage: "printer") }
+        .disabled(!hasPage)
+    }
+
+    private var savePDFRow: some View {
+        Button {
+            saveFromMenu(.pdf)
+        } label: { Label("Save as PDF", systemImage: "doc.richtext") }
+        .disabled(!hasPage)
+    }
+
+    private var saveWebPageRow: some View {
+        Button {
+            showWebPageFormats = true
+        } label: { Label("Save as Web Page", systemImage: "doc") }
+        .disabled(!hasPage)
+    }
+
+    private func saveFromMenu(_ format: PageSaveFormat) {
+        guard let tab = browser.selected, tab.hasPage else { return }
+        Task { @MainActor in
+            guard let file = await PageExportActions.export(format, in: tab, store: browser) else { return }
+            exportShareURL = file
+            showExportShare = true
+        }
     }
 
     private func privacyCardSection(_ tab: BrowserTab) -> some View {
@@ -2625,6 +2730,9 @@ private struct BrowserMenuSheet: View {
     private var pageSection: some View {
         Section {
             shareRow
+            printRow
+            savePDFRow
+            saveWebPageRow
             findRow
             readerRow
             translateRow
