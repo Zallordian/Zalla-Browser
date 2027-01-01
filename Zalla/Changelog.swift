@@ -15,6 +15,17 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.5",
+            name: "Print and Save",
+            highlights: [
+                "Print a page from the Menu or the share choices",
+                "Save as PDF keeps the whole page, not only the part on screen",
+                "Save as Web Page lets you keep a Web Archive or an HTML file"
+            ],
+            improvements: "Saved pages use the page title as the file name. A normal tab also keeps a copy in Downloads. A private tab only shares the file you choose to save.",
+            fixes: "Pages can be printed and saved from Zalla."
+        ),
+        ChangelogEntry(
             version: "1.0.4",
             name: "Clearer Blocking",
             highlights: [

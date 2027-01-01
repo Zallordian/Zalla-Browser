@@ -153,7 +153,7 @@ final class KurtBatchTests: XCTestCase {
     }
 
     func testMarketingVersionStaysOneOhFour() {
-        XCTAssertEqual(Changelog.releases.first?.version, "1.0.4")
+        XCTAssertEqual(Changelog.releases.first?.version, "1.0.5")
     }
 
     func testPrivacyGlanceDoesNotCallTheNewTabBlockingOff() {

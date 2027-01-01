@@ -172,6 +172,10 @@ private struct TabContent: View {
     @AppStorage(SwipeNavigation.storageKey) private var swipeNavigationOn = true
     @State private var address = ""
     @State private var showShare = false
+    @State private var showShareChoices = false
+    @State private var showWebPageFormats = false
+    @State private var showExportShare = false
+    @State private var exportShareURL: URL?
     @State private var confirmBurn = false
     @State private var showReaderSettings = false
     @State private var readerSettings = ReaderSettings.load()
@@ -384,7 +388,7 @@ private struct TabContent: View {
                     onDownloads: { sheet = .downloads },
                     onHistory: { sheet = .history },
                     onSettings: { sheet = .settings },
-                    onShare: { showShare = true },
+                    onShare: { showShareChoices = true },
                     onSelectTab: { chosen in browser.selectedID = chosen.id },
                     bottomChromeInset: bottomContentInset
                 )
@@ -643,10 +647,42 @@ private struct TabContent: View {
                 chromeTipMessage = ChromeModeTips.topBarMessage
             }
         }
+        .confirmationDialog("Share", isPresented: $showShareChoices, titleVisibility: .visible) {
+            Button("Share Link") { showShare = true }
+            Button("Print") { printCurrentPage() }
+                .disabled(!tab.hasPage)
+            Button("Save as PDF") { saveCurrentPage(.pdf) }
+                .disabled(!tab.hasPage)
+            Button("Save as Web Page") { showWebPageFormats = true }
+                .disabled(!tab.hasPage)
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Save as Web Page", isPresented: $showWebPageFormats, titleVisibility: .visible) {
+            Button("Web Archive") { saveCurrentPage(.webArchive) }
+            Button("HTML") { saveCurrentPage(.html) }
+            Button("Cancel", role: .cancel) {}
+        }
         .sheet(isPresented: $showShare) {
             if let url = tab.url { ActivityShareSheet(items: [url]) }
         }
+        .sheet(isPresented: $showExportShare) {
+            if let exportShareURL {
+                ActivityShareSheet(items: [exportShareURL])
+            }
+        }
         .flameConfirmation(isPresented: $confirmBurn, browser: browser)
+    }
+
+    private func printCurrentPage() {
+        PageExportActions.printPage(in: tab)
+    }
+
+    private func saveCurrentPage(_ format: PageSaveFormat) {
+        Task { @MainActor in
+            guard let file = await PageExportActions.export(format, in: tab, store: browser) else { return }
+            exportShareURL = file
+            showExportShare = true
+        }
     }
 
     var body: some View {
@@ -1114,7 +1150,7 @@ private struct TabContent: View {
                 kind: .forward
             ) { tab.goForward() }
         case .share:
-            control("Share page", icon: "square.and.arrow.up") { showShare = true }.disabled(tab.url == nil)
+            control("Share page", icon: "square.and.arrow.up") { showShareChoices = true }.disabled(tab.url == nil)
         case .tabs:
             tabsButton
         case .menu:
@@ -1165,7 +1201,7 @@ private struct TabContent: View {
         case .forward: tab.goForward()
         case .reload:
             tab.reloadOrStop()
-        case .share: showShare = true
+        case .share: showShareChoices = true
         case .tabs: sheet = .tabs
         case .newTab: browser.addTab()
         case .bookmarks: sheet = .library
@@ -1625,7 +1661,7 @@ private struct TabContent: View {
             }
         case .share:
             safariCircle(icon: "square.and.arrow.up", enabled: tab.url != nil, label: "Share page",
-                          quiet: quietAccentOn) { showShare = true }
+                          quiet: quietAccentOn) { showShareChoices = true }
         default:
             safariCircle(icon: toolbarSymbol(kind), enabled: isToolbarItemEnabled(kind), label: toolbarTitle(kind),
                           quiet: quietAccentOn) { performToolbarItem(kind) }
@@ -1807,7 +1843,7 @@ private struct TabContent: View {
             ) { tab.goForward() }
         case .share:
             compactCircle(icon: "square.and.arrow.up", enabled: tab.url != nil, label: "Share page") {
-                showShare = true
+                showShareChoices = true
             }
         case .tabs:
             compactCircle(icon: "square.on.square", enabled: true, label: "Tabs, \(browser.tabs.count) open") {
@@ -2532,6 +2568,9 @@ private struct BrowserMenuSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var showShare = false
+    @State private var showWebPageFormats = false
+    @State private var showExportShare = false
+    @State private var exportShareURL: URL?
     @State private var confirmFlame = false
     @State private var showAllPageRows = false
     @AppStorage(MenuTopRow.storageKey) private var menuTopRowData = Data()
@@ -2579,6 +2618,51 @@ private struct BrowserMenuSheet: View {
                 ActivityShareSheet(items: [url])
             }
         }
+        .confirmationDialog("Save as Web Page", isPresented: $showWebPageFormats, titleVisibility: .visible) {
+            Button("Web Archive") { saveFromMenu(.webArchive) }
+            Button("HTML") { saveFromMenu(.html) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: $showExportShare) {
+            if let exportShareURL {
+                ActivityShareSheet(items: [exportShareURL])
+            }
+        }
+    }
+
+    private var printRow: some View {
+        Button {
+            let tab = browser.selected
+            dismiss()
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                if let tab { PageExportActions.printPage(in: tab) }
+            }
+        } label: { Label("Print", systemImage: "printer") }
+        .disabled(!hasPage)
+    }
+
+    private var savePDFRow: some View {
+        Button {
+            saveFromMenu(.pdf)
+        } label: { Label("Save as PDF", systemImage: "doc.richtext") }
+        .disabled(!hasPage)
+    }
+
+    private var saveWebPageRow: some View {
+        Button {
+            showWebPageFormats = true
+        } label: { Label("Save as Web Page", systemImage: "doc") }
+        .disabled(!hasPage)
+    }
+
+    private func saveFromMenu(_ format: PageSaveFormat) {
+        guard let tab = browser.selected, tab.hasPage else { return }
+        Task { @MainActor in
+            guard let file = await PageExportActions.export(format, in: tab, store: browser) else { return }
+            exportShareURL = file
+            showExportShare = true
+        }
     }
 
     private func privacyCardSection(_ tab: BrowserTab) -> some View {
@@ -2625,6 +2709,9 @@ private struct BrowserMenuSheet: View {
     private var pageSection: some View {
         Section {
             shareRow
+            printRow
+            savePDFRow
+            saveWebPageRow
             findRow
             readerRow
             translateRow

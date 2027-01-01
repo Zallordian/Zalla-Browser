@@ -908,6 +908,27 @@ final class BrowserStore: ObservableObject {
         persistDownloads()
     }
 
+    /// Keeps a page export in Downloads. Private tabs skip this and only use the share sheet.
+    func rememberExportedFile(data: Data, filename: String, sourceURL: URL) {
+        do {
+            try DownloadsStore.prepareDirectories()
+            let destination = DownloadsStore.uniqueDestination(for: filename)
+            try data.write(to: destination.url, options: .atomic)
+            let record = DownloadRecord(
+                filename: destination.relative,
+                sourceURL: sourceURL,
+                localRelativePath: destination.relative,
+                byteCount: Int64(data.count),
+                state: .completed,
+                isPrivate: false
+            )
+            downloads.insert(record, at: 0)
+            persistDownloads()
+        } catch {
+            storageError = "The saved page could not be added to Downloads."
+        }
+    }
+
     private func persistDownloads() {
         do {
             try DownloadsStore.save(downloads)
