@@ -181,7 +181,8 @@ private struct TabContent: View {
     @State private var readerSettings = ReaderSettings.load()
     @State private var isEditingCompactAddress = false
     @State private var isEditingClassicAddress = false
-    @FocusState private var addressFocused: Bool
+    /// Plain state, not FocusState. The address field is a UIKit view, and FocusState drops when the text changes.
+    @State private var addressFocused = false
 
     @State private var holdKind: HoldRevealKind?
     @State private var holdItems: [HoldRevealItem] = []
@@ -205,6 +206,8 @@ private struct TabContent: View {
     @State private var bottomChromeHeight: CGFloat = 0
     /// Home indicator inset of the device, remembered while the keyboard is away (immersive layout).
     @State private var homeIndicatorInset: CGFloat = 0
+    /// How far the keyboard covers the bottom of the screen. The bar follows this in the keyboard's own animation.
+    @State private var keyboardOverlap: CGFloat = 0
     /// The color scheme actually applied for the status bar text. It follows `statusBarScheme`, but a switch between
     /// light and dark waits a moment so a page that flickers near mid gray does not flip the whole app back and forth.
     @State private var appliedStatusBarScheme: ColorScheme?
@@ -313,6 +316,17 @@ private struct TabContent: View {
             beginClassicAddressEditing()
         }
     }
+    /// Moves the bottom bar with the keyboard, using the keyboard's own duration.
+    private func followKeyboard(_ note: Notification) {
+        let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+        let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+        let overlap = KeyboardLift.overlap(screenHeight: UIScreen.main.bounds.height, keyboardMinY: end.minY)
+        let animation: Animation? = reduceMotion ? nil : .timingCurve(0.17, 0.59, 0.4, 1, duration: duration)
+        withAnimation(animation) {
+            keyboardOverlap = overlap
+        }
+    }
+
     private func tapCompactAddress() {
         if showsCollapsedToolbar {
             setToolbarCollapsed(false)
@@ -610,6 +624,12 @@ private struct TabContent: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             setToolbarCollapsed(false)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            followKeyboard(note)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in
+            followKeyboard(note)
+        }
         .onChange(of: browser.burnConfirmRequest) { _, _ in confirmBurn = true }
         .onChange(of: addressFocused) { _, focused in
             ReviewPrompt.addressEditing = focused || isEditingClassicAddress || isEditingCompactAddress
@@ -797,14 +817,16 @@ private struct TabContent: View {
             }
             // The controls sit above the home indicator, clear of the rounded corners.
             // Build 37: while collapsed the pill also rises clear of the home indicator, in the same spring.
-            .padding(.bottom, bottomBarPadding)
+            .padding(.bottom, keyboardOverlap > 0 ? keyboardOverlap + 8 : bottomBarPadding)
             // Solid bars own their whole band. Floating controls only catch touches on themselves,
             // so the page stays live in the gaps between them.
             .solidHitArea(!bottomBarFloats)
             .background(ChromeHeightReader(key: BottomChromeHeightKey.self))
         }
-        // Immersive: the bar group runs to the physical bottom edge (the keyboard still lifts it).
+        // Immersive: the bar group runs to the physical bottom edge. Keyboard lift is applied explicitly
+        // so the bar moves once, with the keyboard, instead of jumping and then settling.
         .ignoresSafeArea(.container, edges: bottomBarFloats ? .bottom : [])
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onPreferenceChange(TopChromeHeightKey.self) { topChromeHeight = $0 }
         .onPreferenceChange(BottomChromeHeightKey.self) { height in
             // While the bar is collapsed the page keeps the full bar's inset, so the end of the page never
@@ -1968,9 +1990,8 @@ private struct TabContent: View {
 
     private func beginCompactAddressEditing() {
         address = CompactAddressChrome.editingPrefill(url: tab.url)
-        withMotion(.bar, reduceMotion: reduceMotion) {
-            isEditingCompactAddress = true
-        }
+        // The keyboard animation moves the bar. A second spring here made the open feel jumpy.
+        isEditingCompactAddress = true
         // Focus after the TextField is in the hierarchy.
         focusAddressFieldSelectingAll()
     }

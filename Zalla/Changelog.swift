@@ -23,7 +23,7 @@ enum Changelog {
                 "Save as Web Page lets you keep a Web Archive or an HTML file"
             ],
             improvements: "Saved pages use the page title as the file name. A normal tab also keeps a copy in Downloads. A private tab only shares the file you choose to save.",
-            fixes: "Pages can be printed and saved from Zalla."
+            fixes: "Pages can be printed and saved from Zalla. Editing the address keeps the keyboard up after backspace or paste."
         ),
         ChangelogEntry(
             version: "1.0.4",

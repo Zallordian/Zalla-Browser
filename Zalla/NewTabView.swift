@@ -59,7 +59,8 @@ struct NewTabView: View {
     @State private var widgetTick = 0
     @State private var blockedTotal = PrivacyReport.lifetimeBlocked()
     @StateObject private var weatherModel = HomeWeatherModel()
-    @FocusState private var searchFocused: Bool
+    /// Plain state, not FocusState. The search field is a UIKit view, and FocusState drops when the text changes.
+    @State private var searchFocused = false
 
     private var theme: ZallaTheme {
         ZallaTheme.resolved(themeID: themeID, useCustom: useCustomAccent, customHex: customAccentHex)
