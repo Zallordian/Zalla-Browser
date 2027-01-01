@@ -122,6 +122,8 @@ struct ZallaApp: App {
                 // Save open tabs whenever Zalla leaves the foreground so a cold launch can restore them.
                 if phase != .active {
                     browser.saveSession()
+                    browser.flushLibrary()
+                    PrivacyReport.flush()
                     // Widgets pick up the latest accent, favorites, and Privacy Report totals.
                     syncWidgets()
                 }

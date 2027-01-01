@@ -140,7 +140,10 @@ final class BrowserStore: ObservableObject {
             forName: .zallaContentRulesChanged, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.tabs.forEach { $0.applyContentBlocking(for: $0.webView.url) }
+                self?.tabs.forEach { tab in
+                    guard tab.hasWebView else { return }
+                    tab.applyContentBlocking(for: tab.webView.url)
+                }
             }
         }
         // Listen for the keyboard from launch, so the toolbar collapse logic never misses the first one.
@@ -157,9 +160,10 @@ final class BrowserStore: ObservableObject {
             forName: .zallaScriptsChanged, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.tabs.forEach {
-                    $0.applyPageScripts(for: $0.webView.url)
-                    $0.applyForceDarkNow()
+                self?.tabs.forEach { tab in
+                    guard tab.hasWebView else { return }
+                    tab.applyPageScripts(for: tab.webView.url)
+                    tab.applyForceDarkNow()
                 }
             }
         }
@@ -198,7 +202,7 @@ final class BrowserStore: ObservableObject {
         if PrivateTabLock.isRequired(unlocked: ZallaUnlock.shared.isUnlocked) {
             privateLocked = true
             if let id = speaker.tabID, tabs.first(where: { $0.id == id })?.isPrivate == true { speaker.stop() }
-            for tab in tabs where tab.isPrivate {
+            for tab in tabs where tab.isPrivate && tab.hasWebView {
                 let webView = tab.webView
                 webView.pauseAllMediaPlayback { [weak self, weak webView] in
                     Task { @MainActor in
@@ -262,6 +266,7 @@ final class BrowserStore: ObservableObject {
     func closePrivateTabs() {
         speaker.stop()
         tabs.filter(\.isPrivate).forEach { tab in
+            guard tab.hasWebView else { return }
             tab.webView.pauseAllMediaPlayback {}
             tab.detachDialogs()
             tab.webView.stopLoading()
@@ -342,7 +347,7 @@ final class BrowserStore: ObservableObject {
 
     /// Sends web traffic through the user's proxy (or stops doing so) for normal and private tabs.
     func refreshProxy() {
-        ShieldRuntime.refreshProxy(privateStores: tabs.filter(\.isPrivate).map { $0.webView.configuration.websiteDataStore })
+        ShieldRuntime.refreshProxy(privateStores: tabs.filter { $0.isPrivate && $0.hasWebView }.map { $0.webView.configuration.websiteDataStore })
     }
 
     /// Build 39: Zalla came back to the foreground. The shown tab reloads quietly if iOS ended its page while away,
@@ -436,7 +441,8 @@ final class BrowserStore: ObservableObject {
         guard let snapshot = TabSession.load(), !snapshot.isEmpty else { return false }
         var restored: [BrowserTab] = []
         for entry in snapshot.tabs {
-            let tab = BrowserTab(isPrivate: false)
+            // Background restored tabs stay without a WKWebView until they are opened.
+            let tab = BrowserTab(isPrivate: false, deferWebView: true)
             configure(tab)
             tab.prepareRestore(from: entry)
             restored.append(tab)
@@ -478,11 +484,11 @@ final class BrowserStore: ObservableObject {
 
     func close(_ tab: BrowserTab) {
         let wasPrivate = tab.isPrivate
-        if wasPrivate { tab.webView.pauseAllMediaPlayback {} }
+        if wasPrivate, tab.hasWebView { tab.webView.pauseAllMediaPlayback {} }
         if speaker.tabID == tab.id { speaker.stop() }
         tab.capturePreview()
         tab.detachDialogs()
-        tab.webView.stopLoading()
+        if tab.hasWebView { tab.webView.stopLoading() }
         tabs.removeAll { $0.id == tab.id }
         if wasPrivate, !tabs.contains(where: \.isPrivate) {
             discardPrivateDownloads()
@@ -496,10 +502,10 @@ final class BrowserStore: ObservableObject {
         let snapshot = tabs
         let hadPrivate = snapshot.contains(where: \.isPrivate)
         for tab in snapshot {
-            if tab.isPrivate { tab.webView.pauseAllMediaPlayback {} }
+            if tab.isPrivate, tab.hasWebView { tab.webView.pauseAllMediaPlayback {} }
             tab.capturePreview()
             tab.detachDialogs()
-            tab.webView.stopLoading()
+            if tab.hasWebView { tab.webView.stopLoading() }
         }
         tabs.removeAll()
         if hadPrivate { discardPrivateDownloads() }
@@ -590,7 +596,7 @@ final class BrowserStore: ObservableObject {
         clearingData = true
         sessionSavingEnabled = false
         clearSavedSession()
-        let privateStores = tabs.filter(\.isPrivate).map { $0.webView.configuration.websiteDataStore }
+        let privateStores = tabs.filter { $0.isPrivate && $0.hasWebView }.map { $0.webView.configuration.websiteDataStore }
         MediaPermissionSession.memory.removeAll()
         LocationSettings.clearSiteChoices()
         HTTPSOnlySession.exceptions.removeAll()
@@ -598,8 +604,11 @@ final class BrowserStore: ObservableObject {
         PrivacyReport.clearHosts()
         defaults.removeObject(forKey: DesktopSitePreference.storageKey)
         speaker.stop()
-        tabs.forEach { $0.webView.pauseAllMediaPlayback {} }
-        tabs.forEach { $0.webView.stopLoading() }
+        tabs.forEach { tab in
+            guard tab.hasWebView else { return }
+            tab.webView.pauseAllMediaPlayback {}
+            tab.webView.stopLoading()
+        }
         discardPrivateDownloads()
         clearHistory()
         await eraseSiteData(in: privateStores)
@@ -663,8 +672,11 @@ final class BrowserStore: ObservableObject {
         PrivacyReport.clearHosts()
         UserDefaults.standard.removeObject(forKey: DesktopSitePreference.storageKey)
         speaker.stop()
-        tabs.forEach { $0.webView.pauseAllMediaPlayback {} }
-        tabs.forEach { $0.webView.stopLoading() }
+        tabs.forEach { tab in
+            guard tab.hasWebView else { return }
+            tab.webView.pauseAllMediaPlayback {}
+            tab.webView.stopLoading()
+        }
         let closing = tabs
         tabs.removeAll()
         selectedID = nil
@@ -691,7 +703,10 @@ final class BrowserStore: ObservableObject {
         HTTPSOnlySession.exceptions.removeAll()
         PageZoom.save([:])
         speaker.stop()
-        tabs.forEach { $0.webView.stopLoading() }
+        tabs.forEach { tab in
+            guard tab.hasWebView else { return }
+            tab.webView.stopLoading()
+        }
         let closing = tabs
         tabs.removeAll()
         selectedID = nil
@@ -901,15 +916,32 @@ final class BrowserStore: ObservableObject {
         }
     }
 
+    private let libraryWriteQueue = DispatchQueue(label: "zalla.library.write", qos: .utility)
+    private var libraryWriteGeneration = 0
+
     private func save() {
         // Build 40: a library that failed to load is never overwritten with empty lists.
         guard !libraryReadFailed else { return }
-        do {
-            let data = try JSONEncoder().encode(Library(bookmarks: bookmarks, history: history))
-            try data.write(to: fileURL, options: LibraryBackup.writeOptions)
-        } catch {
-            storageError = "Your changes could not be saved. \(error.localizedDescription)"
+        let library = Library(bookmarks: bookmarks, history: history)
+        let url = fileURL
+        libraryWriteGeneration += 1
+        let token = libraryWriteGeneration
+        libraryWriteQueue.async { [weak self] in
+            do {
+                let data = try JSONEncoder().encode(library)
+                try data.write(to: url, options: LibraryBackup.writeOptions)
+            } catch {
+                Task { @MainActor in
+                    guard let self, token == self.libraryWriteGeneration else { return }
+                    self.storageError = "Your changes could not be saved. \(error.localizedDescription)"
+                }
+            }
         }
+    }
+
+    /// Waits for the latest bookmarks and history write. Used when Zalla leaves the foreground.
+    func flushLibrary() {
+        libraryWriteQueue.sync {}
     }
 }
 
@@ -1016,7 +1048,11 @@ final class DialogGate {
 final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     let id = UUID()
     let isPrivate: Bool
-    let webView: WKWebView
+    /// Created on first use. Restored background tabs stay empty until they are opened.
+    var webView: WKWebView { ensureWebView() }
+    var hasWebView: Bool { storedWebView != nil }
+    private var storedWebView: WKWebView?
+    private let popupConfiguration: WKWebViewConfiguration?
     @Published var title = "New tab"
     @Published var url: URL?
     /// Build 43: page load progress lives in its own small object, so only the loading line redraws on each tick,
@@ -1146,8 +1182,19 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     private var privatePageZoom: [String: Double] = [:]
 
     /// Popups keep WebKit's data store and process, then get a fresh script controller of their own.
-    init(isPrivate: Bool, configuration popupConfiguration: WKWebViewConfiguration? = nil) {
+    init(isPrivate: Bool, configuration popupConfiguration: WKWebViewConfiguration? = nil, deferWebView: Bool = false) {
         self.isPrivate = isPrivate
+        self.popupConfiguration = popupConfiguration
+        super.init()
+        if !(deferWebView && popupConfiguration == nil) {
+            _ = ensureWebView()
+        }
+    }
+
+    /// Builds the tab's web view the first time something needs it, then keeps it.
+    @discardableResult
+    private func ensureWebView() -> WKWebView {
+        if let storedWebView { return storedWebView }
         let configuration: WKWebViewConfiguration
         var newController: WKUserContentController?
         if let popupConfiguration {
@@ -1172,8 +1219,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             configuration.userContentController = controller
             newController = controller
         }
-        webView = ZallaWebView(frame: .zero, configuration: configuration)
-        super.init()
+        let created = ZallaWebView(frame: .zero, configuration: configuration)
+        storedWebView = created
         if let newController {
             scriptHandlerProxy.delegate = self
             // Build 40: the image hold lives in Zalla's own script world, so page scripts can neither see nor post to it.
@@ -1189,25 +1236,26 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         if newController != nil {
             applyPageScripts(for: nil)
         }
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.isFindInteractionEnabled = true
-        EdgeNavigation.install(on: webView, tab: self, enabled: SwipeNavigation.isEnabled)
+        created.navigationDelegate = self
+        created.uiDelegate = self
+        created.isFindInteractionEnabled = true
+        EdgeNavigation.install(on: created, tab: self, enabled: SwipeNavigation.isEnabled)
         // Swiping down on the page drags the keyboard away, like Safari.
-        webView.scrollView.keyboardDismissMode = .interactive
+        created.scrollView.keyboardDismissMode = .interactive
         setPullToRefresh(PullToRefresh.isEnabled)
         // No page color yet. Leave the gutters clear so a light page is not covered by the dark system
         // canvas. Once a color arrives, BrowserView paints it and the system scroll-edge bands stay hidden.
-        PageBackdrop.apply(sample: nil, to: webView)
+        PageBackdrop.apply(sample: nil, to: created)
         observations = [
-            webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in self?.refresh() },
-            webView.observe(\.isLoading, options: [.new]) { [weak self] _, _ in self?.refresh() },
-            webView.observe(\.url, options: [.new]) { [weak self] _, _ in self?.refresh() },
-            webView.observe(\.title, options: [.new]) { [weak self] _, _ in self?.refresh() },
-            webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in self?.refresh() },
-            webView.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in self?.refresh() },
-            webView.observe(\.hasOnlySecureContent, options: [.new]) { [weak self] _, _ in self?.refresh() }
+            created.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            created.observe(\.isLoading, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            created.observe(\.url, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            created.observe(\.title, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            created.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            created.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            created.observe(\.hasOnlySecureContent, options: [.new]) { [weak self] _, _ in self?.refresh() }
         ]
+        return created
     }
 
     /// Installs Zalla's scripts for the page about to load: the image export hook always, plus Privacy Shield,
@@ -1241,9 +1289,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             if BraveSearchNotice.hidesNotice(for: url) {
                 controller.addUserScript(WKUserScript(
                     source: BraveSearchNotice.hideScript, injectionTime: .atDocumentStart, forMainFrameOnly: true
-                ))
-                controller.addUserScript(WKUserScript(
-                    source: BraveSearchNotice.hideScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true
                 ))
             }
             // iOS 17 to 25 cannot shrink the layout viewport, so bottom-fixed banners are lifted in the page.
@@ -1517,17 +1562,32 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// Counts a request only when blocking is on and the URL matches an active block rule.
     private func considerTrackerBlock(_ body: Any) {
         guard !isPrivate, let report = TrackerBlockWatch.report(from: body) else { return }
-        let page = webView.url ?? url
+        let page = storedWebView?.url ?? url
         let blockingOn = ContentBlocker.shared.settings.shouldBlock(url: page)
+        guard blockingOn else { return }
+        if let page, report.url == page { return }
+        let key = report.url.absoluteString
+        guard !trackerTally.seen.contains(key) else { return }
         let matcher = ContentBlocker.shared.trackerMatcher
-        if trackerTally.consider(
-            url: report.url,
-            pageURL: page,
-            resourceType: report.type,
-            matcher: matcher,
-            blockingOn: blockingOn
-        ) {
-            PrivacyReport.record(.trackerBlocked, host: page?.host)
+        let resourceURL = report.url
+        let resourceType = report.type
+        Task.detached(priority: .utility) { [weak self] in
+            let blocked = matcher.blocks(url: resourceURL, pageURL: page, resourceType: resourceType)
+            await MainActor.run {
+                guard let self else { return }
+                let currentPage = self.storedWebView?.url ?? self.url
+                guard currentPage == page else { return }
+                if self.trackerTally.consider(
+                    url: resourceURL,
+                    pageURL: page,
+                    resourceType: resourceType,
+                    matcher: matcher,
+                    blockingOn: true,
+                    blocked: blocked
+                ) {
+                    PrivacyReport.record(.trackerBlocked, host: page?.host)
+                }
+            }
         }
     }
 
@@ -1598,7 +1658,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// Skips tabs that are private, still loading, playing media, or using the camera or microphone.
     func sleep() {
         // Popups keep their opener link only while loaded, so tabs opened by a page stay awake.
-        guard !isPrivate, openerID == nil, hasPage, !isSleeping, pendingRestore == nil, !isReaderActive, !isLoading,
+        guard hasWebView, !isPrivate, openerID == nil, hasPage, !isSleeping, pendingRestore == nil, !isReaderActive, !isLoading,
               httpsFallback == nil, !isPickingElement,
               let current = webView.url, TabSession.isRestorable(current),
               webView.cameraCaptureState == .none,
@@ -1656,7 +1716,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             )
         }
         // Reader pages are local HTML, so save only the original URL for them.
-        let state = (isPrivate || isReaderActive) ? nil : webView.interactionState as? Data
+        let state = (isPrivate || isReaderActive || !hasWebView) ? nil : webView.interactionState as? Data
         return TabSession.Source(
             isPrivate: isPrivate,
             url: hasPage ? url : nil,
@@ -1737,6 +1797,11 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             gestureClock.didDismiss()
         }
         cancelOpenDialogs()
+        guard hasWebView else {
+            previewImage = nil
+            transitionSnapshot = nil
+            return
+        }
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -1768,6 +1833,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     /// calling alert() after the tab is gone is answered by WebKit instead of shown. This web view only.
     func detachDialogs() {
         cancelOpenDialogs()
+        guard hasWebView else { return }
         webView.uiDelegate = nil
     }
 
@@ -1782,7 +1848,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     }
 
     func capturePreview() {
-        guard hasPage, !isLoading else { return }
+        guard hasWebView, hasPage, !isLoading else { return }
         if let lastSnapshotAt, Date().timeIntervalSince(lastSnapshotAt) < 1.5 { return }
         lastSnapshotAt = Date()
         let config = WKSnapshotConfiguration()
@@ -2169,16 +2235,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         endPullRefresh()
         refreshPageCanvas()
-        // Brave paints the metrics toast after load. Run the hide again once the page is up.
+        // Brave paints the metrics toast after load. The injected observer keeps it hidden after this pass.
         BraveSearchNotice.apply(to: webView)
         applyForceDarkNow()
         isPageTranslated = false
-        for delay in [0.6, 1.4, 2.4] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self else { return }
-                BraveSearchNotice.apply(to: self.webView)
-            }
-        }
         for delay in [0.4, 1.1, 2.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 self?.refreshVisibleEdge(afterScreenUpdates: true)

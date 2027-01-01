@@ -21,7 +21,7 @@ struct MenuPrivacyCard: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 8) {
-                    MenuStatTile(value: counts.trackerBlocked, label: "Trackers blocked")
+                    MenuStatTile(value: counts.trackerBlocked, label: "Ads and trackers")
                     MenuStatTile(value: counts.blocks, label: "Blocks")
                 }
                 HStack(alignment: .top, spacing: 8) {

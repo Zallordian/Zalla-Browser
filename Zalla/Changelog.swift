@@ -15,6 +15,17 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.3",
+            name: "Faster and Clearer",
+            highlights: [
+                "Home and New Tab show a lifetime count of ads and trackers blocked. The total grows over time and opens the privacy report",
+                "The ads and trackers counter now matches the active block lists, including common ad networks",
+                "Startup is quicker, and search pages stay smoother while Zalla hides the Brave Search usage notice"
+            ],
+            improvements: "Site icons load a few at a time, with shortcuts first, and Zalla remembers sites that only offer a small icon so the next launch does not fetch them again. Tracker matching and bookmark saves stay off the main thread, so typing and scrolling stay responsive.",
+            fixes: "The tracker counter no longer misses bundled ad and tracker hosts. Brave Search pages no longer scan every element on each change. Restored background tabs wait to open a web view until you switch to them."
+        ),
+        ChangelogEntry(
             version: "1.0.2",
             name: "Clear Search",
             highlights: [

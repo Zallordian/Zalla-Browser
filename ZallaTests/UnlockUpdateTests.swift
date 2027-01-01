@@ -35,10 +35,10 @@ final class UnlockUpdateTests: XCTestCase {
         XCTAssertFalse(AboutLinks.showsStory)
     }
 
-    func testChangelogStillLeadsWithOneOhTwo() {
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.2", "1.0.1", "1.0"])
+    func testChangelogStillLeadsWithOneOhThree() {
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.3", "1.0.2", "1.0.1", "1.0"])
         let latest = Changelog.releases[0]
-        XCTAssertEqual(latest.name, "Clear Search")
+        XCTAssertEqual(latest.name, "Faster and Clearer")
         XCTAssertFalse((latest.highlights + [latest.improvements, latest.fixes]).joined().contains("\u{2014}"))
     }
 

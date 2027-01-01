@@ -412,18 +412,39 @@ final class FaviconStore: ObservableObject {
     private var memorySide: [String: Int] = [:]
     private var inFlight: Set<String> = []
     private var lastFetch: [String: Date] = [:]
+    /// Last lookup for each host, including failed and small-icon results, kept across launches.
+    private var lookups: [String: LookupRecord] = [:]
     private var allowedHosts: Set<String> = []
+    private var prefetchTask: Task<Void, Never>?
+    private var prefetchGeneration = 0
+    /// Prefetch publishes many icons. Hold revision bumps until that batch finishes.
+    private var coalesceRevision = false
+    private var pendingRevision = false
     let directory: URL
     /// Icons are refreshed at most once a day per host.
     static let refreshInterval: TimeInterval = 24 * 60 * 60
-    static let maxBytes = 512 * 1024
-    static let side: CGFloat = 256
+    nonisolated static let maxBytes = 512 * 1024
+    nonisolated static let side: CGFloat = 256
+    /// Prefetch never opens more than this many site lookups at once.
+    static let prefetchConcurrency = 4
     private let injectedSession: URLSession?
+    private let diskQueue = DispatchQueue(label: "zalla.favicons.disk", qos: .utility)
+
+    struct LookupRecord: Codable, Equatable {
+        var fetchedAt: Date
+        var outcome: String
+        var side: Int
+    }
 
     init(directory: URL? = nil, session: URLSession? = nil) {
         self.directory = directory ?? (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory).appendingPathComponent("Favicons", isDirectory: true)
         self.injectedSession = session
+        loadLookups()
+    }
+
+    private var lookupsURL: URL {
+        directory.appendingPathComponent("lookups.json")
     }
 
     private lazy var session: URLSession = {
@@ -475,20 +496,25 @@ final class FaviconStore: ObservableObject {
     func store(_ image: UIImage, for key: String, sourceSide: Int) {
         memory[key] = image
         memorySide[key] = sourceSide
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        if let png = image.pngData() { try? png.write(to: fileURL(for: key), options: .atomic) }
-        try? String(sourceSide).write(to: sideURL(for: key), atomically: true, encoding: .utf8)
+        persistIcon(image, for: key, sourceSide: sourceSide, wait: true)
+        rememberLookup(key: key, outcome: sourceSide >= FaviconPicker.crispSide ? "crisp" : "small", side: sourceSide)
         lastFetch[key] = Date()
-        revision += 1
+        bumpRevision()
     }
 
     func removeAll() {
+        prefetchTask?.cancel()
+        prefetchTask = nil
+        prefetchGeneration += 1
+        coalesceRevision = false
+        pendingRevision = false
         memory.removeAll()
         memorySide.removeAll()
         lastFetch.removeAll()
+        lookups.removeAll()
         inFlight.removeAll()
         try? FileManager.default.removeItem(at: directory)
-        revision += 1
+        bumpRevision()
     }
 
     func remember(shortcuts: [HomeShortcut], bookmarks: [SavedPage], history: [SavedPage]) {
@@ -526,16 +552,32 @@ final class FaviconStore: ObservableObject {
     }
 
     /// Looks up icons for shortcuts, bookmarks, and pages opened in a normal tab.
+    /// Visible shortcuts go first, and only a few lookups run at once.
     func prefetchKnownSites(shortcuts: [HomeShortcut], bookmarks: [SavedPage], history: [SavedPage]) {
         guard FaviconSettings.isEnabled() else { return }
         remember(shortcuts: shortcuts, bookmarks: bookmarks, history: history)
         var seen = Set<String>()
-        let urls = shortcuts.compactMap(\.url) + bookmarks.map(\.url) + history.map(\.url)
-        for url in urls {
+        var urls: [URL] = []
+        for url in shortcuts.compactMap(\.url) + bookmarks.map(\.url) + history.map(\.url) {
             guard let key = FaviconPicker.key(for: url.host), seen.insert(key).inserted else { continue }
-            if hasCrispIcon(for: url.host) { continue }
-            Task { await fetchFromSite(url, force: false) }
+            if !needsLookup(for: key, host: url.host, force: false) { continue }
+            urls.append(url)
         }
+        prefetchTask?.cancel()
+        prefetchGeneration += 1
+        let token = prefetchGeneration
+        coalesceRevision = true
+        prefetchTask = Task { [weak self] in
+            await self?.runPrefetch(urls)
+            guard let self, token == self.prefetchGeneration else { return }
+            self.finishPrefetchRevision()
+        }
+    }
+
+    /// Hosts whose last lookup is still fresh, including sites that only served a small icon or failed.
+    func hasFreshLookup(for host: String?) -> Bool {
+        guard let key = FaviconPicker.key(for: host), let record = lookups[key] else { return false }
+        return Date().timeIntervalSince(record.fetchedAt) < Self.refreshInterval
     }
 
     func hasCrispIcon(for host: String?) -> Bool {
@@ -544,9 +586,108 @@ final class FaviconStore: ObservableObject {
 
     private func needsLookup(for key: String, host: String?, force: Bool) -> Bool {
         if force { return true }
-        if !hasCrispIcon(for: host) { return true }
-        if let last = lastFetch[key], Date().timeIntervalSince(last) < Self.refreshInterval { return false }
+        let last = lastFetch[key] ?? lookups[key]?.fetchedAt
+        if hasCrispIcon(for: host) {
+            if let last, Date().timeIntervalSince(last) >= Self.refreshInterval { return true }
+            return false
+        }
+        if let last, Date().timeIntervalSince(last) < Self.refreshInterval {
+            return false
+        }
         return true
+    }
+
+    private func runPrefetch(_ urls: [URL]) async {
+        guard !urls.isEmpty else { return }
+        await withTaskGroup(of: Void.self) { group in
+            var next = 0
+            let limit = min(Self.prefetchConcurrency, urls.count)
+            func enqueue() {
+                guard next < urls.count else { return }
+                let url = urls[next]
+                next += 1
+                group.addTask { @MainActor in
+                    await self.fetchFromSite(url, force: false)
+                }
+            }
+            for _ in 0..<limit { enqueue() }
+            for await _ in group {
+                if Task.isCancelled { break }
+                enqueue()
+            }
+        }
+    }
+
+    private func bumpRevision() {
+        if coalesceRevision {
+            pendingRevision = true
+            return
+        }
+        revision += 1
+    }
+
+    private func finishPrefetchRevision() {
+        coalesceRevision = false
+        guard pendingRevision else { return }
+        pendingRevision = false
+        revision += 1
+    }
+
+    private func rememberLookup(key: String, outcome: String, side: Int) {
+        lookups[key] = LookupRecord(fetchedAt: Date(), outcome: outcome, side: side)
+        lastFetch[key] = lookups[key]?.fetchedAt
+        persistLookups()
+    }
+
+    private func loadLookups() {
+        guard let data = try? Data(contentsOf: lookupsURL),
+              let decoded = try? JSONDecoder().decode([String: LookupRecord].self, from: data) else { return }
+        lookups = decoded
+        for (key, record) in decoded {
+            lastFetch[key] = record.fetchedAt
+        }
+    }
+
+    private func persistLookups() {
+        let snapshot = lookups
+        let url = lookupsURL
+        let folder = directory
+        diskQueue.sync {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if let data = try? JSONEncoder().encode(snapshot) {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
+    }
+
+    private func persistIcon(_ image: UIImage, for key: String, sourceSide: Int, wait: Bool) {
+        let file = fileURL(for: key)
+        let sideFile = sideURL(for: key)
+        let folder = directory
+        let work = {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if let png = image.pngData() { try? png.write(to: file, options: .atomic) }
+            try? String(sourceSide).write(to: sideFile, atomically: true, encoding: .utf8)
+        }
+        if wait {
+            diskQueue.sync(execute: work)
+        } else {
+            diskQueue.async(execute: work)
+        }
+    }
+
+    private func persistIconOffMain(_ image: UIImage, for key: String, sourceSide: Int) async {
+        let file = fileURL(for: key)
+        let sideFile = sideURL(for: key)
+        let folder = directory
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            diskQueue.async {
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                if let png = image.pngData() { try? png.write(to: file, options: .atomic) }
+                try? String(sourceSide).write(to: sideFile, atomically: true, encoding: .utf8)
+                continuation.resume()
+            }
+        }
     }
 
     private func fetch(pageURL: URL, links: [[String: String]], force: Bool) async {
@@ -588,8 +729,8 @@ final class FaviconStore: ObservableObject {
         var links: [[String: String]] = []
         if let page = await downloadHTML(start) {
             documentURL = page.url
-            links = FaviconPicker.links(fromHTML: page.html)
-            let base = FaviconPicker.documentURL(fromHTML: page.html, pageURL: page.url)
+            links = await Self.parseLinks(fromHTML: page.html)
+            let base = await Self.parseDocumentURL(fromHTML: page.html, pageURL: page.url)
             if base != page.url {
                 links = links.map { link in
                     var copy = link
@@ -626,13 +767,16 @@ final class FaviconStore: ObservableObject {
         // A subdomain such as mail.proton.me may hide its icons; the parent site often still lists them.
         for parent in FaviconPicker.lookupPageURLs(for: documentURL).dropFirst() {
             guard let page = await downloadHTML(parent) else { continue }
-            let parentLinks = FaviconPicker.links(fromHTML: page.html)
-            let parentDoc = FaviconPicker.documentURL(fromHTML: page.html, pageURL: page.url)
+            let parentLinks = await Self.parseLinks(fromHTML: page.html)
+            let parentDoc = await Self.parseDocumentURL(fromHTML: page.html, pageURL: page.url)
             let parentOrder = FaviconPicker.ordered(
                 FaviconPicker.candidates(from: parentLinks.filter { !($0["rel"] ?? "").contains("manifest") }, pageURL: parentDoc),
                 pageURL: parentDoc
             )
             if await storeBestIcon(from: parentOrder, key: key) { return }
+        }
+        if lookups[key] == nil {
+            rememberLookup(key: key, outcome: "failed", side: cachedSide(for: key))
         }
     }
 
@@ -644,24 +788,48 @@ final class FaviconStore: ObservableObject {
         for url in urls.prefix(16) {
             guard let data = await download(url, accept: FaviconPicker.imageAccept),
                   FaviconPicker.looksLikeImage(data),
-                  let decoded = Self.decode(data) else { continue }
+                  let decoded = await Self.decodeOffMain(data) else { continue }
             if decoded.sourceSide > bestSide {
                 bestImage = decoded.image
                 bestSide = decoded.sourceSide
             }
             if bestSide >= FaviconPicker.crispSide, let bestImage {
-                store(bestImage, for: key, sourceSide: bestSide)
+                await publish(bestImage, for: key, sourceSide: bestSide)
                 return true
             }
         }
         if let bestImage, bestSide >= 8 {
-            // Keep a small icon rather than a monogram, but leave the host eligible for a later crisp fetch.
+            // Keep a small icon rather than a monogram. The lookup is remembered so launch does not refetch it.
             if cachedSide(for: key) < bestSide {
-                store(bestImage, for: key, sourceSide: bestSide)
+                await publish(bestImage, for: key, sourceSide: bestSide)
+            } else {
+                rememberLookup(key: key, outcome: "small", side: bestSide)
             }
             return bestSide >= FaviconPicker.crispSide
         }
         return false
+    }
+
+    private func publish(_ image: UIImage, for key: String, sourceSide: Int) async {
+        memory[key] = image
+        memorySide[key] = sourceSide
+        // Refresh the UI as soon as the icon is in memory. Disk writes stay off the main thread.
+        bumpRevision()
+        await persistIconOffMain(image, for: key, sourceSide: sourceSide)
+        rememberLookup(key: key, outcome: sourceSide >= FaviconPicker.crispSide ? "crisp" : "small", side: sourceSide)
+        lastFetch[key] = Date()
+    }
+
+    nonisolated private static func parseLinks(fromHTML html: String) async -> [[String: String]] {
+        await Task.detached(priority: .utility) {
+            FaviconPicker.links(fromHTML: html)
+        }.value
+    }
+
+    nonisolated private static func parseDocumentURL(fromHTML html: String, pageURL: URL) async -> URL {
+        await Task.detached(priority: .utility) {
+            FaviconPicker.documentURL(fromHTML: html, pageURL: pageURL)
+        }.value
     }
 
     /// HTML can be larger than an icon. Only the document is kept, unpacked if the site gzipped it.
@@ -673,7 +841,9 @@ final class FaviconStore: ObservableObject {
         let data = FaviconPicker.uncompressed(result.0)
         guard let http = result.1 as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               data.count > 0, data.count <= FaviconPicker.maxHTMLBytes else { return nil }
-        let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+        let html = await Task.detached(priority: .utility) { () -> String? in
+            String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+        }.value
         guard let html, !html.isEmpty else { return nil }
         return (http.url ?? url, html)
     }
@@ -693,7 +863,15 @@ final class FaviconStore: ObservableObject {
 
     /// PNG, ICO, JPEG, GIF, and WebP decode natively. The largest ICO frame is kept so a 16px stamp is not scaled up.
     /// SVG does not decode here, so it simply fails and the next one is tried.
-    static func decode(_ data: Data) -> (image: UIImage, sourceSide: Int)? {
+    nonisolated static func decodeOffMain(_ data: Data) async -> (image: UIImage, sourceSide: Int)? {
+        await Task.detached(priority: .utility) {
+            decode(data)
+        }.value
+    }
+
+    /// PNG, ICO, JPEG, GIF, and WebP decode natively. The largest ICO frame is kept so a 16px stamp is not scaled up.
+    /// SVG does not decode here, so it simply fails and the next one is tried.
+    nonisolated static func decode(_ data: Data) -> (image: UIImage, sourceSide: Int)? {
         let payload = FaviconPicker.uncompressed(data)
         guard FaviconPicker.looksLikeImage(payload) else { return nil }
         guard let image = largestBitmap(from: payload) ?? UIImage(data: payload),
@@ -710,7 +888,7 @@ final class FaviconStore: ObservableObject {
         return (rendered, sourceSide)
     }
 
-    private static func largestBitmap(from data: Data) -> UIImage? {
+    nonisolated private static func largestBitmap(from data: Data) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let count = CGImageSourceGetCount(source)
         var best: CGImage?

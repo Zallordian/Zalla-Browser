@@ -37,6 +37,8 @@ final class ContentBlocker: ObservableObject {
     private var currentIdentifiers: Set<String> = []
     private var rebuildTask: Task<Void, Never>?
     private var generation = 0
+    /// Last rule-list fingerprint used to build `trackerMatcher`. Unchanged lists skip a rebuild.
+    private var matcherFingerprint = ""
     /// Rule list identifiers last applied to each content controller. Popups share their
     /// opener's controller, so this is tracked per controller rather than per tab.
     private let applied = NSMapTable<WKUserContentController, NSArray>.weakToStrongObjects()
@@ -173,23 +175,37 @@ final class ContentBlocker: ObservableObject {
             }
         }
         guard token == generation, !Task.isCancelled else { return }
+        await rebuildTrackerMatcher(from: sources)
+        guard token == generation, !Task.isCancelled else { return }
         activeLists = lists
         currentIdentifiers = Set(sources.map(\.identifier))
         status = failed ? .failed : .ready
         rebuildTask = nil
-        await rebuildTrackerMatcher(from: sources)
         NotificationCenter.default.post(name: .zallaContentRulesChanged, object: nil)
         await removeStaleLists(in: store)
     }
 
     private func rebuildTrackerMatcher(from sources: [Source]) async {
-        var matcher = TrackerBlockMatcher.empty
-        matcher.customBlockedHosts = settings.customBlockedHosts
-        for source in sources {
-            guard let json = await Self.json(for: source) else { continue }
-            matcher.add(rules: TrackerBlockMatcher.parse(json: json))
+        let fingerprint = sources.map(\.identifier).joined(separator: "|")
+            + "|custom:" + settings.customBlockedHosts.joined(separator: ",")
+        if fingerprint == matcherFingerprint,
+           !trackerMatcher.blockedHosts.isEmpty || !trackerMatcher.blockRules.isEmpty || !trackerMatcher.customBlockedHosts.isEmpty {
+            return
         }
+        var jsonLists: [String] = []
+        jsonLists.reserveCapacity(sources.count)
+        for source in sources {
+            if Task.isCancelled { return }
+            if let json = await Self.json(for: source) {
+                jsonLists.append(json)
+            }
+        }
+        let custom = settings.customBlockedHosts
+        let matcher = await Task.detached(priority: .utility) {
+            TrackerBlockMatcher.build(jsonLists: jsonLists, customBlockedHosts: custom)
+        }.value
         trackerMatcher = matcher
+        matcherFingerprint = fingerprint
     }
 
     /// True when this request matches an active block rule for the page.

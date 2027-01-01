@@ -57,6 +57,7 @@ struct NewTabView: View {
     @State private var showWidgetCustomize = false
     @State private var showNewTabEdit = false
     @State private var widgetTick = 0
+    @State private var blockedTotal = PrivacyReport.lifetimeBlocked()
     @StateObject private var weatherModel = HomeWeatherModel()
     @FocusState private var searchFocused: Bool
 
@@ -148,9 +149,13 @@ struct NewTabView: View {
                     history: browser.history
                 )
             }
+            blockedTotal = PrivacyReport.lifetimeBlocked()
         }
         .onReceive(NotificationCenter.default.publisher(for: HomeWeatherSettings.didChange)) { _ in
             weatherModel.refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zallaPrivacyReportChanged)) { _ in
+            blockedTotal = PrivacyReport.lifetimeBlocked()
         }
         // Settings can reset the list while this page is still showing underneath.
         .onChange(of: storedShortcuts) { _, _ in
@@ -637,7 +642,8 @@ struct NewTabView: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 8) {
+            blockedCountPill
             if tab.isPrivate {
                 Label("Private", systemImage: "eye.slash")
                     .font(.caption.weight(.semibold))
@@ -645,10 +651,39 @@ struct NewTabView: View {
                     .padding(.vertical, 6)
                     .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
             }
-            Spacer()
+            Spacer(minLength: 8)
             editMenu
         }
         .padding(.top, HomeLayout.headerTopPadding)
+    }
+
+    /// Lifetime ads and trackers blocked. Sits on the same row as the pencil so the home layout stays tight.
+    private var blockedCountPill: some View {
+        Button(action: onPrivacyReport) {
+            HStack(spacing: 6) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(theme.primary)
+                Text(HomeBlockedCount.label(blockedTotal))
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(wallpaperInk ?? Color.primary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+            .background(Capsule().fill(pencilBacking))
+            .overlay(Capsule().strokeBorder(pencilRing, lineWidth: 0.75))
+            .environment(\.colorScheme, pencilUsesLightInk ? .dark : .light)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(HomeBlockedCount.accessibilityLabel(blockedTotal))
+        .accessibilityHint("Opens the privacy report")
+        .accessibilityIdentifier("home.blockedCount")
     }
 
     /// The one control in the corner. It sits on a material circle with a soft shadow so it reads on
@@ -828,6 +863,18 @@ struct NewTabView: View {
             bookmarks: browser.bookmarks,
             history: browser.history
         )
+    }
+}
+
+/// Compact lifetime total for the Home and New Tab header.
+enum HomeBlockedCount {
+    static func label(_ count: Int) -> String {
+        "\(count.formatted()) blocked"
+    }
+
+    static func accessibilityLabel(_ count: Int) -> String {
+        if count == 1 { return "1 ad or tracker blocked" }
+        return "\(count.formatted()) ads and trackers blocked"
     }
 }
 
