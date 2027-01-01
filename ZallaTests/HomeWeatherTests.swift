@@ -43,7 +43,7 @@ final class HomeWeatherTests: XCTestCase {
         XCTAssertTrue(yaml.contains("com.apple.developer.weatherkit: true"))
         XCTAssertTrue(yaml.contains("NSLocationWhenInUseUsageDescription"))
         XCTAssertTrue(yaml.contains("NSLocationDefaultAccuracyReduced: true"))
-        XCTAssertEqual(Changelog.releases.first?.version, "1.0.3")
+        XCTAssertEqual(Changelog.releases.first?.version, "1.0.4")
     }
 
     private func projectYAML() throws -> String {

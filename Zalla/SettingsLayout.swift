@@ -235,7 +235,7 @@ enum SettingsRowID: String, CaseIterable, Identifiable {
     /// Short line under the title, when the row has a fixed one. Live values (like the current engine) are added by the view.
     var subtitle: String? {
         switch self {
-        case .defaultBrowser: return "Opens Zalla in the Settings app"
+        case .defaultBrowser: return "Opens the default browser settings"
         case .addWidgets, .widgets: return "Search, favorites, and privacy stats"
         case .importBookmarks: return "From Safari or Chrome"
         case .privacyShield: return "Link cleaning, referrer trimming, fingerprinting"

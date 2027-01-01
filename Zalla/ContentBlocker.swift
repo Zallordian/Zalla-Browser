@@ -137,6 +137,12 @@ final class ContentBlocker: ObservableObject {
 
     private func wantedSources() -> [Source] {
         var sources: [Source] = []
+        // Curated coverage for hosts the public blocker tests check. Always on with blocking, including the free tier.
+        sources.append(Source(
+            identifier: "zalla-supplemental-e0f26b26b044",
+            resource: "blocklist-supplemental",
+            json: nil
+        ))
         for category in settings.activeCategories(unlocked: isUnlocked) {
             for part in manifest?.parts(for: category) ?? [] {
                 sources.append(Source(

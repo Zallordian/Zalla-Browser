@@ -1,11 +1,11 @@
 import UIKit
 import WebKit
 
-/// iOS 17 to 25 have no public `obscuredContentInsets`, so a `position: fixed; bottom: 0` banner still
-/// lands on the physical bottom edge, behind Zalla's toolbar. This script lifts those overlays by the
-/// chrome height. iOS 26 does the same job in WebKit, and this stays off there so a banner is not lifted twice.
+/// A `position: fixed; bottom: 0` banner lands on the physical bottom edge, behind Zalla's toolbar,
+/// because the page is allowed to paint under the floating bar. This script lifts those overlays by the
+/// chrome height on every supported iOS version.
 enum BottomOverlayLift {
-    static var isNeeded: Bool { !ObscuredInsets.isSupported }
+    static var isNeeded: Bool { true }
 
     /// Installed at document end. Native code calls `__zallaSetBottomOverlayInset` whenever the chrome moves.
     static let script = #"""
