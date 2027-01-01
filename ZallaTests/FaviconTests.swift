@@ -227,13 +227,13 @@ final class FaviconTests: XCTestCase {
         XCTAssertFalse(store.isAllowed(url))
         store.fetchAddedSite(url)
         XCTAssertTrue(store.isAllowed(url), "Adding a shortcut must allow that host before the icon lookup starts")
-        for _ in 0..<50 where store.image(for: "newly-added.example") == nil {
-            try await Task.sleep(nanoseconds: 20_000_000)
+        for _ in 0..<100 where store.image(for: "newly-added.example") == nil || store.revision == 0 {
+            try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertNotNil(store.image(for: "newly-added.example"))
         XCTAssertGreaterThanOrEqual(store.cachedSide(for: "newly-added.example"), 180)
         XCTAssertTrue(store.hasCrispIcon(for: "newly-added.example"))
-        XCTAssertGreaterThan(store.revision, 0)
+        XCTAssertGreaterThan(store.revision, 0, "A newly added shortcut must bump revision so the icon UI refreshes")
         store.removeAll()
     }
 

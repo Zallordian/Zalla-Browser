@@ -813,10 +813,11 @@ final class FaviconStore: ObservableObject {
     private func publish(_ image: UIImage, for key: String, sourceSide: Int) async {
         memory[key] = image
         memorySide[key] = sourceSide
+        // Refresh the UI as soon as the icon is in memory. Disk writes stay off the main thread.
+        bumpRevision()
         await persistIconOffMain(image, for: key, sourceSide: sourceSide)
         rememberLookup(key: key, outcome: sourceSide >= FaviconPicker.crispSide ? "crisp" : "small", side: sourceSide)
         lastFetch[key] = Date()
-        bumpRevision()
     }
 
     nonisolated private static func parseLinks(fromHTML html: String) async -> [[String: String]] {
