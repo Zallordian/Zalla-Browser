@@ -64,10 +64,12 @@ enum DefaultBrowserPrompt {
         return copy
     }
 
-    /// True when this iOS can say whether Zalla is the default browser. Nil means the check is unavailable.
+    /// True when this iOS can say whether Zalla is the default browser. Nil means the check is unavailable
+    /// or the system refused the answer, including when the call is rate limited.
+    @MainActor
     static func alreadyDefault() -> Bool? {
         if #available(iOS 18.2, *) {
-            return UIApplication.shared.isDefault(.webBrowser)
+            return try? UIApplication.shared.isDefault(.webBrowser)
         }
         return nil
     }
@@ -84,7 +86,7 @@ enum DefaultBrowserPrompt {
     @MainActor
     static func openSettings() {
         guard let url = settingsURL() else { return }
-        UIApplication.shared.open(url)
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
     }
 }
 

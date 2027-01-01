@@ -10,21 +10,17 @@ final class AddressSelectAllTests: XCTestCase {
     }
 
     @MainActor
-    func testFirstFocusSelectsTheWholeURLAndASecondFocusCallDoesNotReselect() {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 64))
-        let field = SelectAllTextField(frame: window.bounds)
+    func testFirstFocusSelectsTheWholeURLAndASecondFocusCallDoesNotReselect() async throws {
+        let window = makeWindow()
+        let field = SelectAllTextField(frame: CGRect(x: 0, y: 0, width: 320, height: 64))
         let url = "https://search.brave.com/search?q=zalla%20browser&source=web"
         field.text = url
         window.addSubview(field)
         window.makeKeyAndVisible()
 
         XCTAssertTrue(field.becomeFirstResponder())
-        let selected = expectation(description: "whole URL selected")
-        DispatchQueue.main.async {
-            XCTAssertEqual(field.selectedTextRange, field.textRange(from: field.beginningOfDocument, to: field.endOfDocument))
-            selected.fulfill()
-        }
-        wait(for: [selected], timeout: 1)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(field.selectedTextRange, field.textRange(from: field.beginningOfDocument, to: field.endOfDocument))
 
         let caret = field.position(from: field.beginningOfDocument, offset: 8)!
         field.selectedTextRange = field.textRange(from: caret, to: caret)
@@ -34,11 +30,17 @@ final class AddressSelectAllTests: XCTestCase {
 
         field.resignFirstResponder()
         XCTAssertTrue(field.becomeFirstResponder())
-        let again = expectation(description: "selected again on the next focus")
-        DispatchQueue.main.async {
-            XCTAssertEqual(field.selectedTextRange, field.textRange(from: field.beginningOfDocument, to: field.endOfDocument))
-            again.fulfill()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(field.selectedTextRange, field.textRange(from: field.beginningOfDocument, to: field.endOfDocument))
+    }
+
+    @MainActor
+    private func makeWindow() -> UIWindow {
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 320, height: 64)
+            return window
         }
-        wait(for: [again], timeout: 1)
+        return UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 64))
     }
 }

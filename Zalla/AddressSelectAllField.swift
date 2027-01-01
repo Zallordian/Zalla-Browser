@@ -10,6 +10,7 @@ enum AddressSelectAll {
 
 /// UIKit field so the first focus selects the whole URL, including a long encoded address.
 /// SwiftUI's TextField puts the caret at the end, and a delayed selectAll loses the race with that.
+@MainActor
 final class SelectAllTextField: UITextField {
     override func becomeFirstResponder() -> Bool {
         let already = isFirstResponder
