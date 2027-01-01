@@ -5,6 +5,7 @@ struct PrivacyShieldView: View {
     @AppStorage(PrivacyShield.stripLinksKey) private var stripLinks = true
     @AppStorage(PrivacyShield.referrerKey) private var trimReferrer = true
     @AppStorage(PrivacyShield.fingerprintKey) private var fingerprint = false
+    @AppStorage(PrivacyShield.webRTCKey) private var blockWebRTC = true
     @AppStorage(PrivacyShield.encryptedDNSKey) private var encryptedDNS = false
     @AppStorage(PrivacyShield.dnsProviderKey) private var dnsProvider = DNSProvider.cloudflare.rawValue
     @AppStorage(PrivacyShield.proxyEnabledKey) private var proxyEnabled = false
@@ -19,12 +20,14 @@ struct PrivacyShieldView: View {
                 shieldToggle(PrivacyShield.Copy.stripLinksTitle, PrivacyShield.Copy.stripLinksDetail, $stripLinks)
                 shieldToggle(PrivacyShield.Copy.referrerTitle, PrivacyShield.Copy.referrerDetail, $trimReferrer)
                 shieldToggle(PrivacyShield.Copy.fingerprintTitle, PrivacyShield.Copy.fingerprintDetail, $fingerprint)
+                shieldToggle(PrivacyShield.Copy.webRTCTitle, PrivacyShield.Copy.webRTCDetail, $blockWebRTC)
             } header: {
                 Text("On pages")
             }
             .onChange(of: stripLinks) { _, _ in scriptsChanged() }
             .onChange(of: trimReferrer) { _, _ in scriptsChanged() }
             .onChange(of: fingerprint) { _, _ in scriptsChanged() }
+            .onChange(of: blockWebRTC) { _, _ in scriptsChanged() }
 
             Section {
                 shieldToggle(PrivacyShield.Copy.encryptedDNSTitle, PrivacyShield.Copy.encryptedDNSDetail, $encryptedDNS)

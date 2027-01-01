@@ -22,6 +22,7 @@ final class PrivacyShieldTests: XCTestCase {
         XCTAssertTrue(PrivacyShield.stripLinks(defaults))
         XCTAssertTrue(PrivacyShield.trimReferrer(defaults))
         XCTAssertFalse(PrivacyShield.fingerprintProtection(defaults))
+        XCTAssertTrue(PrivacyShield.blockWebRTCLeaks(defaults))
         XCTAssertFalse(PrivacyShield.encryptedDNS(defaults))
         XCTAssertNil(ProxySettings.stored(in: defaults))
     }
@@ -50,7 +51,7 @@ final class PrivacyShieldTests: XCTestCase {
     func testCopyIsHonestAndAvoidsForbiddenWords() {
         let copy = [
             PrivacyShield.Copy.stripLinksDetail, PrivacyShield.Copy.referrerDetail,
-            PrivacyShield.Copy.fingerprintDetail, PrivacyShield.Copy.encryptedDNSDetail,
+            PrivacyShield.Copy.fingerprintDetail, PrivacyShield.Copy.webRTCDetail, PrivacyShield.Copy.encryptedDNSDetail,
             PrivacyShield.Copy.proxyDetail, PrivacyShield.Copy.footer
         ]
         XCTAssertFalse(copy.contains { $0.contains("\u{2014}") })

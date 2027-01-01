@@ -20,7 +20,8 @@ enum Changelog {
             highlights: [
                 "Print a page from the Menu or the share choices",
                 "Save as PDF keeps the whole page, not only the part on screen",
-                "Save as Web Page lets you keep a Web Archive or an HTML file"
+                "Save as Web Page lets you keep a Web Archive or an HTML file",
+                "Block WebRTC IP leaks stops sites from seeing your IP through WebRTC"
             ],
             improvements: "Saved pages use the page title as the file name. A normal tab also keeps a copy in Downloads. A private tab only shares the file you choose to save.",
             fixes: "Pages can be printed and saved from Zalla. Editing the address keeps the keyboard up after backspace or paste."
@@ -166,6 +167,11 @@ enum SafetyOverview {
                 title: "Fingerprinting protection",
                 detail: "Makes your device a little harder to tell apart. It does not make you anonymous.",
                 status: PrivacyShield.fingerprintProtection(defaults) ? "On" : "Off", isOn: PrivacyShield.fingerprintProtection(defaults)
+            ),
+            SafetyItem(
+                title: "Block WebRTC IP leaks",
+                detail: "Stops sites from seeing your IP through WebRTC. Video calls still work on most sites.",
+                status: PrivacyShield.blockWebRTCLeaks(defaults) ? "On" : "Off", isOn: PrivacyShield.blockWebRTCLeaks(defaults)
             ),
             SafetyItem(
                 title: "Encrypted DNS",
