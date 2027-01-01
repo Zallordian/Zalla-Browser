@@ -4,12 +4,12 @@
       "id": "supplemental",
       "parts": [
         {
-          "bytes": 16247,
+          "bytes": 16185,
           "name": "supplemental",
-          "packedBytes": 1427,
+          "packedBytes": 1413,
           "resource": "blocklist-supplemental",
           "rules": 149,
-          "version": "e0f26b26b044"
+          "version": "52eee5bb4d07"
         }
       ],
       "tier": "free",

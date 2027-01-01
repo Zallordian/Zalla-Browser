@@ -16,6 +16,8 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
     var blockRules: [TrackerBlockRule] = []
     var exceptionRules: [TrackerBlockRule] = []
     var blockedHosts: Set<String> = []
+    /// Hosts from Zalla's own supplemental list. A later exception in another list cannot unblock them.
+    var supplementalHosts: Set<String> = []
     var customBlockedHosts: [String] = []
     /// Compiled once when lists load. Matching a request should not rebuild regexes.
     var compiledFilters: [String: NSRegularExpression] = [:]
@@ -24,6 +26,7 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
         lhs.blockRules == rhs.blockRules
             && lhs.exceptionRules == rhs.exceptionRules
             && lhs.blockedHosts == rhs.blockedHosts
+            && lhs.supplementalHosts == rhs.supplementalHosts
             && lhs.customBlockedHosts == rhs.customBlockedHosts
     }
 
@@ -62,7 +65,7 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
     }
 
     /// Pulls a plain host out of filters such as `^[a-z-]+://([^/]+\.)?00px\.net[/:]`
-    /// and `^https?://([^/]+\.)?example\.com`. Backslash-escaped dots are accepted.
+    /// and `^https?://([^/]+\.)?example\.com`. Backslash-escaped dots and hyphens are accepted.
     static func host(fromDomainFilter filter: String) -> String? {
         var body: String?
         for prefix in domainPrefixes where filter.hasPrefix(prefix) {
@@ -83,8 +86,8 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
             let character = rest[index]
             if character == "\\" {
                 let next = rest.index(after: index)
-                guard next < rest.endIndex, rest[next] == "." else { return nil }
-                host.append(".")
+                guard next < rest.endIndex, rest[next] == "." || rest[next] == "-" else { return nil }
+                host.append(rest[next])
                 index = rest.index(after: next)
                 continue
             }
@@ -115,9 +118,18 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
     }
 
     /// Builds a matcher from the same JSON WebKit compiled. Safe to call off the main thread.
-    static func build(jsonLists: [String], customBlockedHosts: [String]) -> TrackerBlockMatcher {
+    static func build(jsonLists: [String], customBlockedHosts: [String], supplementalJSON: String? = nil) -> TrackerBlockMatcher {
         var matcher = TrackerBlockMatcher.empty
         matcher.customBlockedHosts = customBlockedHosts
+        if let supplementalJSON {
+            let rules = parse(json: supplementalJSON)
+            matcher.add(rules: rules)
+            for rule in rules where !rule.ignorePrevious {
+                if let host = host(fromDomainFilter: rule.urlFilter) {
+                    matcher.supplementalHosts.insert(host)
+                }
+            }
+        }
         for json in jsonLists {
             matcher.add(rules: parse(json: json))
         }
@@ -128,6 +140,9 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         let pageHost = pageURL?.host?.lowercased()
         let requestHost = url.host?.lowercased() ?? ""
+        if hostIsListed(requestHost, in: supplementalHosts) {
+            return true
+        }
         if customBlockedHosts.contains(where: { host in
             requestHost == host || requestHost.hasSuffix("." + host)
         }) {
@@ -150,12 +165,16 @@ struct TrackerBlockMatcher: Equatable, @unchecked Sendable {
     }
 
     private func hostIsBlocked(_ host: String) -> Bool {
+        hostIsListed(host, in: blockedHosts)
+    }
+
+    private func hostIsListed(_ host: String, in hosts: Set<String>) -> Bool {
         guard !host.isEmpty else { return false }
-        if blockedHosts.contains(host) { return true }
+        if hosts.contains(host) { return true }
         var parts = host.split(separator: ".")
         while parts.count > 2 {
             parts.removeFirst()
-            if blockedHosts.contains(parts.joined(separator: ".")) { return true }
+            if hosts.contains(parts.joined(separator: ".")) { return true }
         }
         return false
     }

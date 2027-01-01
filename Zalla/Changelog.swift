@@ -18,7 +18,7 @@ enum Changelog {
             version: "1.0.4",
             name: "Clearer Blocking",
             highlights: [
-                "Ad and tracker blocking covers the hosts checked by the public blocker tests, including cosmetic ad boxes and common ad scripts",
+                "Ad and tracker blocking covers more ads and trackers, including the hosts checked by the public blocker tests, cosmetic ad boxes, and common ad scripts",
                 "The status bar stays transparent, and the page shows through behind the clock",
                 "Zalla can remind you to make it your default browser, and Settings always has a Set as Default Browser row",
                 "Tapping the address bar selects the whole URL, so typing replaces it"

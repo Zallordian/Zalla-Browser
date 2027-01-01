@@ -160,11 +160,11 @@ final class SupplementalBlocklistTests: XCTestCase {
 
     func testEveryPublicTestHostIsBlocked() throws {
         let json = try inflate("blocklist-supplemental")
-        var matcher = TrackerBlockMatcher.empty
-        matcher.add(rules: TrackerBlockMatcher.parse(json: json))
+        let matcher = TrackerBlockMatcher.build(jsonLists: [], customBlockedHosts: [], supplementalJSON: json)
         let page = URL(string: "https://adblock.turtlecute.org/")!
         for host in Self.turtlecute + Self.shield {
             let url = try XCTUnwrap(URL(string: "https://\(host)/fakepage.html"))
+            XCTAssertTrue(matcher.supplementalHosts.contains(host), host)
             XCTAssertTrue(matcher.blockedHosts.contains(host), host)
             XCTAssertTrue(matcher.blocks(url: url, pageURL: page, resourceType: "raw"), host)
             XCTAssertTrue(matcher.blocks(url: url, pageURL: page, resourceType: "fetch"), host)
@@ -173,14 +173,34 @@ final class SupplementalBlocklistTests: XCTestCase {
         XCTAssertEqual(Self.shield.count, 24)
     }
 
+    func testSupplementalHostStaysBlockedWhenAnotherListAllowsIt() throws {
+        let json = try inflate("blocklist-supplemental")
+        let exception = """
+        [{"trigger":{"url-filter":".*"},"action":{"type":"ignore-previous-rules"}}]
+        """
+        let matcher = TrackerBlockMatcher.build(jsonLists: [exception], customBlockedHosts: [], supplementalJSON: json)
+        let page = URL(string: "https://adblock.turtlecute.org/")!
+        let url = try XCTUnwrap(URL(string: "https://google-analytics.com/fakepage.html"))
+        XCTAssertTrue(matcher.blocks(url: url, pageURL: page, resourceType: "raw"))
+    }
+
+    func testEscapedHyphenStillCountsAsTheHost() {
+        XCTAssertEqual(
+            TrackerBlockMatcher.host(fromDomainFilter: #"^[a-z-]+://([^/]+\.)?google\-analytics\.com[/:]"#),
+            "google-analytics.com"
+        )
+    }
+
     func testCosmeticAndScriptRulesCoverThePublicTestPage() throws {
         let json = try inflate("blocklist-supplemental")
-        XCTAssertTrue(json.contains(".textads"))
-        XCTAssertTrue(json.contains(".adsbox"))
-        XCTAssertTrue(json.contains("#ad_ctd"))
-        XCTAssertTrue(json.contains("adblock"))
-        XCTAssertTrue(json.contains("ads.js"))
-        XCTAssertTrue(json.contains("pagead.js"))
+        let rules = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]])
+        let selectors = rules.compactMap { ($0["action"] as? [String: Any])?["selector"] as? String }.joined(separator: " ")
+        let filters = rules.compactMap { ($0["trigger"] as? [String: Any])?["url-filter"] as? String }
+        XCTAssertTrue(selectors.contains(".textads"))
+        XCTAssertTrue(selectors.contains(".adsbox"))
+        XCTAssertTrue(selectors.contains("#ad_ctd"))
+        XCTAssertTrue(filters.contains { $0.contains("adblock") && $0.contains("widget/ads") && $0.contains("js") })
+        XCTAssertTrue(filters.contains { $0.contains("adblock") && $0.contains("pagead") && $0.contains("js") })
         XCTAssertFalse(json.contains("\u{2014}"))
     }
 

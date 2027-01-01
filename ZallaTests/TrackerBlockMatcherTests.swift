@@ -8,6 +8,10 @@ final class TrackerBlockMatcherTests: XCTestCase {
             "00px.net"
         )
         XCTAssertEqual(
+            TrackerBlockMatcher.host(fromDomainFilter: #"^[a-z-]+://([^/]+\.)?google\-analytics\.com[/:]"#),
+            "google-analytics.com"
+        )
+        XCTAssertEqual(
             TrackerBlockMatcher.host(fromDomainFilter: #"^https?://([^/]+\.)?example\.com"#),
             "example.com"
         )
