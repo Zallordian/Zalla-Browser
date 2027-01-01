@@ -1,6 +1,21 @@
 {
   "lists": [
     {
+      "id": "supplemental",
+      "parts": [
+        {
+          "bytes": 16185,
+          "name": "supplemental",
+          "packedBytes": 1413,
+          "resource": "blocklist-supplemental",
+          "rules": 149,
+          "version": "52eee5bb4d07"
+        }
+      ],
+      "tier": "free",
+      "title": "Zalla coverage"
+    },
+    {
       "id": "privacy",
       "parts": [
         {

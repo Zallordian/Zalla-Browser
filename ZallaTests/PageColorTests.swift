@@ -99,14 +99,14 @@ final class PageColorTests: XCTestCase {
         let clear = PageColor.StatusBarPlan(fill: .clear(nil), schemeOverride: nil)
         XCTAssertEqual(PageColor.plan(immersive: true, matchPage: false, hasPage: true, sample: .black, appearance: "System"), clear)
         XCTAssertEqual(PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: nil, appearance: "System"), clear)
-        XCTAssertTrue(clear.startsBelowStatusBar, "A loaded page stays below the clock")
+        XCTAssertFalse(clear.startsBelowStatusBar, "A loaded page runs under the status bar")
     }
 
     func testPlanFollowsThePageWithoutPaintingAStrip() {
         let dark = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: .black, appearance: "System")
         XCTAssertEqual(dark.fill, .clear(.black))
         XCTAssertEqual(dark.schemeOverride, .dark)
-        XCTAssertTrue(dark.startsBelowStatusBar)
+        XCTAssertFalse(dark.startsBelowStatusBar)
         let light = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: .white, appearance: "System")
         XCTAssertEqual(light.fill, .clear(.white))
         XCTAssertEqual(light.schemeOverride, .light)
@@ -145,10 +145,10 @@ final class PageColorTests: XCTestCase {
         func plan(immersive: Bool, match: Bool, page: Bool, sample: PageRGB?) -> PageColor.StatusBarPlan {
             PageColor.plan(immersive: immersive, matchPage: match, hasPage: page, sample: sample, appearance: "System")
         }
-        XCTAssertTrue(plan(immersive: true, match: true, page: true, sample: .white).startsBelowStatusBar)
-        XCTAssertTrue(plan(immersive: true, match: true, page: true, sample: nil).startsBelowStatusBar)
-        XCTAssertTrue(plan(immersive: true, match: false, page: true, sample: .white).startsBelowStatusBar)
-        XCTAssertTrue(plan(immersive: false, match: true, page: true, sample: .white).startsBelowStatusBar)
+        XCTAssertFalse(plan(immersive: true, match: true, page: true, sample: .white).startsBelowStatusBar)
+        XCTAssertFalse(plan(immersive: true, match: true, page: true, sample: nil).startsBelowStatusBar)
+        XCTAssertFalse(plan(immersive: true, match: false, page: true, sample: .white).startsBelowStatusBar)
+        XCTAssertFalse(plan(immersive: false, match: true, page: true, sample: .white).startsBelowStatusBar)
         XCTAssertFalse(plan(immersive: true, match: true, page: false, sample: .white).startsBelowStatusBar, "New tab page keeps its wallpaper")
     }
 

@@ -289,21 +289,15 @@ enum PageColor {
         /// Set while the system appearance is in use and the page color calls for light or dark status bar text.
         var schemeOverride: SchemeChoice?
 
-        /// True when the web view must start below the status bar. A loaded page always does, so its content
-        /// cannot scroll up beside the clock. The new tab page does not.
-        var startsBelowStatusBar: Bool {
-            switch fill {
-            case .none: return false
-            case .page, .fallback, .clear: return true
-            }
-        }
+        /// A loaded page no longer starts below the status bar. The web view runs under the clock, like Safari,
+        /// and fixed headers stay clear of it through the obscured inset. The new tab page does not use this.
+        var startsBelowStatusBar: Bool { false }
     }
 
     /// `appearance` is the Settings value: "System", "Light", or "Dark". The chrome keeps that choice.
-    /// The status bar area uses the page color and the page starts below the clock, so content cannot slide under
-    /// the time. The icon color follows the page so the clock stays readable on a light site in a dark Zalla.
-    /// `immersive` and `underStatusBar` stay in the signature so existing call sites compile; the page is clear
-    /// in every layout.
+    /// Nothing is painted behind the status bar. The page shows through, and only the clock and battery
+    /// glyphs follow the page so they stay readable. `immersive` and `underStatusBar` stay in the signature
+    /// so existing call sites compile.
     static func plan(
         immersive: Bool,
         matchPage: Bool,

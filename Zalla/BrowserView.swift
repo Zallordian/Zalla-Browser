@@ -82,6 +82,12 @@ struct BrowserView: View {
                     .transition(.opacity)
             }
         }
+        .overlay(alignment: .bottom) {
+            if !browser.isBurning {
+                DefaultBrowserPromptHost(theme: theme)
+                    .padding(.bottom, 88)
+            }
+        }
         .sheet(item: $browser.imageExport) { request in
             ImageExportSheet(request: request)
                 .presentationDetents([.medium, .large])
@@ -310,11 +316,11 @@ private struct TabContent: View {
             beginCompactAddressEditing()
         }
     }
-    /// Safe-area edges the page layer extends into. A loaded page stays below the status bar, so its content cannot
-    /// reach the clock. The bottom stays open so the page shows behind the floating controls.
+    /// Safe-area edges the page layer extends into. On iOS 26 the page runs under the transparent status bar.
+    /// Before iOS 26 the frame still starts below the clock, because WebKit has no public obscured inset there.
     private var webSurfaceIgnoredEdges: Edge.Set {
         PageInsets.frameStartsBelowStatusBar(
-            stripPainted: statusBarPlan.startsBelowStatusBar,
+            stripPainted: false,
             obscuredInsetsSupported: ObscuredInsets.isSupported
         ) ? [.bottom, .horizontal] : .all
     }
@@ -561,13 +567,9 @@ private struct TabContent: View {
             }
         }
         .background(pageGutter.ignoresSafeArea())
-        // Light or dark status bar text to suit the page color. Only while Appearance is System; an explicit
-        // Light or Dark choice is never overridden for the chrome. The clock icons follow the page on their own.
-        .preferredColorScheme(appliedStatusBarScheme)
+        // Clock and battery follow the page. The strip itself stays transparent, with no color fill and no fade.
         .background(StatusBarStyleHost(style: statusBarIconStyle, refresh: statusBarRefresh))
-        .task(id: statusBarScheme) { await applyStatusBarScheme() }
         .onAppear { syncUnderPageColor() }
-        .onChange(of: statusBarPlan.fill) { _, _ in syncUnderPageColor() }
         .onChange(of: tab.pageColor) { _, _ in
             syncUnderPageColor()
             statusBarRefresh += 1
@@ -615,9 +617,6 @@ private struct TabContent: View {
                     if address.isEmpty {
                         address = tab.url?.absoluteString ?? ""
                     }
-                }
-                DispatchQueue.main.async {
-                    UIResponder.currentFirstResponder()?.selectAll(nil)
                 }
             } else {
                 if isEditingCompactAddress {
@@ -990,20 +989,12 @@ private struct TabContent: View {
         appliedStatusBarScheme = target
     }
 
-    /// Color behind the page, in the status bar gap, and under the floating toolbar. The sampled page color, otherwise white.
-    private var pageGutter: Color {
-        guard let sample = tab.pageColor else { return Color.white }
-        return Color(red: sample.red, green: sample.green, blue: sample.blue)
-    }
+    /// Nothing is painted behind the page. A sampled page color here showed up as a solid band behind the
+    /// status bar and the floating bottom bar. Overscroll still uses the page color on the web view itself.
+    private var pageGutter: Color { Color.clear }
 
     private func syncUnderPageColor() {
-        let sample: PageRGB?
-        if statusBarPlan.startsBelowStatusBar {
-            sample = statusBarPlan.fill.pageColor
-        } else {
-            sample = tab.pageColor ?? statusBarPlan.fill.pageColor
-        }
-        PageBackdrop.apply(sample: sample, to: tab.webView)
+        PageBackdrop.apply(sample: tab.pageColor, to: tab.webView)
     }
 
     /// Clock and battery glyphs. `.dark` means a dark page, so the glyphs are light.
@@ -1037,19 +1028,19 @@ private struct TabContent: View {
             classicAddressLeading
                 .modifier(CollapsingControls(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion, zeroWidth: true))
             if addressFocused || isEditingClassicAddress {
-                TextField("Search or enter a website", text: $address)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .keyboardType(.webSearch).submitLabel(.go).focused($addressFocused)
-                    .onSubmit { submitAddress() }
-                    .accessibilityLabel("Search or website address")
-                    .onAppear {
-                        if isEditingClassicAddress || isEditingCompactAddress {
-                            addressFocused = true
-                            DispatchQueue.main.async {
-                                UIResponder.currentFirstResponder()?.selectAll(nil)
-                            }
-                        }
+                AddressSelectAllField(
+                    placeholder: "Search or enter a website",
+                    text: $address,
+                    wantsFocus: addressFocused,
+                    onFocusChange: { addressFocused = $0 },
+                    onSubmit: { submitAddress() },
+                    accessibilityLabel: "Search or website address"
+                )
+                .onAppear {
+                    if isEditingClassicAddress || isEditingCompactAddress {
+                        addressFocused = true
                     }
+                }
             } else {
                 Text(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))
                     .foregroundStyle(.primary)
@@ -1278,16 +1269,10 @@ private struct TabContent: View {
         focusAddressFieldSelectingAll()
     }
 
-    /// Focuses the address field after the TextField enters the hierarchy, then selects all.
+    /// Focuses the address field after it enters the hierarchy. The field selects the whole URL on that focus.
     private func focusAddressFieldSelectingAll() {
         DispatchQueue.main.async {
             addressFocused = true
-            DispatchQueue.main.async {
-                UIResponder.currentFirstResponder()?.selectAll(nil)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    UIResponder.currentFirstResponder()?.selectAll(nil)
-                }
-            }
         }
     }
 
@@ -1744,20 +1729,17 @@ private struct TabContent: View {
     private var safariAddressField: some View {
         Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
             .foregroundStyle(.secondary)
-        TextField("Search or enter a website", text: $address)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .keyboardType(.webSearch)
-            .submitLabel(.go)
-            .focused($addressFocused)
-            .onSubmit { submitAddress() }
-            .accessibilityLabel("Search or website address")
-            .onAppear {
-                addressFocused = true
-                DispatchQueue.main.async {
-                    UIResponder.currentFirstResponder()?.selectAll(nil)
-                }
-            }
+        AddressSelectAllField(
+            placeholder: "Search or enter a website",
+            text: $address,
+            wantsFocus: addressFocused,
+            onFocusChange: { addressFocused = $0 },
+            onSubmit: { submitAddress() },
+            accessibilityLabel: "Search or website address"
+        )
+        .onAppear {
+            addressFocused = true
+        }
         Button {
             cancelCompactAddressEditing()
         } label: {
@@ -1850,20 +1832,17 @@ private struct TabContent: View {
             if isEditingCompactAddress {
                 Image(systemName: tab.isPrivate ? "eye.slash" : "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("Search or enter a website", text: $address)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.webSearch)
-                    .submitLabel(.go)
-                    .focused($addressFocused)
-                    .onSubmit { submitAddress() }
-                    .accessibilityLabel("Search or website address")
-                    .onAppear {
-                        addressFocused = true
-                        DispatchQueue.main.async {
-                            UIResponder.currentFirstResponder()?.selectAll(nil)
-                        }
-                    }
+                AddressSelectAllField(
+                    placeholder: "Search or enter a website",
+                    text: $address,
+                    wantsFocus: addressFocused,
+                    onFocusChange: { addressFocused = $0 },
+                    onSubmit: { submitAddress() },
+                    accessibilityLabel: "Search or website address"
+                )
+                .onAppear {
+                    addressFocused = true
+                }
                 Button {
                     cancelCompactAddressEditing()
                 } label: {
@@ -4207,14 +4186,12 @@ private struct SettingsView: View {
             Toggle(isOn: $quickActionsOn) { label(.iconQuickActions) }
         case .defaultBrowser:
             Button {
-                if let settings = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(settings)
-                }
+                DefaultBrowserPrompt.openSettings()
             } label: {
                 label(.defaultBrowser).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens Zalla in the Settings app")
+            .accessibilityHint("Opens the default browser settings")
         default:
             EmptyView()
         }

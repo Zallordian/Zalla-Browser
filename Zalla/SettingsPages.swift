@@ -125,7 +125,7 @@ extension SettingsRowID {
     /// opened the same screen as Widgets so only Widgets is drawn, and Video Saver is hidden for version 1.
     var isShown: Bool {
         switch self {
-        case .defaultBrowser: return FeatureFlags.defaultBrowserEntitled
+        case .defaultBrowser: return true
         case .addWidgets: return false
         // Redesign phase 4: drawn inside the one Layout picker.
         case .addressBar, .toolbarStyle: return false

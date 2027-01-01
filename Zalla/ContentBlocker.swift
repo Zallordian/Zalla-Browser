@@ -137,6 +137,12 @@ final class ContentBlocker: ObservableObject {
 
     private func wantedSources() -> [Source] {
         var sources: [Source] = []
+        // Curated coverage for hosts the public blocker tests check. Always on with blocking, including the free tier.
+        sources.append(Source(
+            identifier: "zalla-supplemental-52eee5bb4d07",
+            resource: "blocklist-supplemental",
+            json: nil
+        ))
         for category in settings.activeCategories(unlocked: isUnlocked) {
             for part in manifest?.parts(for: category) ?? [] {
                 sources.append(Source(
@@ -189,20 +195,26 @@ final class ContentBlocker: ObservableObject {
         let fingerprint = sources.map(\.identifier).joined(separator: "|")
             + "|custom:" + settings.customBlockedHosts.joined(separator: ",")
         if fingerprint == matcherFingerprint,
-           !trackerMatcher.blockedHosts.isEmpty || !trackerMatcher.blockRules.isEmpty || !trackerMatcher.customBlockedHosts.isEmpty {
+           !trackerMatcher.blockedHosts.isEmpty || !trackerMatcher.blockRules.isEmpty || !trackerMatcher.customBlockedHosts.isEmpty || !trackerMatcher.supplementalHosts.isEmpty {
             return
         }
         var jsonLists: [String] = []
+        var supplementalJSON: String?
         jsonLists.reserveCapacity(sources.count)
         for source in sources {
             if Task.isCancelled { return }
             if let json = await Self.json(for: source) {
-                jsonLists.append(json)
+                if source.resource == "blocklist-supplemental" {
+                    supplementalJSON = json
+                } else {
+                    jsonLists.append(json)
+                }
             }
         }
         let custom = settings.customBlockedHosts
+        let supplemental = supplementalJSON
         let matcher = await Task.detached(priority: .utility) {
-            TrackerBlockMatcher.build(jsonLists: jsonLists, customBlockedHosts: custom)
+            TrackerBlockMatcher.build(jsonLists: jsonLists, customBlockedHosts: custom, supplementalJSON: supplemental)
         }.value
         trackerMatcher = matcher
         matcherFingerprint = fingerprint

@@ -3,13 +3,9 @@ import XCTest
 
 /// Build 52: dead Settings rows, hidden rows, honest Toolbar Style, and How To directions that match Settings.
 final class Build52SettingsFixTests: XCTestCase {
-    func testDefaultBrowserRowIsHiddenUntilEntitled() {
-        XCTAssertEqual(SettingsRowID.defaultBrowser.isShown, FeatureFlags.defaultBrowserEntitled)
-        if !FeatureFlags.defaultBrowserEntitled {
-            XCTAssertFalse(SettingsPage.toolbarAndTabs.shownMainRows.contains(.defaultBrowser))
-            XCTAssertFalse(SettingsPage.toolbarAndTabs.shownMoreRows.contains(.defaultBrowser))
-            XCTAssertNil(SettingsRowID.defaultBrowser.drawnRow)
-        }
+    func testDefaultBrowserRowStaysVisible() {
+        XCTAssertTrue(SettingsRowID.defaultBrowser.isShown)
+        XCTAssertEqual(SettingsRowID.defaultBrowser.drawnRow, .defaultBrowser)
     }
 
     func testWidgetsIsDrawnOnce() {

@@ -737,13 +737,14 @@ struct NewTabView: View {
                 .minimumScaleFactor(isLargestAccessibilityText ? 0.65 : 0.5)
                 .opacity(address.isEmpty ? 1 : 0)
                 .allowsHitTesting(false)
-            TextField("", text: $address)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.webSearch)
-                .submitLabel(.go)
-                .focused($searchFocused)
-                .accessibilityLabel("Search or enter a website")
+            AddressSelectAllField(
+                placeholder: "",
+                text: $address,
+                wantsFocus: searchFocused,
+                onFocusChange: { searchFocused = $0 },
+                onSubmit: { submitAddress() },
+                accessibilityLabel: "Search or enter a website"
+            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

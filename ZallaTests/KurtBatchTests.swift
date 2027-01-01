@@ -152,8 +152,8 @@ final class KurtBatchTests: XCTestCase {
         XCTAssertFalse(SettingsPage.privacy.footer?.contains("\u{2014}") == true)
     }
 
-    func testMarketingVersionStaysOneOhThree() {
-        XCTAssertEqual(Changelog.releases.first?.version, "1.0.3")
+    func testMarketingVersionStaysOneOhFour() {
+        XCTAssertEqual(Changelog.releases.first?.version, "1.0.4")
     }
 
     func testPrivacyGlanceDoesNotCallTheNewTabBlockingOff() {

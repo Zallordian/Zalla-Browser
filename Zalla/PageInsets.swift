@@ -15,12 +15,10 @@ import WebKit
 /// `env(safe-area-inset-top)` as 0, so a site that pads for the notch does not get the gap twice. The page itself
 /// still scrolls under the transparent status bar and floating chrome.
 ///
-/// The same bottom inset is reported even when the toolbar floats. Brave Search's metrics notice, and other
-/// `position: fixed; bottom: 0` banners, sit on the layout viewport. A zero obscured bottom put that viewport
-/// on the physical screen edge, so the notice drew behind Zalla's floating bar and could not be tapped.
-/// Reporting the full bottom chrome shrinks the layout viewport above the bar, like Safari, while overflow
-/// still paints behind the glass. Scroll insets and the hidden iOS 26 edge bands stay as they were, so the
-/// floating toolbar does not get a solid band back.
+/// The scroll inset still includes the floating bar, so the last line of a page can scroll above it.
+/// The obscured bottom stays zero so WebKit keeps painting the page under that bar. A covered bottom
+/// filled the strip with a solid page-colored band. Fixed bottom banners are lifted in the page so they
+/// stay tappable above the controls.
 ///
 /// A second bug, visible on Build 53 (discord.com/login, search.brave.com, and many other sites): iOS 26 paints a
 /// solid system-background band over the top and bottom of every scroll view (the scroll edge effect). In Dark mode
@@ -53,13 +51,15 @@ enum PageInsets {
         stripPainted || !obscuredInsetsSupported
     }
 
-    /// Insets WebKit should treat as covered by browser chrome. Always the same as the scroll insets:
-    /// floating glass still covers the bottom of the page, so fixed banners have to clear it.
+    /// Insets WebKit should treat as covered by browser chrome. The top stays covered so a fixed header
+    /// clears the clock. The bottom stays zero so the page paints to the physical edge and scrolls under
+    /// the floating bar. A non-zero obscured bottom made WebKit fill that strip with the page color, which
+    /// showed up as a solid band behind the buttons. Fixed bottom banners are lifted in the page instead.
     static func obscuredInsets(for target: UIEdgeInsets) -> UIEdgeInsets {
         UIEdgeInsets(
             top: max(target.top, 0),
             left: max(target.left, 0),
-            bottom: max(target.bottom, 0),
+            bottom: 0,
             right: max(target.right, 0)
         )
     }
@@ -107,6 +107,8 @@ enum PageInsets {
         }
         if ObscuredInsets.isSupported {
             ObscuredInsets.apply(obscuredInsets(for: target), to: webView)
+            // The page paints under the floating bar, so a fixed bottom banner is lifted by the chrome height.
+            BottomOverlayLift.apply(target.bottom, to: webView)
         } else {
             BottomOverlayLift.apply(
                 legacyBottomLift(chromeBottom: target.bottom, safeAreaBottom: webView.safeAreaInsets.bottom),

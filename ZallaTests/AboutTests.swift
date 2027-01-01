@@ -10,8 +10,8 @@ final class AboutTests: XCTestCase {
 
     func testChangelogOrderAndContent() {
         // Newest first. Build history lives in docs/CHANGELOG_HISTORY.md.
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.3", "1.0.2", "1.0.1", "1.0"])
-        XCTAssertEqual(Changelog.releases.first?.name, "Faster and Clearer")
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
+        XCTAssertEqual(Changelog.releases.first?.name, "Clearer Blocking")
         XCTAssertEqual(Changelog.releases.last?.name, "Private by Default")
         XCTAssertTrue(Changelog.beta.isEmpty)
         let text = Changelog.releases.flatMap { $0.highlights + [$0.improvements, $0.fixes] }.joined(separator: " ")
@@ -20,9 +20,12 @@ final class AboutTests: XCTestCase {
         XCTAssertTrue(text.contains("not a VPN"))
         let latest = (Changelog.releases[0].highlights + [Changelog.releases[0].improvements, Changelog.releases[0].fixes]).joined(separator: " ")
         XCTAssertTrue(latest.contains("ads and trackers"))
-        XCTAssertTrue(latest.contains("Brave Search"))
-        XCTAssertTrue(latest.contains("Home and New Tab"))
-        XCTAssertTrue(latest.contains("lifetime"))
+        XCTAssertTrue(latest.contains("status bar"))
+        XCTAssertTrue(latest.contains("default browser"))
+        XCTAssertTrue(latest.contains("address bar"))
+        XCTAssertTrue(text.contains("Brave Search"))
+        XCTAssertTrue(text.contains("Home and New Tab"))
+        XCTAssertTrue(text.contains("lifetime"))
         XCTAssertFalse(latest.contains("\u{2014}"))
         XCTAssertFalse(latest.contains("\u{2013}"))
     }

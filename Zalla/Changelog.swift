@@ -15,6 +15,18 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.4",
+            name: "Clearer Blocking",
+            highlights: [
+                "Ad and tracker blocking covers more ads and trackers, including the hosts checked by the public blocker tests, cosmetic ad boxes, and common ad scripts",
+                "The status bar stays transparent, and the page shows through behind the clock",
+                "Zalla can remind you to make it your default browser, and Settings always has a Set as Default Browser row",
+                "Tapping the address bar selects the whole URL, so typing replaces it"
+            ],
+            improvements: "Blocking rules for the public test hosts load with the free lists, and the tracker counter counts those hosts too. The reminder to set a default browser waits after you dismiss it and stops after a few dismissals. The page scrolls under the floating bottom bar, and only the buttons keep their glass.",
+            fixes: "Pages no longer sit under a colored strip behind the clock. The status bar no longer changes color as you scroll. A solid band no longer sits behind the floating bottom bar."
+        ),
+        ChangelogEntry(
             version: "1.0.3",
             name: "Faster and Clearer",
             highlights: [

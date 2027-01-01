@@ -86,7 +86,7 @@ final class ScrollChromeTests: XCTestCase {
         let plan = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: .black, appearance: "System", underStatusBar: true)
         XCTAssertEqual(plan.fill, .clear(.black))
         XCTAssertEqual(plan.schemeOverride, .dark)
-        XCTAssertTrue(plan.startsBelowStatusBar, "Page content stays below the clock")
+        XCTAssertFalse(plan.startsBelowStatusBar, "Page content runs under the status bar")
         XCTAssertEqual(plan.fill.pageColor, .black)
         let unknown = PageColor.plan(immersive: true, matchPage: true, hasPage: true, sample: nil, appearance: "System", underStatusBar: true)
         XCTAssertEqual(unknown.fill, .clear(nil))
