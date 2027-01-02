@@ -263,6 +263,20 @@ final class BrowserStore: ObservableObject {
         }
     }
 
+    #if DEBUG
+    /// Opens a local about:blank or data URL from a UI test launch argument.
+    func openDebugDocument(_ url: URL, isPrivate: Bool = false) {
+        let scheme = url.scheme?.lowercased() ?? ""
+        guard scheme == "about" || scheme == "data" else { return }
+        if !isPrivate, let current = selected, !current.hasPage, !current.isPrivate {
+            current.loadDebugDocument(url)
+            return
+        }
+        let tab = addTab(isPrivate: isPrivate)
+        tab.loadDebugDocument(url)
+    }
+    #endif
+
     /// Escape hatch on the lock screen: close every private tab without unlocking them.
     func closePrivateTabs() {
         speaker.stop()
@@ -1426,6 +1440,23 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         newTabHistory.isParked = false
         webView.load(URLRequest(url: url))
     }
+
+    #if DEBUG
+    /// Simulator QA can open a page that never touches the network: about:blank or a data URL.
+    func loadDebugDocument(_ url: URL) {
+        let scheme = url.scheme?.lowercased() ?? ""
+        guard scheme == "about" || scheme == "data" else { return }
+        errorMessage = nil
+        pageError = nil
+        httpsFallback = nil
+        pendingHTTPSUpgrade = nil
+        isReaderActive = false
+        readerOriginalURL = nil
+        hasPage = true
+        newTabHistory.isParked = false
+        webView.load(URLRequest(url: url))
+    }
+    #endif
 
     // MARK: - Back and forward with the new tab page
 

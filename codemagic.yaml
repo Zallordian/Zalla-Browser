@@ -27,7 +27,9 @@ workflows:
             exit 1
           fi
           echo "Using simulator UDID=$UDID"
-          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -configuration Debug CODE_SIGNING_ALLOWED=NO -only-testing:ZallaTests test
+          # Software keyboard must be on, or the address-bar UI test cannot see the keyboard.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -configuration Debug CODE_SIGNING_ALLOWED=NO -only-testing:ZallaTests -only-testing:ZallaUITests/AddressBarFocusUITests test
     artifacts:
       - /tmp/xcodebuild_logs/*.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
