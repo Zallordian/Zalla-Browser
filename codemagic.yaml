@@ -29,10 +29,21 @@ workflows:
           echo "Using simulator UDID=$UDID"
           # Software keyboard must be on, or the address-bar UI test cannot see the keyboard.
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -configuration Debug CODE_SIGNING_ALLOWED=NO -only-testing:ZallaTests -only-testing:ZallaUITests/AddressBarFocusUITests test
+          RESULT_DIR="$CM_BUILD_DIR/build/ui-test-results"
+          rm -rf "$RESULT_DIR"
+          mkdir -p "$RESULT_DIR/attachments"
+          set +e
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -configuration Debug CODE_SIGNING_ALLOWED=NO -only-testing:ZallaTests -only-testing:ZallaUITests/AddressBarFocusUITests -resultBundlePath "$RESULT_DIR/AddressBarFocus.xcresult" test
+          STATUS=$?
+          set -e
+          # Failure screenshots and the app hierarchy live in the result bundle.
+          xcrun xcresulttool export attachments --path "$RESULT_DIR/AddressBarFocus.xcresult" --output-path "$RESULT_DIR/attachments" || true
+          xcrun xcresulttool get test-results summary --path "$RESULT_DIR/AddressBarFocus.xcresult" > "$RESULT_DIR/summary.json" || true
+          exit "$STATUS"
     artifacts:
       - /tmp/xcodebuild_logs/*.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
+      - build/ui-test-results/**
 
   zalla-ios-testflight:
     name: Zalla TestFlight

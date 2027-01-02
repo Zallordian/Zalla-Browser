@@ -275,6 +275,20 @@ final class BrowserStore: ObservableObject {
         let tab = addTab(isPrivate: isPrivate)
         tab.loadDebugDocument(url)
     }
+
+    /// Opens the bundled focus page as HTML. File URLs are blocked by navigation policy, so this does not load file:.
+    func openDebugBundledPage(_ name: String) {
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        let bundled = Bundle.main.url(forResource: base, withExtension: ext.isEmpty ? "html" : ext)
+        let html = bundled.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? BrowserTab.debugFocusHTML
+        if let current = selected, !current.hasPage, !current.isPrivate {
+            current.loadDebugHTML(html)
+            return
+        }
+        let tab = addTab()
+        tab.loadDebugHTML(html)
+    }
     #endif
 
     /// Escape hatch on the lock screen: close every private tab without unlocking them.
@@ -1477,6 +1491,27 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             return String(data: data, encoding: .utf8)
         }
         return payload.removingPercentEncoding ?? payload
+    }
+
+    /// Same markup as AddressBarFocusPage.html, used if the bundle copy is missing.
+    static let debugFocusHTML = """
+    <!doctype html><html><head><meta charset="utf-8"><title>Zalla Local</title></head><body><p>Local focus page</p></body></html>
+    """
+
+    /// Shows local HTML under an https address. No network request is made for the document itself.
+    func loadDebugHTML(_ html: String) {
+        let pageURL = URL(string: "https://zalla.test/focus")
+        errorMessage = nil
+        pageError = nil
+        httpsFallback = nil
+        pendingHTTPSUpgrade = nil
+        isReaderActive = false
+        readerOriginalURL = nil
+        hasPage = true
+        newTabHistory.isParked = false
+        title = "Zalla Local"
+        url = pageURL
+        webView.loadHTMLString(html, baseURL: pageURL)
     }
     #endif
 

@@ -747,7 +747,8 @@ struct NewTabView: View {
                     searchFocused = next
                 },
                 onSubmit: { submitAddress() },
-                accessibilityLabel: "Search or enter a website"
+                accessibilityLabel: "Search or enter a website",
+                accessibilityIdentifier: "home.search"
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)

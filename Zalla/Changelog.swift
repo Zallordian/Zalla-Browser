@@ -15,6 +15,16 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.7",
+            name: "Search Keyboard",
+            highlights: [
+                "Tapping Home search or the address bar opens the keyboard on iPhone",
+                "The keyboard stays up while you edit, paste, or clear the address"
+            ],
+            improvements: "Search focus follows the same tap that worked in 1.0.4.",
+            fixes: "1.0.6 could leave the keyboard closed after a tap on a real iPhone. Tapping the site name on the address pill starts editing, including while the page is loading."
+        ),
+        ChangelogEntry(
             version: "1.0.6",
             name: "Search Keyboard",
             highlights: [

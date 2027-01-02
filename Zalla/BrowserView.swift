@@ -489,10 +489,18 @@ private struct TabContent: View {
             .motion(.fade, value: tab.isPickingElement)
             .zIndex(5)
 
-            PDFTabActions(browser: browser, tab: tab)
-                .padding(.top, topChromeHeight + 8)
-                .frame(maxHeight: .infinity, alignment: .top)
+            // Only while a PDF control or download notice is on screen. An empty stretched frame
+            // here covered Home search.
+            if tab.isShowingPDF || tab.downloadNotice != nil {
+                VStack(spacing: 0) {
+                    PDFTabActions(browser: browser, tab: tab)
+                        .padding(.top, topChromeHeight + 8)
+                    Spacer(minLength: 0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 .zIndex(5)
+            }
 
             ThemeTransitionOverlay(
                 plan: ThemePacks.activeTransition(
@@ -796,7 +804,10 @@ private struct TabContent: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: visibleAppBanner)
             .background(ChromeHeightReader(key: TopChromeHeightKey.self))
+            // The gap between the bars is not a control. Let Home search and the page take the tap.
             Spacer(minLength: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             if let error = tab.errorMessage {
                 // Build 39: the notice always draws above the toolbar and pill, and keeps its full height when the
                 // keyboard leaves little room (the space above it gives way first).
@@ -1111,7 +1122,7 @@ private struct TabContent: View {
                 Text(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 20, alignment: showsCollapsedToolbar ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: showsCollapsedToolbar ? .center : .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { tapClassicAddress() }
                     .accessibilityLabel("Address, \(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))")
@@ -1714,11 +1725,11 @@ private struct TabContent: View {
             progress: tab.loadProgress,
             tint: theme.primary,
             crossfadeTitle: titleCrossfadeOn && !reduceMotion,
+            onBeginEditing: tapCompactAddress,
             field: { safariAddressField },
             tabsButton: { tabsButtonCompact },
             subtitle: { compactSubtitle },
-            reload: { compactReloadButton },
-            onBeginEditing: tapCompactAddress
+            reload: { compactReloadButton }
         )
         // Build 44: quiet accent keeps the pill's own buttons neutral too. The loading line keeps the accent.
         .tint(quietAccentOn ? SafariBarButtonStyle.quietColor : theme.primary)
@@ -1727,6 +1738,9 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
+        // Contain first so the pill id stays on this container and children keep their own ids and labels.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("address.bar")
     }
 
     // MARK: Build 44 pill swipe between tabs
@@ -1933,15 +1947,16 @@ private struct TabContent: View {
                     .frame(maxWidth: collapsedPill ? .infinity : 0)
                 VStack(alignment: .leading, spacing: 1) {
                     // One Text for both states; the words cross-fade from the page title to the domain.
-                    Text(collapsedPill ? AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage) : compactTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(.primary)
-                        .contentTransition(.opacity)
-                        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture { tapCompactAddress() }
-                        .accessibilityIdentifier("address.bar")
+                    Button(action: tapCompactAddress) {
+                        Text(collapsedPill ? AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage) : compactTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .foregroundStyle(.primary)
+                            .contentTransition(.opacity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("address.provider")
+                    .accessibilityHint("Double tap to edit address or search")
                     if tab.hasPage {
                         compactSubtitle
                             .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
@@ -1966,6 +1981,9 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
+        // Contain first so the pill id stays on this container and children keep their own ids and labels.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("address.bar")
     }
 
     /// Lock and host under the page title in the Compact pill.
@@ -1976,10 +1994,17 @@ private struct TabContent: View {
                 textFont: .caption2.weight(.semibold)
             )
             if let host = CompactAddressChrome.hostSubtitle(url: tab.url, hasPage: tab.hasPage) {
-                Text(host)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                // A real button, so a tap on the site name starts editing. A plain text view was
+                // exposed as a button with no action, and the tap never reached the pill gesture.
+                Button(action: tapCompactAddress) {
+                    Text(host)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("address.host")
+                .accessibilityHint("Double tap to edit address or search")
             }
         }
     }
@@ -2106,6 +2131,7 @@ private struct TabContent: View {
                 .font(.subheadline.weight(.semibold))
         }
         .accessibilityLabel("Tabs, \(browser.tabs.count) open")
+        .accessibilityIdentifier("address.tabs")
         .contextMenu { tabsContextMenu }
     }
 
@@ -5016,11 +5042,11 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     let progress: LoadProgress
     let tint: Color
     let crossfadeTitle: Bool
+    var onBeginEditing: () -> Void = {}
     @ViewBuilder let field: () -> Field
     @ViewBuilder let tabsButton: () -> TabsButton
     @ViewBuilder let subtitle: () -> Subtitle
     @ViewBuilder let reload: () -> Reload
-    var onBeginEditing: () -> Void
 
     private var hidesPrompt: Bool { false }
 
@@ -5044,18 +5070,15 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
                         .modifier(CollapsingControls(collapsed: collapsed, reduceMotion: reduceMotion, zeroWidth: true))
                 }
                 VStack(alignment: .center, spacing: 0) {
-                    SafariPillTitle(
-                        title: title,
-                        collapsed: collapsed,
-                        crossfade: crossfadeTitle,
-                        onTap: onBeginEditing
-                    )
+                    SafariPillTitle(title: title, collapsed: collapsed, crossfade: crossfadeTitle, onBeginEditing: onBeginEditing)
                     if hasPage {
                         subtitle()
                             .modifier(CollapsingControls(collapsed: collapsed, reduceMotion: reduceMotion, zeroWidth: false))
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onBeginEditing)
                 if hasPage {
                     reload()
                         .frame(width: 28, height: 28)
@@ -5089,22 +5112,21 @@ private struct SafariPillTitle: View {
     let title: String
     let collapsed: Bool
     let crossfade: Bool
-    var onTap: () -> Void
+    var onBeginEditing: () -> Void = {}
 
     var body: some View {
         ZStack {
-            Text(title)
-                .font(collapsed ? .footnote.weight(.semibold) : .subheadline.weight(.bold))
-                .lineLimit(1)
-                .foregroundStyle(.primary)
-                .id(crossfade ? title : "")
-                .transition(.opacity)
-                // An empty page title, such as about:blank, would otherwise leave a zero-size hit target.
-                // The title owns this hit area, so the tap has to start the same edit as the pill.
-                .frame(maxWidth: .infinity, minHeight: collapsed ? 16 : 20, alignment: .center)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onTap)
-                .accessibilityIdentifier("address.bar")
+            Button(action: onBeginEditing) {
+                Text(title)
+                    .font(collapsed ? .footnote.weight(.semibold) : .subheadline.weight(.bold))
+                    .lineLimit(1)
+                    .foregroundStyle(.primary)
+                    .id(crossfade ? title : "")
+                    .transition(.opacity)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("address.provider")
+            .accessibilityHint("Double tap to edit address or search")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)
     }

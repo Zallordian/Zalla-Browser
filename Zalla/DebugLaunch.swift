@@ -13,6 +13,7 @@ enum DebugLaunch {
     static let showAllThemes = "-zallaShowAllThemes"
     static let openURLFlag = "-zallaOpenURL"
     static let openPrivateURLFlag = "-zallaOpenPrivateURL"
+    static let openBundledPageFlag = "-zallaOpenBundledPage"
     static let appearanceFlag = "-zallaAppearance"
     static let forcePrivateLockFlag = "-zallaForcePrivateLock"
     static let clearWebsiteDataFlag = "-zallaClearWebsiteData"
@@ -43,6 +44,7 @@ enum DebugLaunch {
     private(set) static var themePreview: String?
 
     private static var pendingURL: URL?
+    private static var pendingBundledPage: String?
     private static var pendingPrivate = false
     private static var clearsWebsiteData = false
     private static var didApply = false
@@ -92,6 +94,7 @@ enum DebugLaunch {
             pendingURL = url
             pendingPrivate = false
         }
+        pendingBundledPage = value(after: openBundledPageFlag, in: args)
         weatherPreview = value(after: weatherPreviewFlag, in: args)
         clockStylePreview = value(after: clockStyleFlag, in: args)
         homePagePreview = value(after: homePageFlag, in: args)
@@ -126,6 +129,11 @@ enum DebugLaunch {
                 ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
                 modifiedSince: .distantPast
             )
+        }
+        if let page = pendingBundledPage {
+            pendingBundledPage = nil
+            browser.openDebugBundledPage(page)
+            return
         }
         guard let url = pendingURL else { return }
         pendingURL = nil

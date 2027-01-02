@@ -10,7 +10,7 @@ final class AboutTests: XCTestCase {
 
     func testChangelogOrderAndContent() {
         // Newest first. Build history lives in docs/CHANGELOG_HISTORY.md.
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.7", "1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
         XCTAssertEqual(Changelog.releases.first?.name, "Search Keyboard")
         XCTAssertEqual(Changelog.releases.last?.name, "Private by Default")
         XCTAssertTrue(Changelog.beta.isEmpty)
@@ -22,6 +22,7 @@ final class AboutTests: XCTestCase {
         XCTAssertTrue(latest.contains("keyboard"))
         XCTAssertTrue(latest.contains("address bar"))
         XCTAssertTrue(latest.contains("Home search"))
+        XCTAssertTrue(latest.contains("iPhone"))
         XCTAssertTrue(text.contains("Print"))
         XCTAssertTrue(text.contains("Save as PDF"))
         XCTAssertTrue(text.contains("Save as Web Page"))
