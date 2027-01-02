@@ -36,9 +36,9 @@ final class UnlockUpdateTests: XCTestCase {
     }
 
     func testChangelogStillLeadsWithOneOhFour() {
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
         let latest = Changelog.releases[0]
-        XCTAssertEqual(latest.name, "Print and Save")
+        XCTAssertEqual(latest.name, "Search Keyboard")
         XCTAssertFalse((latest.highlights + [latest.improvements, latest.fixes]).joined().contains("\u{2014}"))
     }
 

@@ -70,6 +70,62 @@ final class AddressSelectAllTests: XCTestCase {
     func testKeyboardOverlapUsesTheKeyboardTop() {
         XCTAssertEqual(KeyboardLift.overlap(screenHeight: 852, keyboardMinY: 516), 336)
         XCTAssertEqual(KeyboardLift.overlap(screenHeight: 852, keyboardMinY: 852), 0)
+        XCTAssertFalse(KeyboardLift.shouldUpdate(current: 336, next: 336))
+        XCTAssertTrue(KeyboardLift.shouldUpdate(current: 0, next: 336))
+    }
+
+    @MainActor
+    func testFocusRequestHappensOnceAndTextChangesDoNotReenter() async throws {
+        var text = "https://example.com"
+        var focused = false
+        var focusWrites = 0
+        let representable = AddressSelectAllField(
+            placeholder: "Search",
+            text: Binding(get: { text }, set: { text = $0 }),
+            wantsFocus: false,
+            onFocusChange: { next in
+                focusWrites += 1
+                focused = next
+            },
+            onSubmit: {},
+            accessibilityLabel: "Search"
+        )
+        let coordinator = AddressSelectAllField.Coordinator(parent: representable)
+        let editor = SelectAllTextField()
+
+        coordinator.requestFocus(false, on: editor)
+        coordinator.requestFocus(false, on: editor)
+        XCTAssertEqual(coordinator.focusTransitions, 1)
+
+        coordinator.requestFocus(true, on: editor)
+        coordinator.requestFocus(true, on: editor)
+        XCTAssertEqual(coordinator.focusTransitions, 2, "A repeated focus request must not start another responder change")
+
+        coordinator.parent = AddressSelectAllField(
+            placeholder: "Search",
+            text: Binding(get: { text }, set: { text = $0 }),
+            wantsFocus: true,
+            onFocusChange: { next in
+                focusWrites += 1
+                focused = next
+            },
+            onSubmit: {},
+            accessibilityLabel: "Search"
+        )
+        editor.text = ""
+        coordinator.editingChanged(editor)
+        editor.text = "https://example.com/pasted"
+        coordinator.editingChanged(editor)
+        XCTAssertEqual(text, "https://example.com/pasted")
+        XCTAssertEqual(focusWrites, 0, "Text edits must not write focus")
+        XCTAssertFalse(focused)
+
+        coordinator.textFieldDidBeginEditing(editor)
+        coordinator.textFieldDidBeginEditing(editor)
+        XCTAssertEqual(focusWrites, 0, "Begin editing must not rewrite focus that is already requested")
+
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(coordinator.focusTransitions, 2)
     }
 
     @MainActor

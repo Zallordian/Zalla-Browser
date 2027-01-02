@@ -129,6 +129,11 @@ enum DebugLaunch {
         }
         guard let url = pendingURL else { return }
         pendingURL = nil
+        let scheme = url.scheme?.lowercased() ?? ""
+        if scheme == "about" || scheme == "data" {
+            browser.openDebugDocument(url, isPrivate: pendingPrivate)
+            return
+        }
         if pendingPrivate {
             browser.addTab(isPrivate: true, url: url)
         } else {

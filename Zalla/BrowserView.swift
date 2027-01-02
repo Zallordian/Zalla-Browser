@@ -321,10 +321,18 @@ private struct TabContent: View {
         let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
         let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
         let overlap = KeyboardLift.overlap(screenHeight: UIScreen.main.bounds.height, keyboardMinY: end.minY)
+        // Layout only. This must never write address focus, and it must ignore a repeated frame,
+        // or the keyboard notification and the bar layout can feed each other until the app hangs.
+        guard KeyboardLift.shouldUpdate(current: keyboardOverlap, next: overlap) else { return }
         let animation: Animation? = reduceMotion ? nil : .timingCurve(0.17, 0.59, 0.4, 1, duration: duration)
         withAnimation(animation) {
             keyboardOverlap = overlap
         }
+    }
+
+    private func setAddressFocused(_ focused: Bool) {
+        guard AddressFieldFocus.changed(from: addressFocused, to: focused) else { return }
+        addressFocused = focused
     }
 
     private func tapCompactAddress() {
@@ -1090,25 +1098,26 @@ private struct TabContent: View {
                     placeholder: "Search or enter a website",
                     text: $address,
                     wantsFocus: addressFocused,
-                    onFocusChange: { addressFocused = $0 },
+                    onFocusChange: { setAddressFocused($0) },
                     onSubmit: { submitAddress() },
                     accessibilityLabel: "Search or website address"
                 )
                 .onAppear {
                     if isEditingClassicAddress || isEditingCompactAddress {
-                        addressFocused = true
+                        setAddressFocused(true)
                     }
                 }
             } else {
                 Text(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: showsCollapsedToolbar ? .center : .leading)
+                    .frame(maxWidth: .infinity, minHeight: 20, alignment: showsCollapsedToolbar ? .center : .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { tapClassicAddress() }
                     .accessibilityLabel("Address, \(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Shows the full URL for editing")
+                    .accessibilityIdentifier("address.bar")
             }
             Button {
                 tab.reloadOrStop()
@@ -1118,6 +1127,7 @@ private struct TabContent: View {
                     .motion(.pop, value: tab.isLoading)
             }
             .accessibilityLabel(tab.isLoading ? "Stop loading" : "Reload")
+            .accessibilityIdentifier("address.reload")
             .frame(minWidth: 44, minHeight: 44)
             .modifier(CollapsingControls(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion, zeroWidth: true))
         }
@@ -1419,6 +1429,7 @@ private struct TabContent: View {
         .accessibilityLabel("Search or enter address")
         .accessibilityValue(quickActionPageAccessibilityValue)
         .accessibilityHint("Opens the address field")
+        .accessibilityIdentifier("address.bar")
     }
 
     /// Current page for VoiceOver: title first, then host.
@@ -1706,7 +1717,8 @@ private struct TabContent: View {
             field: { safariAddressField },
             tabsButton: { tabsButtonCompact },
             subtitle: { compactSubtitle },
-            reload: { compactReloadButton }
+            reload: { compactReloadButton },
+            onBeginEditing: tapCompactAddress
         )
         // Build 44: quiet accent keeps the pill's own buttons neutral too. The loading line keeps the accent.
         .tint(quietAccentOn ? SafariBarButtonStyle.quietColor : theme.primary)
@@ -1791,12 +1803,12 @@ private struct TabContent: View {
             placeholder: "Search or enter a website",
             text: $address,
             wantsFocus: addressFocused,
-            onFocusChange: { addressFocused = $0 },
+            onFocusChange: { setAddressFocused($0) },
             onSubmit: { submitAddress() },
             accessibilityLabel: "Search or website address"
         )
         .onAppear {
-            addressFocused = true
+            setAddressFocused(true)
         }
         Button {
             cancelCompactAddressEditing()
@@ -1894,12 +1906,12 @@ private struct TabContent: View {
                     placeholder: "Search or enter a website",
                     text: $address,
                     wantsFocus: addressFocused,
-                    onFocusChange: { addressFocused = $0 },
+                    onFocusChange: { setAddressFocused($0) },
                     onSubmit: { submitAddress() },
                     accessibilityLabel: "Search or website address"
                 )
                 .onAppear {
-                    addressFocused = true
+                    setAddressFocused(true)
                 }
                 Button {
                     cancelCompactAddressEditing()
@@ -1926,6 +1938,10 @@ private struct TabContent: View {
                         .lineLimit(1)
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
+                        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { tapCompactAddress() }
+                        .accessibilityIdentifier("address.bar")
                     if tab.hasPage {
                         compactSubtitle
                             .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
@@ -1978,6 +1994,7 @@ private struct TabContent: View {
                 .motion(.pop, value: tab.isLoading)
         }
         .accessibilityLabel(tab.isLoading ? "Stop loading" : "Reload")
+        .accessibilityIdentifier("address.reload")
     }
 
     private var compactTitle: String {
@@ -5003,6 +5020,7 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     @ViewBuilder let tabsButton: () -> TabsButton
     @ViewBuilder let subtitle: () -> Subtitle
     @ViewBuilder let reload: () -> Reload
+    var onBeginEditing: () -> Void
 
     private var hidesPrompt: Bool { false }
 
@@ -5026,7 +5044,12 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
                         .modifier(CollapsingControls(collapsed: collapsed, reduceMotion: reduceMotion, zeroWidth: true))
                 }
                 VStack(alignment: .center, spacing: 0) {
-                    SafariPillTitle(title: title, collapsed: collapsed, crossfade: crossfadeTitle)
+                    SafariPillTitle(
+                        title: title,
+                        collapsed: collapsed,
+                        crossfade: crossfadeTitle,
+                        onTap: onBeginEditing
+                    )
                     if hasPage {
                         subtitle()
                             .modifier(CollapsingControls(collapsed: collapsed, reduceMotion: reduceMotion, zeroWidth: false))
@@ -5066,6 +5089,7 @@ private struct SafariPillTitle: View {
     let title: String
     let collapsed: Bool
     let crossfade: Bool
+    var onTap: () -> Void
 
     var body: some View {
         ZStack {
@@ -5075,6 +5099,12 @@ private struct SafariPillTitle: View {
                 .foregroundStyle(.primary)
                 .id(crossfade ? title : "")
                 .transition(.opacity)
+                // An empty page title, such as about:blank, would otherwise leave a zero-size hit target.
+                // The title owns this hit area, so the tap has to start the same edit as the pill.
+                .frame(maxWidth: .infinity, minHeight: collapsed ? 16 : 20, alignment: .center)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTap)
+                .accessibilityIdentifier("address.bar")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)
     }

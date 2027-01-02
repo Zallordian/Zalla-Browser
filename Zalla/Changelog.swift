@@ -15,6 +15,16 @@ enum Changelog {
     /// The TestFlight build history lives in docs/CHANGELOG_HISTORY.md.
     static let releases: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.0.6",
+            name: "Search Keyboard",
+            highlights: [
+                "Tapping the address bar or Home search opens the keyboard again",
+                "The keyboard stays up while you edit, paste, or clear the address"
+            ],
+            improvements: "The bottom bar still moves with the keyboard in one motion.",
+            fixes: "Opening search no longer freezes Zalla."
+        ),
+        ChangelogEntry(
             version: "1.0.5",
             name: "Print and Save",
             highlights: [

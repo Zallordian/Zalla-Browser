@@ -263,6 +263,20 @@ final class BrowserStore: ObservableObject {
         }
     }
 
+    #if DEBUG
+    /// Opens a local about:blank or data URL from a UI test launch argument.
+    func openDebugDocument(_ url: URL, isPrivate: Bool = false) {
+        let scheme = url.scheme?.lowercased() ?? ""
+        guard scheme == "about" || scheme == "data" else { return }
+        if !isPrivate, let current = selected, !current.hasPage, !current.isPrivate {
+            current.loadDebugDocument(url)
+            return
+        }
+        let tab = addTab(isPrivate: isPrivate)
+        tab.loadDebugDocument(url)
+    }
+    #endif
+
     /// Escape hatch on the lock screen: close every private tab without unlocking them.
     func closePrivateTabs() {
         speaker.stop()
@@ -1426,6 +1440,45 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         newTabHistory.isParked = false
         webView.load(URLRequest(url: url))
     }
+
+    #if DEBUG
+    /// Simulator QA can open a page that never touches the network: about:blank or a data URL.
+    /// A top-level data URL is treated as a download, so HTML is loaded directly instead.
+    func loadDebugDocument(_ url: URL) {
+        let scheme = url.scheme?.lowercased() ?? ""
+        guard scheme == "about" || scheme == "data" else { return }
+        errorMessage = nil
+        pageError = nil
+        httpsFallback = nil
+        pendingHTTPSUpgrade = nil
+        isReaderActive = false
+        readerOriginalURL = nil
+        hasPage = true
+        newTabHistory.isParked = false
+        if scheme == "data" {
+            let html = Self.htmlDocument(fromDataURL: url) ?? "<html><body></body></html>"
+            let blank = URL(string: "about:blank")
+            self.url = blank
+            webView.loadHTMLString(html, baseURL: blank)
+        } else {
+            self.url = url
+            webView.load(URLRequest(url: url))
+        }
+    }
+
+    /// Reads the HTML out of a `data:text/html,...` address. Nil when the payload is not text.
+    static func htmlDocument(fromDataURL url: URL) -> String? {
+        let raw = url.absoluteString
+        guard raw.lowercased().hasPrefix("data:"), let comma = raw.firstIndex(of: ",") else { return nil }
+        let meta = raw[..<comma].lowercased()
+        let payload = String(raw[raw.index(after: comma)...])
+        if meta.contains(";base64") {
+            guard let data = Data(base64Encoded: payload, options: [.ignoreUnknownCharacters]) else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+        return payload.removingPercentEncoding ?? payload
+    }
+    #endif
 
     // MARK: - Back and forward with the new tab page
 
