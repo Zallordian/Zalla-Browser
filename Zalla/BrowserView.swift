@@ -1111,7 +1111,7 @@ private struct TabContent: View {
                 Text(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: showsCollapsedToolbar ? .center : .leading)
+                    .frame(maxWidth: .infinity, minHeight: 20, alignment: showsCollapsedToolbar ? .center : .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { tapClassicAddress() }
                     .accessibilityLabel("Address, \(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))")
@@ -1937,6 +1937,8 @@ private struct TabContent: View {
                         .lineLimit(1)
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
+                        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+                        .contentShape(Rectangle())
                         .accessibilityIdentifier("address.bar")
                     if tab.hasPage {
                         compactSubtitle
@@ -5088,6 +5090,9 @@ private struct SafariPillTitle: View {
                 .foregroundStyle(.primary)
                 .id(crossfade ? title : "")
                 .transition(.opacity)
+                // An empty page title, such as about:blank, would otherwise leave a zero-size hit target.
+                .frame(maxWidth: .infinity, minHeight: collapsed ? 16 : 20, alignment: .center)
+                .contentShape(Rectangle())
                 .accessibilityIdentifier("address.bar")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)

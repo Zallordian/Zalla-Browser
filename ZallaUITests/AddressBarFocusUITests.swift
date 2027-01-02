@@ -24,7 +24,8 @@ final class AddressBarFocusUITests: XCTestCase {
 
         let search = homeSearchField()
         XCTAssertTrue(search.waitForExistence(timeout: 8), "Home search field did not appear")
-        search.tap()
+        XCTAssertTrue(waitUntilHittable(search, timeout: 5), "Home search field was not hittable")
+        tapVisible(search)
 
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 5),
@@ -90,31 +91,57 @@ final class AddressBarFocusUITests: XCTestCase {
         app.textFields["Search or enter a website"]
     }
 
-    /// A loaded page shows the web view and the Reload control. The address pill is ready once either is on screen.
+    /// A loaded page shows the web view. The address title must also be on screen and hittable.
     private func waitForLoadedPage(timeout: TimeInterval) -> Bool {
-        if app.webViews.firstMatch.waitForExistence(timeout: timeout) { return true }
-        if uniqueElement(identifier: "address.reload", timeout: 2) != nil { return true }
-        return app.buttons["Stop loading"].exists
+        guard app.webViews.firstMatch.waitForExistence(timeout: timeout) else { return false }
+        return uniqueHittableElement(identifier: "address.bar", timeout: 8) != nil
     }
 
     private func tapAddressBar() {
-        guard let bar = uniqueElement(identifier: "address.bar", timeout: 5) else {
-            XCTFail("The address bar did not appear")
+        guard let bar = uniqueHittableElement(identifier: "address.bar", timeout: 8) else {
+            XCTFail("The address bar was not hittable")
             return
         }
-        if bar.isHittable {
-            bar.tap()
-        } else {
-            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
+        tapVisible(bar)
     }
 
-    /// Identifier lookup that fails if more than one element shares the id.
-    private func uniqueElement(identifier: String, timeout: TimeInterval) -> XCUIElement? {
+    /// Identifier lookup that fails if more than one element shares the id, then waits until it can be tapped.
+    private func uniqueHittableElement(identifier: String, timeout: TimeInterval) -> XCUIElement? {
         let matches = app.descendants(matching: .any).matching(identifier: identifier)
         guard matches.firstMatch.waitForExistence(timeout: timeout) else { return nil }
         XCTAssertEqual(matches.count, 1, "\(identifier) matched \(matches.count) elements")
-        return matches.count == 1 ? matches.firstMatch : nil
+        guard matches.count == 1 else { return nil }
+        let element = matches.firstMatch
+        guard waitUntilHittable(element, timeout: timeout) else { return nil }
+        guard hasFiniteFrame(element) else { return nil }
+        return element
+    }
+
+    private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isHittable == true"),
+            object: element
+        )
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Coordinate taps crash when the frame is empty or infinite, so only tap a real on-screen rect.
+    private func tapVisible(_ element: XCUIElement) {
+        XCTAssertTrue(hasFiniteFrame(element), "Tried to tap an element with an empty or infinite frame")
+        if element.isHittable {
+            element.tap()
+        } else {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+    }
+
+    private func hasFiniteFrame(_ element: XCUIElement) -> Bool {
+        let frame = element.frame
+        guard frame.width >= 1, frame.height >= 1 else { return false }
+        return frame.origin.x.isFinite
+            && frame.origin.y.isFinite
+            && frame.size.width.isFinite
+            && frame.size.height.isFinite
     }
 
     private func dismissDefaultBrowserPromptIfNeeded() {
