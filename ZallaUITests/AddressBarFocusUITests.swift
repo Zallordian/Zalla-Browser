@@ -87,26 +87,34 @@ final class AddressBarFocusUITests: XCTestCase {
     }
 
     private func homeSearchField() -> XCUIElement {
-        let field = app.textFields["Search or enter a website"]
-        if field.waitForExistence(timeout: 4) { return field }
-        return app.descendants(matching: .any)["Search or enter a website"]
+        app.textFields["Search or enter a website"]
     }
 
     /// A loaded page shows the web view and the Reload control. The address pill is ready once either is on screen.
     private func waitForLoadedPage(timeout: TimeInterval) -> Bool {
         if app.webViews.firstMatch.waitForExistence(timeout: timeout) { return true }
-        if app.buttons["Reload"].waitForExistence(timeout: 2) { return true }
+        if uniqueElement(identifier: "address.reload", timeout: 2) != nil { return true }
         return app.buttons["Stop loading"].exists
     }
 
     private func tapAddressBar() {
-        let bar = app.descendants(matching: .any)["address.bar"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 5), "The address bar did not appear")
+        guard let bar = uniqueElement(identifier: "address.bar", timeout: 5) else {
+            XCTFail("The address bar did not appear")
+            return
+        }
         if bar.isHittable {
             bar.tap()
         } else {
             bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
+    }
+
+    /// Identifier lookup that fails if more than one element shares the id.
+    private func uniqueElement(identifier: String, timeout: TimeInterval) -> XCUIElement? {
+        let matches = app.descendants(matching: .any).matching(identifier: identifier)
+        guard matches.firstMatch.waitForExistence(timeout: timeout) else { return nil }
+        XCTAssertEqual(matches.count, 1, "\(identifier) matched \(matches.count) elements")
+        return matches.count == 1 ? matches.firstMatch : nil
     }
 
     private func dismissDefaultBrowserPromptIfNeeded() {

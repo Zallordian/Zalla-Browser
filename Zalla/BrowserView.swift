@@ -1117,6 +1117,7 @@ private struct TabContent: View {
                     .accessibilityLabel("Address, \(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Shows the full URL for editing")
+                    .accessibilityIdentifier("address.bar")
             }
             Button {
                 tab.reloadOrStop()
@@ -1126,6 +1127,7 @@ private struct TabContent: View {
                     .motion(.pop, value: tab.isLoading)
             }
             .accessibilityLabel(tab.isLoading ? "Stop loading" : "Reload")
+            .accessibilityIdentifier("address.reload")
             .frame(minWidth: 44, minHeight: 44)
             .modifier(CollapsingControls(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion, zeroWidth: true))
         }
@@ -1140,7 +1142,6 @@ private struct TabContent: View {
                 tapClassicAddress()
             }
         }
-        .accessibilityIdentifier("address.bar")
         // The width slider only narrows the resting bar; editing uses the full width.
         .searchBarWidth(addressFocused || isEditingClassicAddress ? SearchBarWidth.full : searchBarWidthValue)
         .modifier(CollapsingAddressBar(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion))
@@ -1936,6 +1937,7 @@ private struct TabContent: View {
                         .lineLimit(1)
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
+                        .accessibilityIdentifier("address.bar")
                     if tab.hasPage {
                         compactSubtitle
                             .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
@@ -1988,6 +1990,7 @@ private struct TabContent: View {
                 .motion(.pop, value: tab.isLoading)
         }
         .accessibilityLabel(tab.isLoading ? "Stop loading" : "Reload")
+        .accessibilityIdentifier("address.reload")
     }
 
     private var compactTitle: String {
@@ -2418,7 +2421,6 @@ private struct CompactPillInteractionModifier: ViewModifier {
                 .onTapGesture(perform: onBeginEditing)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Double tap to edit address or search")
-                .accessibilityIdentifier("address.bar")
         }
     }
 }
@@ -5086,6 +5088,7 @@ private struct SafariPillTitle: View {
                 .foregroundStyle(.primary)
                 .id(crossfade ? title : "")
                 .transition(.opacity)
+                .accessibilityIdentifier("address.bar")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)
     }
