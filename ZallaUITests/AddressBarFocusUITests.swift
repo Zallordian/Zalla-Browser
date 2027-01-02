@@ -18,6 +18,20 @@ final class AddressBarFocusUITests: XCTestCase {
         app = nil
     }
 
+    override func record(_ issue: XCTIssue) {
+        if let app {
+            let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            screenshot.name = "Failure screenshot"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "App debugDescription"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+        }
+        super.record(issue)
+    }
+
     func testHomeSearchKeepsKeyboardWhileTypingAndDeleting() {
         launchApp()
         dismissDefaultBrowserPromptIfNeeded()
