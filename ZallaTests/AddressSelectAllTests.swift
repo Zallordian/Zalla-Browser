@@ -93,12 +93,12 @@ final class AddressSelectAllTests: XCTestCase {
         let coordinator = AddressSelectAllField.Coordinator(parent: representable)
         let editor = SelectAllTextField()
 
-        coordinator.requestFocus(false, on: editor)
-        coordinator.requestFocus(false, on: editor)
+        coordinator.applyFocus(false, on: editor)
+        coordinator.applyFocus(false, on: editor)
         XCTAssertEqual(coordinator.focusTransitions, 1)
 
-        coordinator.requestFocus(true, on: editor)
-        coordinator.requestFocus(true, on: editor)
+        coordinator.applyFocus(true, on: editor)
+        coordinator.applyFocus(true, on: editor)
         XCTAssertEqual(coordinator.focusTransitions, 2, "A repeated focus request must not start another responder change")
 
         coordinator.parent = AddressSelectAllField(

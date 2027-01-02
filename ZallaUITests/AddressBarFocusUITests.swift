@@ -61,11 +61,6 @@ final class AddressBarFocusUITests: XCTestCase {
         XCTAssertTrue(waitForLoadedPage(timeout: 15), "The local page did not load")
         tapAddressBar()
 
-        XCTExpectFailure("Under investigation: page pill keyboard on CI simulator", options: {
-            let o = XCTExpectedFailure.Options()
-            o.isStrict = false
-            return o
-        }())
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 5),
             "Keyboard did not appear within 5s after tapping the address bar"

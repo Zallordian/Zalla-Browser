@@ -55,6 +55,12 @@ enum AddressFieldFocus {
     static func changed(from current: Bool, to next: Bool) -> Bool {
         current != next
     }
+
+    /// First responder changes only when the focus request itself changes.
+    /// Repeating the same request on every SwiftUI update is what re-entered the 1.0.5 loop.
+    static func shouldApply(previous: Bool?, wantsFocus: Bool) -> Bool {
+        previous != wantsFocus
+    }
 }
 
 /// Keyboard lift for the bottom bar. The overlap is the part of the screen the keyboard covers.
@@ -113,17 +119,17 @@ struct AddressSelectAllField: UIViewRepresentable {
         }
         field.placeholder = placeholder
         field.accessibilityLabel = accessibilityLabel
-        // Never become or resign first responder during the SwiftUI update itself. That re-enters
-        // the delegate and can spin the main thread until the watchdog kills the app.
-        context.coordinator.requestFocus(wantsFocus, on: field)
+        // 1.0.4 asked for first responder during this update, on the same turn as the tap.
+        // Do that only when the focus request changes, so the delegate cannot spin the main thread.
+        context.coordinator.applyFocus(wantsFocus, on: field)
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: AddressSelectAllField
         /// Last focus request applied to the field. Nil until the first update.
-        private(set) var lastRequestedFocus: Bool?
+        private(set) var lastAppliedFocus: Bool?
         private var applyingFocus = false
-        /// How many times a focus request actually scheduled a responder change. Tests read this.
+        /// How many times a focus request actually changed first responder. Tests read this.
         private(set) var focusTransitions = 0
 
         init(parent: AddressSelectAllField) {
@@ -136,33 +142,20 @@ struct AddressSelectAllField: UIViewRepresentable {
             parent.text = next
         }
 
-        /// Applies focus only when the request changes, and only on the next turn of the run loop.
-        func requestFocus(_ wantsFocus: Bool, on field: UITextField) {
-            if lastRequestedFocus == wantsFocus { return }
-            lastRequestedFocus = wantsFocus
+        /// Becomes or resigns first responder on this turn, and only when the request changes.
+        func applyFocus(_ wantsFocus: Bool, on field: UITextField) {
+            guard AddressFieldFocus.shouldApply(previous: lastAppliedFocus, wantsFocus: wantsFocus) else { return }
+            lastAppliedFocus = wantsFocus
             focusTransitions += 1
-            DispatchQueue.main.async { [weak self, weak field] in
-                guard let self, let field else { return }
-                guard !self.applyingFocus else { return }
-                self.applyingFocus = true
-                defer { self.applyingFocus = false }
-                if wantsFocus {
-                    if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: field.isFirstResponder) {
-                        field.becomeFirstResponder()
-                    }
-                    // The page address field is inserted by the pill tap. If that first
-                    // becomeFirstResponder misses, one later turn tries again.
-                    if !field.isFirstResponder {
-                        DispatchQueue.main.async { [weak self, weak field] in
-                            guard let self, let field, self.parent.wantsFocus else { return }
-                            if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: field.isFirstResponder) {
-                                field.becomeFirstResponder()
-                            }
-                        }
-                    }
-                } else if AddressFieldFocus.shouldResignFirstResponder(wantsFocus: false, isFirstResponder: field.isFirstResponder) {
-                    field.resignFirstResponder()
+            guard !applyingFocus else { return }
+            applyingFocus = true
+            defer { applyingFocus = false }
+            if wantsFocus {
+                if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: field.isFirstResponder) {
+                    field.becomeFirstResponder()
                 }
+            } else if AddressFieldFocus.shouldResignFirstResponder(wantsFocus: false, isFirstResponder: field.isFirstResponder) {
+                field.resignFirstResponder()
             }
         }
 
