@@ -72,7 +72,7 @@ final class AddressBarFocusUITests: XCTestCase {
         let before = (field.value as? String) ?? ""
         XCTAssertFalse(before.isEmpty, "The address field had no URL to replace")
         XCTAssertTrue(
-            before.contains("AddressBarFocusPage") || before.contains("file:"),
+            before.contains("zalla.test"),
             "The address field did not show the local page URL"
         )
 

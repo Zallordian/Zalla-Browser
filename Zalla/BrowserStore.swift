@@ -276,17 +276,18 @@ final class BrowserStore: ObservableObject {
         tab.loadDebugDocument(url)
     }
 
-    /// Opens an HTML file shipped in the app bundle, so a UI test can use a real file URL.
+    /// Opens the bundled focus page as HTML. File URLs are blocked by navigation policy, so this does not load file:.
     func openDebugBundledPage(_ name: String) {
         let base = (name as NSString).deletingPathExtension
         let ext = (name as NSString).pathExtension
-        guard let url = Bundle.main.url(forResource: base, withExtension: ext.isEmpty ? "html" : ext) else { return }
+        let bundled = Bundle.main.url(forResource: base, withExtension: ext.isEmpty ? "html" : ext)
+        let html = bundled.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? BrowserTab.debugFocusHTML
         if let current = selected, !current.hasPage, !current.isPrivate {
-            current.loadDebugFile(url)
+            current.loadDebugHTML(html)
             return
         }
         let tab = addTab()
-        tab.loadDebugFile(url)
+        tab.loadDebugHTML(html)
     }
     #endif
 
@@ -1492,9 +1493,14 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         return payload.removingPercentEncoding ?? payload
     }
 
-    /// Loads a bundled HTML file. The address bar then shows that file URL, like a normal page.
-    func loadDebugFile(_ url: URL) {
-        guard url.isFileURL else { return }
+    /// Same markup as AddressBarFocusPage.html, used if the bundle copy is missing.
+    static let debugFocusHTML = """
+    <!doctype html><html><head><meta charset="utf-8"><title>Zalla Local</title></head><body><p>Local focus page</p></body></html>
+    """
+
+    /// Shows local HTML under an https address. No network request is made for the document itself.
+    func loadDebugHTML(_ html: String) {
+        let pageURL = URL(string: "https://zalla.test/focus")
         errorMessage = nil
         pageError = nil
         httpsFallback = nil
@@ -1503,8 +1509,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         readerOriginalURL = nil
         hasPage = true
         newTabHistory.isParked = false
-        self.url = url
-        webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        title = "Zalla Local"
+        url = pageURL
+        webView.loadHTMLString(html, baseURL: pageURL)
     }
     #endif
 
