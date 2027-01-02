@@ -22,7 +22,7 @@ enum Changelog {
                 "The keyboard stays up while you edit, paste, or clear the address"
             ],
             improvements: "Search focus follows the same tap that worked in 1.0.4.",
-            fixes: "1.0.6 could leave the keyboard closed after a tap on a real iPhone."
+            fixes: "1.0.6 could leave the keyboard closed after a tap on a real iPhone. Tapping the site name on the address pill starts editing, including while the page is loading."
         ),
         ChangelogEntry(
             version: "1.0.6",

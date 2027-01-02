@@ -489,10 +489,18 @@ private struct TabContent: View {
             .motion(.fade, value: tab.isPickingElement)
             .zIndex(5)
 
-            PDFTabActions(browser: browser, tab: tab)
-                .padding(.top, topChromeHeight + 8)
-                .frame(maxHeight: .infinity, alignment: .top)
+            // Only while a PDF control or download notice is on screen. A stretched empty frame here
+            // sat over Home search and the page, and the safe-area fill swallowed those taps.
+            if tab.isShowingPDF || tab.downloadNotice != nil {
+                VStack(spacing: 0) {
+                    PDFTabActions(browser: browser, tab: tab)
+                        .padding(.top, topChromeHeight + 8)
+                    Spacer(minLength: 0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 .zIndex(5)
+            }
 
             ThemeTransitionOverlay(
                 plan: ThemePacks.activeTransition(
@@ -796,7 +804,10 @@ private struct TabContent: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: visibleAppBanner)
             .background(ChromeHeightReader(key: TopChromeHeightKey.self))
+            // The gap between the bars is not a control. Let Home search and the page take the tap.
             Spacer(minLength: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             if let error = tab.errorMessage {
                 // Build 39: the notice always draws above the toolbar and pill, and keeps its full height when the
                 // keyboard leaves little room (the space above it gives way first).
@@ -1714,6 +1725,7 @@ private struct TabContent: View {
             progress: tab.loadProgress,
             tint: theme.primary,
             crossfadeTitle: titleCrossfadeOn && !reduceMotion,
+            onBeginEditing: tapCompactAddress,
             field: { safariAddressField },
             tabsButton: { tabsButtonCompact },
             subtitle: { compactSubtitle },
@@ -1941,6 +1953,10 @@ private struct TabContent: View {
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
                         .accessibilityIdentifier("address.provider")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityHint("Double tap to edit address or search")
+                        .accessibilityAction { tapCompactAddress() }
+                        .onTapGesture { tapCompactAddress() }
                     if tab.hasPage {
                         compactSubtitle
                             .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
@@ -1983,6 +1999,11 @@ private struct TabContent: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .accessibilityIdentifier("address.host")
+                    // The host line is what a thumb hits. It starts editing itself, including while the page is loading.
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Double tap to edit address or search")
+                    .accessibilityAction { tapCompactAddress() }
+                    .onTapGesture { tapCompactAddress() }
             }
         }
     }
@@ -5020,6 +5041,7 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     let progress: LoadProgress
     let tint: Color
     let crossfadeTitle: Bool
+    var onBeginEditing: () -> Void = {}
     @ViewBuilder let field: () -> Field
     @ViewBuilder let tabsButton: () -> TabsButton
     @ViewBuilder let subtitle: () -> Subtitle
@@ -5054,6 +5076,8 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onBeginEditing)
                 if hasPage {
                     reload()
                         .frame(width: 28, height: 28)
@@ -5097,6 +5121,7 @@ private struct SafariPillTitle: View {
                 .id(crossfade ? title : "")
                 .transition(.opacity)
                 .accessibilityIdentifier("address.provider")
+                .accessibilityHint("Double tap to edit address or search")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)
     }

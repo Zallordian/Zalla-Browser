@@ -102,7 +102,7 @@ final class AddressBarFocusUITests: XCTestCase {
     }
 
     private func homeSearchField() -> XCUIElement {
-        app.textFields["Search or enter a website"]
+        app.textFields["home.search"]
     }
 
     /// A loaded page shows the local HTML and the address pill.

@@ -154,6 +154,8 @@ struct DefaultBrowserPromptHost: View {
                 )
             }
         }
+        .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
         .onAppear {
             let record = DefaultBrowserPrompt.load()
             guard DefaultBrowserPrompt.shouldShow(record: record, alreadyDefault: DefaultBrowserPrompt.alreadyDefault()) else { return }

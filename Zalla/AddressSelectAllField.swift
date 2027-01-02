@@ -83,6 +83,7 @@ struct AddressSelectAllField: UIViewRepresentable {
     var onFocusChange: (Bool) -> Void
     var onSubmit: () -> Void
     var accessibilityLabel: String
+    var accessibilityIdentifier: String? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -106,6 +107,7 @@ struct AddressSelectAllField: UIViewRepresentable {
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.setContentHuggingPriority(.required, for: .vertical)
         field.accessibilityLabel = accessibilityLabel
+        field.accessibilityIdentifier = accessibilityIdentifier
         field.addTarget(context.coordinator, action: #selector(Coordinator.editingChanged), for: .editingChanged)
         return field
     }
@@ -119,6 +121,7 @@ struct AddressSelectAllField: UIViewRepresentable {
         }
         field.placeholder = placeholder
         field.accessibilityLabel = accessibilityLabel
+        field.accessibilityIdentifier = accessibilityIdentifier
         // 1.0.4 asked for first responder during this update, on the same turn as the tap.
         // Do that only when the focus request changes, so the delegate cannot spin the main thread.
         context.coordinator.applyFocus(wantsFocus, on: field)
