@@ -150,6 +150,16 @@ struct AddressSelectAllField: UIViewRepresentable {
                     if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: field.isFirstResponder) {
                         field.becomeFirstResponder()
                     }
+                    // The page address field is inserted by the pill tap. If that first
+                    // becomeFirstResponder misses, one later turn tries again.
+                    if !field.isFirstResponder {
+                        DispatchQueue.main.async { [weak self, weak field] in
+                            guard let self, let field, self.parent.wantsFocus else { return }
+                            if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: field.isFirstResponder) {
+                                field.becomeFirstResponder()
+                            }
+                        }
+                    }
                 } else if AddressFieldFocus.shouldResignFirstResponder(wantsFocus: false, isFirstResponder: field.isFirstResponder) {
                     field.resignFirstResponder()
                 }
