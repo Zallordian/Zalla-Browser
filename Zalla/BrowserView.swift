@@ -321,10 +321,18 @@ private struct TabContent: View {
         let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
         let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
         let overlap = KeyboardLift.overlap(screenHeight: UIScreen.main.bounds.height, keyboardMinY: end.minY)
+        // Layout only. This must never write address focus, and it must ignore a repeated frame,
+        // or the keyboard notification and the bar layout can feed each other until the app hangs.
+        guard KeyboardLift.shouldUpdate(current: keyboardOverlap, next: overlap) else { return }
         let animation: Animation? = reduceMotion ? nil : .timingCurve(0.17, 0.59, 0.4, 1, duration: duration)
         withAnimation(animation) {
             keyboardOverlap = overlap
         }
+    }
+
+    private func setAddressFocused(_ focused: Bool) {
+        guard AddressFieldFocus.changed(from: addressFocused, to: focused) else { return }
+        addressFocused = focused
     }
 
     private func tapCompactAddress() {
@@ -1090,13 +1098,13 @@ private struct TabContent: View {
                     placeholder: "Search or enter a website",
                     text: $address,
                     wantsFocus: addressFocused,
-                    onFocusChange: { addressFocused = $0 },
+                    onFocusChange: { setAddressFocused($0) },
                     onSubmit: { submitAddress() },
                     accessibilityLabel: "Search or website address"
                 )
                 .onAppear {
                     if isEditingClassicAddress || isEditingCompactAddress {
-                        addressFocused = true
+                        setAddressFocused(true)
                     }
                 }
             } else {
@@ -1791,12 +1799,12 @@ private struct TabContent: View {
             placeholder: "Search or enter a website",
             text: $address,
             wantsFocus: addressFocused,
-            onFocusChange: { addressFocused = $0 },
+            onFocusChange: { setAddressFocused($0) },
             onSubmit: { submitAddress() },
             accessibilityLabel: "Search or website address"
         )
         .onAppear {
-            addressFocused = true
+            setAddressFocused(true)
         }
         Button {
             cancelCompactAddressEditing()
@@ -1894,12 +1902,12 @@ private struct TabContent: View {
                     placeholder: "Search or enter a website",
                     text: $address,
                     wantsFocus: addressFocused,
-                    onFocusChange: { addressFocused = $0 },
+                    onFocusChange: { setAddressFocused($0) },
                     onSubmit: { submitAddress() },
                     accessibilityLabel: "Search or website address"
                 )
                 .onAppear {
-                    addressFocused = true
+                    setAddressFocused(true)
                 }
                 Button {
                     cancelCompactAddressEditing()

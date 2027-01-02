@@ -50,12 +50,22 @@ enum AddressFieldFocus {
     static func focusAfterTextChange(currentlyFocused: Bool) -> Bool {
         currentlyFocused
     }
+
+    /// Focus state is written only when the value actually changes.
+    static func changed(from current: Bool, to next: Bool) -> Bool {
+        current != next
+    }
 }
 
 /// Keyboard lift for the bottom bar. The overlap is the part of the screen the keyboard covers.
 enum KeyboardLift {
     static func overlap(screenHeight: CGFloat, keyboardMinY: CGFloat) -> CGFloat {
         max(0, screenHeight - keyboardMinY)
+    }
+
+    /// Layout updates only when the covered height actually changes.
+    static func shouldUpdate(current: CGFloat, next: CGFloat) -> Bool {
+        abs(current - next) > 0.5
     }
 }
 
@@ -103,35 +113,58 @@ struct AddressSelectAllField: UIViewRepresentable {
         }
         field.placeholder = placeholder
         field.accessibilityLabel = accessibilityLabel
-        if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: wantsFocus, isFirstResponder: field.isFirstResponder) {
-            field.becomeFirstResponder()
-        } else if AddressFieldFocus.shouldResignFirstResponder(wantsFocus: wantsFocus, isFirstResponder: field.isFirstResponder) {
-            field.resignFirstResponder()
-        }
+        // Never become or resign first responder during the SwiftUI update itself. That re-enters
+        // the delegate and can spin the main thread until the watchdog kills the app.
+        context.coordinator.requestFocus(wantsFocus, on: field)
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: AddressSelectAllField
+        /// Last focus request applied to the field. Nil until the first update.
+        private(set) var lastRequestedFocus: Bool?
+        private var applyingFocus = false
+        /// How many times a focus request actually scheduled a responder change. Tests read this.
+        private(set) var focusTransitions = 0
 
         init(parent: AddressSelectAllField) {
             self.parent = parent
         }
 
         @objc func editingChanged(_ field: UITextField) {
-            parent.text = field.text ?? ""
+            let next = field.text ?? ""
+            guard parent.text != next else { return }
+            parent.text = next
+        }
+
+        /// Applies focus only when the request changes, and only on the next turn of the run loop.
+        func requestFocus(_ wantsFocus: Bool, on field: UITextField) {
+            if lastRequestedFocus == wantsFocus { return }
+            lastRequestedFocus = wantsFocus
+            focusTransitions += 1
+            DispatchQueue.main.async { [weak self, weak field] in
+                guard let self, let field else { return }
+                guard !self.applyingFocus else { return }
+                self.applyingFocus = true
+                defer { self.applyingFocus = false }
+                if wantsFocus {
+                    if AddressFieldFocus.shouldBecomeFirstResponder(wantsFocus: true, isFirstResponder: field.isFirstResponder) {
+                        field.becomeFirstResponder()
+                    }
+                } else if AddressFieldFocus.shouldResignFirstResponder(wantsFocus: false, isFirstResponder: field.isFirstResponder) {
+                    field.resignFirstResponder()
+                }
+            }
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            if !parent.wantsFocus {
-                parent.onFocusChange(true)
-            }
+            guard AddressFieldFocus.changed(from: parent.wantsFocus, to: true) else { return }
+            parent.onFocusChange(true)
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
-            // Only a real end of editing clears focus. The parent sets wantsFocus false for submit, cancel, or a tap outside.
-            if parent.wantsFocus {
-                parent.onFocusChange(false)
-            }
+            // A tap outside ends editing while the parent still thinks the field is focused.
+            guard AddressFieldFocus.changed(from: parent.wantsFocus, to: false) else { return }
+            parent.onFocusChange(false)
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {

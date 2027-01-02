@@ -742,7 +742,10 @@ struct NewTabView: View {
                 placeholder: "",
                 text: $address,
                 wantsFocus: searchFocused,
-                onFocusChange: { searchFocused = $0 },
+                onFocusChange: { next in
+                    guard searchFocused != next else { return }
+                    searchFocused = next
+                },
                 onSubmit: { submitAddress() },
                 accessibilityLabel: "Search or enter a website"
             )

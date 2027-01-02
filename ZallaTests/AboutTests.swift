@@ -10,8 +10,8 @@ final class AboutTests: XCTestCase {
 
     func testChangelogOrderAndContent() {
         // Newest first. Build history lives in docs/CHANGELOG_HISTORY.md.
-        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
-        XCTAssertEqual(Changelog.releases.first?.name, "Print and Save")
+        XCTAssertEqual(Changelog.releases.map(\.version), ["1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0"])
+        XCTAssertEqual(Changelog.releases.first?.name, "Search Keyboard")
         XCTAssertEqual(Changelog.releases.last?.name, "Private by Default")
         XCTAssertTrue(Changelog.beta.isEmpty)
         let text = Changelog.releases.flatMap { $0.highlights + [$0.improvements, $0.fixes] }.joined(separator: " ")
@@ -19,10 +19,13 @@ final class AboutTests: XCTestCase {
         XCTAssertFalse(text.lowercased().contains("encrypted dns"), "DNS scope is explained in Settings, not claimed here")
         XCTAssertTrue(text.contains("not a VPN"))
         let latest = (Changelog.releases[0].highlights + [Changelog.releases[0].improvements, Changelog.releases[0].fixes]).joined(separator: " ")
-        XCTAssertTrue(latest.contains("Print"))
-        XCTAssertTrue(latest.contains("Save as PDF"))
-        XCTAssertTrue(latest.contains("Save as Web Page"))
-        XCTAssertTrue(latest.contains("Downloads"))
+        XCTAssertTrue(latest.contains("keyboard"))
+        XCTAssertTrue(latest.contains("address bar"))
+        XCTAssertTrue(latest.contains("Home search"))
+        XCTAssertTrue(text.contains("Print"))
+        XCTAssertTrue(text.contains("Save as PDF"))
+        XCTAssertTrue(text.contains("Save as Web Page"))
+        XCTAssertTrue(text.contains("Downloads"))
         XCTAssertTrue(text.contains("ads and trackers"))
         XCTAssertTrue(text.contains("status bar"))
         XCTAssertTrue(text.contains("default browser"))
