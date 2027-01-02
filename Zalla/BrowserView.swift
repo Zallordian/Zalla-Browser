@@ -1726,6 +1726,8 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
+        // Contain first so the pill id stays on this container and children keep their own ids and labels.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("address.bar")
     }
 
@@ -1938,6 +1940,7 @@ private struct TabContent: View {
                         .lineLimit(1)
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
+                        .accessibilityIdentifier("address.provider")
                     if tab.hasPage {
                         compactSubtitle
                             .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
@@ -1962,6 +1965,8 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
+        // Contain first so the pill id stays on this container and children keep their own ids and labels.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("address.bar")
     }
 
@@ -1977,6 +1982,7 @@ private struct TabContent: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .accessibilityIdentifier("address.host")
             }
         }
     }
@@ -5090,6 +5096,7 @@ private struct SafariPillTitle: View {
                 .foregroundStyle(.primary)
                 .id(crossfade ? title : "")
                 .transition(.opacity)
+                .accessibilityIdentifier("address.provider")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)
     }

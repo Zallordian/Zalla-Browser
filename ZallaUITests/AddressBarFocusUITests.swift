@@ -110,27 +110,32 @@ final class AddressBarFocusUITests: XCTestCase {
         guard app.webViews.firstMatch.waitForExistence(timeout: timeout) else { return false }
         let pageText = app.staticTexts["Local focus page"]
         guard pageText.waitForExistence(timeout: timeout) else { return false }
-        return uniqueHittableElement(identifier: "address.bar", timeout: 8) != nil
+        guard uniqueElement(identifier: "address.bar", timeout: 8) != nil else { return false }
+        guard uniqueElement(identifier: "address.provider", timeout: 4) != nil else { return false }
+        guard uniqueElement(identifier: "site.privacy", timeout: 4) != nil else { return false }
+        guard uniqueElement(identifier: "address.reload", timeout: 4) != nil else { return false }
+        return uniqueElement(identifier: "address.host", timeout: 4) != nil
     }
 
     private func tapAddressBar() {
-        guard let bar = uniqueHittableElement(identifier: "address.bar", timeout: 8) else {
-            XCTFail("The address bar was not hittable")
+        // The host line is the part of the pill a thumb hits. The pill's own tap gesture starts editing.
+        guard let host = uniqueElement(identifier: "address.host", timeout: 8) else {
+            XCTFail("The address host was not on screen")
             return
         }
-        tapVisible(bar)
+        guard hasFiniteFrame(host) else {
+            XCTFail("The address host had an empty or infinite frame")
+            return
+        }
+        tapVisible(host)
     }
 
-    /// Identifier lookup that fails if more than one element shares the id, then waits until it can be tapped.
-    private func uniqueHittableElement(identifier: String, timeout: TimeInterval) -> XCUIElement? {
+    /// Identifier lookup that fails unless exactly one element has that id.
+    private func uniqueElement(identifier: String, timeout: TimeInterval) -> XCUIElement? {
         let matches = app.descendants(matching: .any).matching(identifier: identifier)
         guard matches.firstMatch.waitForExistence(timeout: timeout) else { return nil }
         XCTAssertEqual(matches.count, 1, "\(identifier) matched \(matches.count) elements")
-        guard matches.count == 1 else { return nil }
-        let element = matches.firstMatch
-        guard waitUntilHittable(element, timeout: timeout) else { return nil }
-        guard hasFiniteFrame(element) else { return nil }
-        return element
+        return matches.count == 1 ? matches.firstMatch : nil
     }
 
     private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
