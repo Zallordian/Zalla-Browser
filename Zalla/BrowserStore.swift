@@ -1443,6 +1443,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
 
     #if DEBUG
     /// Simulator QA can open a page that never touches the network: about:blank or a data URL.
+    /// A top-level data URL is treated as a download, so HTML is loaded directly instead.
     func loadDebugDocument(_ url: URL) {
         let scheme = url.scheme?.lowercased() ?? ""
         guard scheme == "about" || scheme == "data" else { return }
@@ -1454,7 +1455,28 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
         readerOriginalURL = nil
         hasPage = true
         newTabHistory.isParked = false
-        webView.load(URLRequest(url: url))
+        if scheme == "data" {
+            let html = Self.htmlDocument(fromDataURL: url) ?? "<html><body></body></html>"
+            let blank = URL(string: "about:blank")
+            self.url = blank
+            webView.loadHTMLString(html, baseURL: blank)
+        } else {
+            self.url = url
+            webView.load(URLRequest(url: url))
+        }
+    }
+
+    /// Reads the HTML out of a `data:text/html,...` address. Nil when the payload is not text.
+    static func htmlDocument(fromDataURL url: URL) -> String? {
+        let raw = url.absoluteString
+        guard raw.lowercased().hasPrefix("data:"), let comma = raw.firstIndex(of: ",") else { return nil }
+        let meta = raw[..<comma].lowercased()
+        let payload = String(raw[raw.index(after: comma)...])
+        if meta.contains(";base64") {
+            guard let data = Data(base64Encoded: payload, options: [.ignoreUnknownCharacters]) else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+        return payload.removingPercentEncoding ?? payload
     }
     #endif
 

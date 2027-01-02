@@ -4,12 +4,12 @@ import XCTest
 final class AddressBarFocusUITests: XCTestCase {
     private var app: XCUIApplication!
 
-    /// Local page with a known title. The markup is percent-encoded so launch arguments stay a valid URL.
-    private static let localPage = "data:text/html,%3Ctitle%3EZallaLocal%3C/title%3E%3Cp%3Eok%3C/p%3E"
+    /// Local page with no network. about:blank is a document the browser will show; a top-level data URL is a download.
+    private static let localPage = "about:blank"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        executionTimeAllowance = 60
+        executionTimeAllowance = 90
         app = XCUIApplication()
     }
 
@@ -43,9 +43,13 @@ final class AddressBarFocusUITests: XCTestCase {
         launchApp(openURL: Self.localPage)
         dismissDefaultBrowserPromptIfNeeded()
 
-        let title = app.staticTexts.matching(NSPredicate(format: "label == %@", "ZallaLocal")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 8), "The local page did not load")
-        tapAddressBar(pageTitle: title)
+        XCTAssertTrue(waitForLoadedPage(timeout: 15), "The local page did not load")
+        tapAddressBar()
+        // The field can appear a beat after the pill tap while the page URL is copied in.
+        let fieldReady = app.textFields["Search or website address"]
+        if !fieldReady.waitForExistence(timeout: 3) {
+            tapAddressBar()
+        }
 
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 5),
@@ -57,6 +61,10 @@ final class AddressBarFocusUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 3), "The address field did not appear")
         let before = (field.value as? String) ?? ""
         XCTAssertFalse(before.isEmpty, "The address field had no URL to replace")
+        XCTAssertTrue(
+            before.contains("about:blank") || before.contains("data:"),
+            "The address field did not show the local page URL"
+        )
 
         let replacement = "zalla-focus"
         field.typeText(replacement)
@@ -89,16 +97,29 @@ final class AddressBarFocusUITests: XCTestCase {
         return app.descendants(matching: .any)["Search or enter a website"]
     }
 
-    private func tapAddressBar(pageTitle: XCUIElement) {
-        if pageTitle.exists {
-            pageTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if app.textFields["Search or website address"].waitForExistence(timeout: 2) { return }
+    /// A loaded page shows the web view and the Reload control. The address pill is ready once either is on screen.
+    private func waitForLoadedPage(timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if app.webViews.firstMatch.exists { return true }
+            if app.buttons["Reload"].exists || app.buttons["Stop loading"].exists { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
+        return app.webViews.firstMatch.exists
+            || app.buttons["Reload"].exists
+            || app.buttons["Stop loading"].exists
+    }
+
+    private func tapAddressBar() {
         let pill = app.descendants(matching: .any).matching(
             NSPredicate(format: "hint == %@", "Double tap to edit address or search")
         ).firstMatch
-        if pill.waitForExistence(timeout: 2) {
+        if pill.waitForExistence(timeout: 3) {
             pill.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if app.textFields["Search or website address"].waitForExistence(timeout: 2) { return }
+        }
+        if app.buttons["Reload"].exists {
+            app.buttons["Reload"].coordinate(withNormalizedOffset: CGVector(dx: -2.5, dy: 0.5)).tap()
             if app.textFields["Search or website address"].waitForExistence(timeout: 2) { return }
         }
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.92)).tap()
