@@ -1111,7 +1111,7 @@ private struct TabContent: View {
                 Text(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 20, alignment: showsCollapsedToolbar ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: showsCollapsedToolbar ? .center : .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { tapClassicAddress() }
                     .accessibilityLabel("Address, \(AddressDisplay.collapsedLabel(url: tab.url, hasPage: tab.hasPage))")
@@ -1717,8 +1717,7 @@ private struct TabContent: View {
             field: { safariAddressField },
             tabsButton: { tabsButtonCompact },
             subtitle: { compactSubtitle },
-            reload: { compactReloadButton },
-            onBeginEditing: tapCompactAddress
+            reload: { compactReloadButton }
         )
         // Build 44: quiet accent keeps the pill's own buttons neutral too. The loading line keeps the accent.
         .tint(quietAccentOn ? SafariBarButtonStyle.quietColor : theme.primary)
@@ -1727,6 +1726,7 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
+        .accessibilityIdentifier("address.bar")
     }
 
     // MARK: Build 44 pill swipe between tabs
@@ -1938,10 +1938,6 @@ private struct TabContent: View {
                         .lineLimit(1)
                         .foregroundStyle(.primary)
                         .contentTransition(.opacity)
-                        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture { tapCompactAddress() }
-                        .accessibilityIdentifier("address.bar")
                     if tab.hasPage {
                         compactSubtitle
                             .modifier(CollapsingControls(collapsed: collapsedPill, reduceMotion: reduceMotion, zeroWidth: false))
@@ -1966,6 +1962,7 @@ private struct TabContent: View {
             onBeginEditing: tapCompactAddress,
             onCancelEditing: cancelCompactAddressEditing
         ))
+        .accessibilityIdentifier("address.bar")
     }
 
     /// Lock and host under the page title in the Compact pill.
@@ -2106,6 +2103,7 @@ private struct TabContent: View {
                 .font(.subheadline.weight(.semibold))
         }
         .accessibilityLabel("Tabs, \(browser.tabs.count) open")
+        .accessibilityIdentifier("address.tabs")
         .contextMenu { tabsContextMenu }
     }
 
@@ -5020,7 +5018,6 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
     @ViewBuilder let tabsButton: () -> TabsButton
     @ViewBuilder let subtitle: () -> Subtitle
     @ViewBuilder let reload: () -> Reload
-    var onBeginEditing: () -> Void
 
     private var hidesPrompt: Bool { false }
 
@@ -5044,12 +5041,7 @@ private struct SafariPillView<Field: View, TabsButton: View, Subtitle: View, Rel
                         .modifier(CollapsingControls(collapsed: collapsed, reduceMotion: reduceMotion, zeroWidth: true))
                 }
                 VStack(alignment: .center, spacing: 0) {
-                    SafariPillTitle(
-                        title: title,
-                        collapsed: collapsed,
-                        crossfade: crossfadeTitle,
-                        onTap: onBeginEditing
-                    )
+                    SafariPillTitle(title: title, collapsed: collapsed, crossfade: crossfadeTitle)
                     if hasPage {
                         subtitle()
                             .modifier(CollapsingControls(collapsed: collapsed, reduceMotion: reduceMotion, zeroWidth: false))
@@ -5089,7 +5081,6 @@ private struct SafariPillTitle: View {
     let title: String
     let collapsed: Bool
     let crossfade: Bool
-    var onTap: () -> Void
 
     var body: some View {
         ZStack {
@@ -5099,12 +5090,6 @@ private struct SafariPillTitle: View {
                 .foregroundStyle(.primary)
                 .id(crossfade ? title : "")
                 .transition(.opacity)
-                // An empty page title, such as about:blank, would otherwise leave a zero-size hit target.
-                // The title owns this hit area, so the tap has to start the same edit as the pill.
-                .frame(maxWidth: .infinity, minHeight: collapsed ? 16 : 20, alignment: .center)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onTap)
-                .accessibilityIdentifier("address.bar")
         }
         .animation(crossfade ? .easeInOut(duration: 0.22) : nil, value: title)
     }

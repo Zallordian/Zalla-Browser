@@ -275,6 +275,19 @@ final class BrowserStore: ObservableObject {
         let tab = addTab(isPrivate: isPrivate)
         tab.loadDebugDocument(url)
     }
+
+    /// Opens an HTML file shipped in the app bundle, so a UI test can use a real file URL.
+    func openDebugBundledPage(_ name: String) {
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        guard let url = Bundle.main.url(forResource: base, withExtension: ext.isEmpty ? "html" : ext) else { return }
+        if let current = selected, !current.hasPage, !current.isPrivate {
+            current.loadDebugFile(url)
+            return
+        }
+        let tab = addTab()
+        tab.loadDebugFile(url)
+    }
     #endif
 
     /// Escape hatch on the lock screen: close every private tab without unlocking them.
@@ -1477,6 +1490,21 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             return String(data: data, encoding: .utf8)
         }
         return payload.removingPercentEncoding ?? payload
+    }
+
+    /// Loads a bundled HTML file. The address bar then shows that file URL, like a normal page.
+    func loadDebugFile(_ url: URL) {
+        guard url.isFileURL else { return }
+        errorMessage = nil
+        pageError = nil
+        httpsFallback = nil
+        pendingHTTPSUpgrade = nil
+        isReaderActive = false
+        readerOriginalURL = nil
+        hasPage = true
+        newTabHistory.isParked = false
+        self.url = url
+        webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
     }
     #endif
 

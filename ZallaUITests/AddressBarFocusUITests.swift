@@ -4,8 +4,8 @@ import XCTest
 final class AddressBarFocusUITests: XCTestCase {
     private var app: XCUIApplication!
 
-    /// Local page with no network. about:blank is a document the browser will show; a top-level data URL is a download.
-    private static let localPage = "about:blank"
+    /// Bundled HTML page. The pill shows a real title and the editor shows a file URL.
+    private static let localPage = "AddressBarFocusPage.html"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -55,7 +55,7 @@ final class AddressBarFocusUITests: XCTestCase {
     }
 
     func testPageAddressBarSelectsAndKeepsKeyboard() {
-        launchApp(openURL: Self.localPage)
+        launchApp(bundledPage: Self.localPage)
         dismissDefaultBrowserPromptIfNeeded()
 
         XCTAssertTrue(waitForLoadedPage(timeout: 15), "The local page did not load")
@@ -72,7 +72,7 @@ final class AddressBarFocusUITests: XCTestCase {
         let before = (field.value as? String) ?? ""
         XCTAssertFalse(before.isEmpty, "The address field had no URL to replace")
         XCTAssertTrue(
-            before.contains("about:blank") || before.contains("data:"),
+            before.contains("AddressBarFocusPage") || before.contains("file:"),
             "The address field did not show the local page URL"
         )
 
@@ -84,7 +84,7 @@ final class AddressBarFocusUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "Zalla stopped running after editing the address")
     }
 
-    private func launchApp(openURL: String? = nil) {
+    private func launchApp(bundledPage: String? = nil) {
         var args = [
             "-zallaSkipOnboarding",
             "-zallaSkipRestore",
@@ -92,9 +92,9 @@ final class AddressBarFocusUITests: XCTestCase {
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US"
         ]
-        if let openURL {
-            args.append("-zallaOpenURL")
-            args.append(openURL)
+        if let bundledPage {
+            args.append("-zallaOpenBundledPage")
+            args.append(bundledPage)
         }
         app.launchArguments = args
         app.launch()
@@ -105,9 +105,11 @@ final class AddressBarFocusUITests: XCTestCase {
         app.textFields["Search or enter a website"]
     }
 
-    /// A loaded page shows the web view. The address title must also be on screen and hittable.
+    /// A loaded page shows the local HTML and the address pill.
     private func waitForLoadedPage(timeout: TimeInterval) -> Bool {
         guard app.webViews.firstMatch.waitForExistence(timeout: timeout) else { return false }
+        let pageText = app.staticTexts["Local focus page"]
+        guard pageText.waitForExistence(timeout: timeout) else { return false }
         return uniqueHittableElement(identifier: "address.bar", timeout: 8) != nil
     }
 
