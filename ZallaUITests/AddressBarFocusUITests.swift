@@ -45,11 +45,6 @@ final class AddressBarFocusUITests: XCTestCase {
 
         XCTAssertTrue(waitForLoadedPage(timeout: 15), "The local page did not load")
         tapAddressBar()
-        // The field can appear a beat after the pill tap while the page URL is copied in.
-        let fieldReady = app.textFields["Search or website address"]
-        if !fieldReady.waitForExistence(timeout: 3) {
-            tapAddressBar()
-        }
 
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 5),
@@ -58,7 +53,7 @@ final class AddressBarFocusUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "Zalla stopped running after the address bar focused")
 
         let field = app.textFields["Search or website address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 3), "The address field did not appear")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The address field did not appear")
         let before = (field.value as? String) ?? ""
         XCTAssertFalse(before.isEmpty, "The address field had no URL to replace")
         XCTAssertTrue(
@@ -99,30 +94,19 @@ final class AddressBarFocusUITests: XCTestCase {
 
     /// A loaded page shows the web view and the Reload control. The address pill is ready once either is on screen.
     private func waitForLoadedPage(timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if app.webViews.firstMatch.exists { return true }
-            if app.buttons["Reload"].exists || app.buttons["Stop loading"].exists { return true }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
-        return app.webViews.firstMatch.exists
-            || app.buttons["Reload"].exists
-            || app.buttons["Stop loading"].exists
+        if app.webViews.firstMatch.waitForExistence(timeout: timeout) { return true }
+        if app.buttons["Reload"].waitForExistence(timeout: 2) { return true }
+        return app.buttons["Stop loading"].exists
     }
 
     private func tapAddressBar() {
-        let pill = app.descendants(matching: .any).matching(
-            NSPredicate(format: "hint == %@", "Double tap to edit address or search")
-        ).firstMatch
-        if pill.waitForExistence(timeout: 3) {
-            pill.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if app.textFields["Search or website address"].waitForExistence(timeout: 2) { return }
+        let bar = app.descendants(matching: .any)["address.bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "The address bar did not appear")
+        if bar.isHittable {
+            bar.tap()
+        } else {
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        if app.buttons["Reload"].exists {
-            app.buttons["Reload"].coordinate(withNormalizedOffset: CGVector(dx: -2.5, dy: 0.5)).tap()
-            if app.textFields["Search or website address"].waitForExistence(timeout: 2) { return }
-        }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.92)).tap()
     }
 
     private func dismissDefaultBrowserPromptIfNeeded() {

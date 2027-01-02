@@ -1140,6 +1140,7 @@ private struct TabContent: View {
                 tapClassicAddress()
             }
         }
+        .accessibilityIdentifier("address.bar")
         // The width slider only narrows the resting bar; editing uses the full width.
         .searchBarWidth(addressFocused || isEditingClassicAddress ? SearchBarWidth.full : searchBarWidthValue)
         .modifier(CollapsingAddressBar(collapsed: showsCollapsedToolbar, reduceMotion: reduceMotion))
@@ -1427,6 +1428,7 @@ private struct TabContent: View {
         .accessibilityLabel("Search or enter address")
         .accessibilityValue(quickActionPageAccessibilityValue)
         .accessibilityHint("Opens the address field")
+        .accessibilityIdentifier("address.bar")
     }
 
     /// Current page for VoiceOver: title first, then host.
@@ -2416,6 +2418,7 @@ private struct CompactPillInteractionModifier: ViewModifier {
                 .onTapGesture(perform: onBeginEditing)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Double tap to edit address or search")
+                .accessibilityIdentifier("address.bar")
         }
     }
 }
